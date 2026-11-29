@@ -467,7 +467,8 @@ function fragmentLabel({ from, until }, { bars }) {
 function loggedRuns(rows, segments, count) {
   const sessions = rows.map((r) => r.data)
   const bySession = Map.groupBy(segments, (s) => s.sessionId)
-  const logged = lastFullRuns(sessions.filter((s) => bySession.has(s.id)), count)
+  // A strict run is left out: traversals() finds nothing in its log (showStrictRun).
+  const logged = lastFullRuns(sessions.filter((s) => bySession.has(s.id) && !s.strict), count)
   if (logged.length === 0) die('no run played in full has a note log')
   const model = modelOf(logged[0].scoreId)
   const traversalsOf = (session) => judged(bySession.get(session.id) ?? [], session, model)
