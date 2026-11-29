@@ -11,19 +11,54 @@ export function tsToSeconds(ts, bpm) {
   return ts * 4 * 60 / bpm
 }
 
-// For each measure in playback order, its start time from the beginning of the
-// piece (in whole-note fractions) -- i.e. the running sum of preceding measure
-// durations. Each measure's actual duration comes from OSMD (see barsOf in
-// noteExtraction.js), so time signatures other than 4/4 work correctly.
-export function buildMeasureStartTimes(allNotes) {
-  const startTimes = []
-  let elapsed = 0
-  for (const measureData of allNotes) {
-    startTimes.push(elapsed)
-    elapsed += measureData.duration
-  }
-  return startTimes
+// The share of the tempo the player sets that bar `barIndex` (the note model's
+// sourceMeasureIndex) is played at, in strict mode and when listening: the
+// `ratio` of the last of a file's `tempi` in the catalog (catalog.js) to have
+// begun by then — each one a `bar` counted from 1, as the journal numbers them
+// — and 1 before the first.
+//
+// The file's own tempo marks are not read for this. MuseScore writes the
+// tempo it played each section at beside the word, and the words say what the
+// player is to do while the numbers contradict them across the library: the
+// Toccata's Andante at 92 is quicker than its Prestissimo at 82, the C minor
+// waltz's Più lento at 165 than its Allegretto at 120. So a slowing the player
+// is held to is written in the catalog, by hand, for the scores that need one.
+export function tempoRatioAt(tempi, barIndex) {
+  let ratio = 1
+  for (const change of tempi) if (change.bar - 1 <= barIndex) ratio = change.ratio
+  return ratio
 }
+
+// The tempo a bar is played at when the player sets ♩ = bpm: theirs, at the
+// share of it the catalog gives the bar (`tempoRatio`, tempoRatioAt) — the
+// Adagio bar of the C minor prelude at a quarter of it.
+export const barBpm = (bar, bpm) => bpm * (bar.tempoRatio ?? 1)
+
+// Where each bar of `bars`, in playback order, starts on the clock at ♩ = bpm —
+// in ms from the first one's start — how long it lasts, and the tempo it is
+// played at. Each bar's
+// actual duration comes from OSMD (see barsOf in noteExtraction.js), so time
+// signatures other than 4/4 work correctly; each its own tempo, so a bar the
+// catalog slows takes that much longer and the ones after it start that much
+// later.
+export function barTimeline(bars, bpm) {
+  let elapsedMs = 0
+  return bars.map((bar) => {
+    const barTempo = barBpm(bar, bpm)
+    const at = { startMs: elapsedMs, durationMs: tsToSeconds(bar.duration, barTempo) * 1000, bpm: barTempo }
+    elapsedMs += at.durationMs
+    return at
+  })
+}
+
+// When `position` into a bar of the timeline falls, in whole notes from the bar
+// line: at the bar's own tempo, past its end too — a note held over it.
+export const msInBar = ({ startMs, bpm }, position) => startMs + tsToSeconds(position, bpm) * 1000
+
+// When a `timestamp` of the note model falls, in `measureData`, the bar of the
+// note model `at` is the timeline entry of: a timestamp is the bar's playback
+// index plus a position in it (extractNotesFromScore in noteExtraction.js).
+export const msAtTimestamp = (at, measureData, timestamp) => msInBar(at, timestamp - measureData.measureIndex)
 
 // Build the list of cursor advance timestamps (in ms from start) from allNotes
 // data. Avoids traversing the OSMD cursor (which corrupts its visual state
@@ -36,12 +71,13 @@ export function buildMeasureStartTimes(allNotes) {
 // skipped those stops, so the cursor fell one position behind after every such
 // container and stayed behind for the rest of the piece. A chord or an ornament
 // is a single container, hence a single stop — no extra handling needed.
-export function buildCursorTimeline(allNotes, measureStartTimes, bpm, offsetMs = 0) {
+// `timeline` is the bars' (barTimeline).
+export function buildCursorTimeline(allNotes, timeline, offsetMs = 0) {
   const steps = []
 
   for (let i = 0; i < allNotes.length; i++) {
     for (const offset of allNotes[i].cursorStops ?? []) {
-      steps.push(offsetMs + tsToSeconds(measureStartTimes[i] + offset, bpm) * 1000)
+      steps.push(offsetMs + msInBar(timeline[i], offset))
     }
   }
 

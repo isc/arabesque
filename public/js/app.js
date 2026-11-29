@@ -683,7 +683,8 @@ export function midiApp() {
 
     // What the catalog says of the score at `url`: a part of a collection
     // brings its siblings, for the topbar's prev/next navigation, and a listed
-    // score the name the page shows (captureScoreMetadata).
+    // score the name the page shows (captureScoreMetadata) and the bars it
+    // slows or quickens (setTempi).
     async lookUpListing(url) {
       let catalog
       try {
@@ -702,6 +703,7 @@ export function midiApp() {
         this.collectionIndex = listed.index
       }
       listedName = listed.name
+      musicxml.setTempi(listed.tempi)
       // The catalog usually answers before the sheet is parsed, and this does
       // nothing: afterScoreLoad names it then, ahead of its first draw.
       // Answering after, it names the bar at once and the sheet at its next

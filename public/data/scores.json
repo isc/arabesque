@@ -42,7 +42,7 @@
     { "title": "Ode to Joy (Easy)", "composer": "Beethoven", "file": "Ode_to_Joy_Easy_variation.mxl", "arranger": "Torby Brand" },
     { "title": "Passacaglia", "composer": "Handel-Halvorsen", "file": "Passacaglia2.mxl" },
     { "title": "Prelude I in C Major BWV 846", "composer": "J.S. Bach", "file": "Prelude_I_in_C_major_BWV_846_-_Well_Tempered_Clavier_First_Book.mxl" },
-    { "title": "Prelude No. 2 BWV 847 in C Minor", "composer": "J.S. Bach", "file": "Prelude_No._2_BWV_847_in_C_Minor.mxl", "subtitle": "from Das Wohltemperierte Klavier, Book I" },
+    { "title": "Prelude No. 2 BWV 847 in C Minor", "composer": "J.S. Bach", "file": "Prelude_No._2_BWV_847_in_C_Minor.mxl", "subtitle": "from Das Wohltemperierte Klavier, Book I", "tempi": [{ "bar": 34, "ratio": 0.25 }, { "bar": 35, "ratio": 1 }] },
     { "title": "Prelude Op. 28 No. 4 in E Minor", "composer": "Chopin", "file": "Prlude_No._4_in_E_Minor_Op._28_-_Frdric_Chopin.mxl" },
     { "title": "Sonata No. 16 - 1st Movement K.545", "composer": "Mozart", "file": "Sonata_No._16_1st_Movement_K._545.mxl" },
     { "title": "Moonlight Sonata - 1st Movement", "composer": "Beethoven", "file": "moonlight-sonata-i.mxl", "subtitle": "Sonata No. 14, Op. 27 No. 2" },

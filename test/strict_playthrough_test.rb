@@ -582,6 +582,35 @@ class StrictPlaythroughTest < CapybaraTestBase
     end
   end
 
+  # Feedback 50fbd84d: at ♩ = 30 the Adagio bar of the C minor prelude asked
+  # for its sixty-fourths every 117ms, four times quicker than any note before
+  # it. The catalog has it played at a quarter of the tempo set (`tempi` in
+  # scores.json), and a passage of it is counted in at that tempo: at ♩ = 120,
+  # a beat every two seconds, clicked every second.
+  def test_a_bar_the_catalog_slows_is_counted_in_at_its_own_tempo
+    # Under the address the catalog files it at, as the library opens it.
+    visit '/score.html?url=scores/Prelude_No._2_BWV_847_in_C_Minor.mxl'
+    wait_for_score_render
+    # The catalog's name for it, not the file's "Prélude No. 2 in C Minor":
+    # the catalog has answered, its tempi with it.
+    assert_text 'Prelude No. 2 BWV 847 in C Minor'
+    start_strict_mode(bpm: 120)
+    pick_passage(34, 34)
+    record_clicks
+
+    with_clock_control do
+      trigger_click_on('Démarrer')
+
+      advance_clock(1900)
+      assert_selector '.pt-countin__beat', count: 4
+      assert_selector '.pt-countin__beat.is-now', text: '1'
+      assert_equal 2, page.evaluate_script('window.__clicks.length')
+
+      advance_clock(200)
+      assert_selector '.pt-countin__beat.is-now', text: '2'
+    end
+  end
+
   # The click beats the bar's own beats, counted from its bar lines. Here a 6/8
   # bar at ♩ = 120, two dotted quarters of 750ms, opening on a one-eighth pickup.
   # A quarter-note grid run from the pickup used to click eighths 1, 3 and 5,
