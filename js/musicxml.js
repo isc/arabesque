@@ -12,17 +12,17 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=2d3aaa85c8cd'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=2d3aaa85c8cd'
-import { placeChordFingerings } from './chordFingerings.js?v=2d3aaa85c8cd'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=2d3aaa85c8cd'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=2d3aaa85c8cd'
-import { recordError } from './errorLog.js?v=2d3aaa85c8cd'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=2d3aaa85c8cd'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=2d3aaa85c8cd'
-import { createSteadiness } from './steadiness.js?v=2d3aaa85c8cd'
-import { handsKey, handsOfKey } from './hands.js?v=2d3aaa85c8cd'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=2d3aaa85c8cd'
+} from './noteExtraction.js?v=d765588bcac6'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=d765588bcac6'
+import { placeChordFingerings } from './chordFingerings.js?v=d765588bcac6'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=d765588bcac6'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=d765588bcac6'
+import { recordError } from './errorLog.js?v=d765588bcac6'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=d765588bcac6'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=d765588bcac6'
+import { createSteadiness } from './steadiness.js?v=d765588bcac6'
+import { handsKey, handsOfKey } from './hands.js?v=d765588bcac6'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=d765588bcac6'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
