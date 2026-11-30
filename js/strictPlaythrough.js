@@ -1,20 +1,22 @@
-import { scheduleCursorAdvances } from './playback.js?v=d765588bcac6'
+import { scheduleCursorAdvances } from './playback.js?v=105e0cfa036b'
 import {
   tsToSeconds,
-  buildMeasureStartTimes,
+  barTimeline,
+  msInBar,
+  msAtTimestamp,
   buildCursorTimeline,
   cursorStepsBeforeMeasure,
   measureIndexAt,
-} from './playbackTiming.js?v=d765588bcac6'
-import { handsKey } from './hands.js?v=d765588bcac6'
-import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=d765588bcac6'
+} from './playbackTiming.js?v=105e0cfa036b'
+import { handsKey } from './hands.js?v=105e0cfa036b'
+import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=105e0cfa036b'
 import {
   requiredSequence,
   isNoteActiveForHands,
   sourceMeasuresToResetOnEntry,
   svgNoteheadFor,
   handOfNote,
-} from './noteExtraction.js?v=d765588bcac6'
+} from './noteExtraction.js?v=105e0cfa036b'
 import {
   findMatchingEvent,
   nearestOwedEvent,
@@ -24,7 +26,7 @@ import {
   isGraceStrike,
   EVENT_STATUS,
   CLASSIFICATION,
-} from './strictMatching.js?v=d765588bcac6'
+} from './strictMatching.js?v=105e0cfa036b'
 
 const DEFAULT_TOLERANCE_MS = 150
 // Notes played beyond the strict tolerance but within this wider window are
@@ -148,9 +150,9 @@ function planRepeatResets(allNotes, runs) {
 }
 
 // What one note of the score asks the run for (requiredSequence says it, in
-// whole-note fractions; this puts it on the run's clock), or null when it asks
-// for nothing — the notes an ornament is spelled out in, and a pitch a tie
-// already holds.
+// whole-note fractions; this puts it on the run's clock, at the tempo of the
+// note's bar), or null when it asks for nothing — the notes an ornament is
+// spelled out in, and a pitch a tie already holds.
 function eventForNote(noteData, { timeMs, bpm, offTempoWindow, ...rest }) {
   const { sequence, delayTs, holdTs, alternating } = requiredSequence(noteData)
   if (sequence.length === 0) return null
@@ -216,26 +218,28 @@ function start({
   runBpm = bpm
   const cursorSkipSteps = cursorStepsBeforeMeasure(allNotes, startMeasureIndex)
   allNotes = allNotes.slice(startMeasureIndex, lastMeasureIndex + 1)
-  const measureStartTimes = buildMeasureStartTimes(allNotes)
+  // Each bar at its own tempo, the one the catalog gives it (barBpm): `bpm`
+  // is the piece's, the one the verdict is filed at.
+  const timeline = barTimeline(allNotes, bpm)
   // Counted in on the time signature of the run's first bar, and on into that
   // bar when it is a pickup, or straight into a run from partway into it
   // (clickTrack). The run's first bar then starts before the count-in is over,
   // by as much of it as the run leaves out.
   const { countInMs, countInBeats, clicks } = clickTrack(allNotes, bpm, from)
-  const musicMs = countInMs - tsToSeconds(from, bpm) * 1000
+  const musicMs = countInMs - msInBar(timeline[0], from)
 
   pendingEvents = []
   graceNotes = []
   measureRuns = allNotes.map((measureData, i) => ({
     sourceMeasureIndex: measureData.sourceMeasureIndex,
-    startMs: musicMs + tsToSeconds(measureStartTimes[i], bpm) * 1000,
-    durationMs: tsToSeconds(measureData.duration, bpm) * 1000,
+    startMs: musicMs + timeline[i].startMs,
+    durationMs: timeline[i].durationMs,
     wrongNotes: 0,
     // Some of its notes not asked for: its attempt says nothing of the bar
     // as a whole (practiceTracker's `partial`).
     partial: false,
   }))
-  const cursorTimes = buildCursorTimeline(allNotes, measureStartTimes, bpm, musicMs)
+  const cursorTimes = buildCursorTimeline(allNotes, timeline, musicMs)
 
   // Each note sorted into what the run asks for (pendingEvents) or merely lets
   // through (graceNotes), the former carrying the notehead it lights up — looked
@@ -249,13 +253,11 @@ function start({
   const holds = []
   for (let i = 0; i < allNotes.length; i++) {
     const measureData = allNotes[i]
-    const measureOffset = measureStartTimes[i] - measureData.measureIndex
 
     for (const noteData of measureData.notes) {
       if (!isNoteActiveForHands(noteData, activeHands)) continue
 
-      const ts = measureOffset + noteData.timestamp
-      const noteTimeMs = musicMs + tsToSeconds(ts, bpm) * 1000
+      const noteTimeMs = musicMs + msAtTimestamp(timeline[i], measureData, noteData.timestamp)
       if (!owes(noteData)) {
         measureRuns[i].partial = true
         unowed.push(noteTimeMs)
@@ -273,7 +275,7 @@ function start({
       const noteheadEl = svgNoteheadFor(activeOsmd, noteData)
       const event = eventForNote(noteData, {
         timeMs: noteTimeMs,
-        bpm,
+        bpm: timeline[i].bpm,
         offTempoWindow,
         noteheadEl,
         measureIndex: i,

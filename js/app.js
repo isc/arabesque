@@ -1,34 +1,34 @@
-import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=d765588bcac6'
-import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=d765588bcac6'
-import { initFingeringEditor } from './fingeringEditor.js?v=d765588bcac6'
-import { fingeringPad } from './fingeringPad.js?v=d765588bcac6'
-import { initNoteCircles } from './noteCircles.js?v=d765588bcac6'
-import { initPracticeTracker } from './practiceTracker.js?v=d765588bcac6'
-import { TWO_HANDS, handsKey } from './hands.js?v=d765588bcac6'
-import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=d765588bcac6'
-import { initStorage } from './storage.js?v=d765588bcac6'
-import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=d765588bcac6'
-import { initFragmentSuggestions } from './fragmentSuggestions.js?v=d765588bcac6'
-import { loadMxlAsXml } from './mxlLoader.js?v=d765588bcac6'
-import { injectFingerings } from './fingeringInjector.js?v=d765588bcac6'
-import { migrateFingeringRecord } from './fingeringKeys.js?v=d765588bcac6'
-import { initPlayback, getBPM } from './playback.js?v=d765588bcac6'
-import { initStrictPlaythrough } from './strictPlaythrough.js?v=d765588bcac6'
-import { initKeyboardHint, C8 } from './keyboardHint.js?v=d765588bcac6'
-import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=d765588bcac6'
-import { attemptVerdict } from './attemptVerdict.js?v=d765588bcac6'
-import { BPM_DEFAULT } from './bpmStepper.js?v=d765588bcac6'
-import { bpmField } from './bpmField.js?v=d765588bcac6'
-import { resultModal } from './resultModal.js?v=d765588bcac6'
-import { headerMenu } from './headerMenu.js?v=d765588bcac6'
-import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=d765588bcac6'
-import { scopedKey } from './profiles.js?v=d765588bcac6'
-import { t, tn } from './i18n.js?v=d765588bcac6'
-import { recordError } from './errorLog.js?v=d765588bcac6'
-import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=d765588bcac6'
-import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=d765588bcac6'
-import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=d765588bcac6'
-import { firstPassIndexOf, runSize } from './noteExtraction.js?v=d765588bcac6'
+import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=105e0cfa036b'
+import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=105e0cfa036b'
+import { initFingeringEditor } from './fingeringEditor.js?v=105e0cfa036b'
+import { fingeringPad } from './fingeringPad.js?v=105e0cfa036b'
+import { initNoteCircles } from './noteCircles.js?v=105e0cfa036b'
+import { initPracticeTracker } from './practiceTracker.js?v=105e0cfa036b'
+import { TWO_HANDS, handsKey } from './hands.js?v=105e0cfa036b'
+import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=105e0cfa036b'
+import { initStorage } from './storage.js?v=105e0cfa036b'
+import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=105e0cfa036b'
+import { initFragmentSuggestions } from './fragmentSuggestions.js?v=105e0cfa036b'
+import { loadMxlAsXml } from './mxlLoader.js?v=105e0cfa036b'
+import { injectFingerings } from './fingeringInjector.js?v=105e0cfa036b'
+import { migrateFingeringRecord } from './fingeringKeys.js?v=105e0cfa036b'
+import { initPlayback, getBPM } from './playback.js?v=105e0cfa036b'
+import { initStrictPlaythrough } from './strictPlaythrough.js?v=105e0cfa036b'
+import { initKeyboardHint, C8 } from './keyboardHint.js?v=105e0cfa036b'
+import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=105e0cfa036b'
+import { attemptVerdict } from './attemptVerdict.js?v=105e0cfa036b'
+import { BPM_DEFAULT } from './bpmStepper.js?v=105e0cfa036b'
+import { bpmField } from './bpmField.js?v=105e0cfa036b'
+import { resultModal } from './resultModal.js?v=105e0cfa036b'
+import { headerMenu } from './headerMenu.js?v=105e0cfa036b'
+import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=105e0cfa036b'
+import { scopedKey } from './profiles.js?v=105e0cfa036b'
+import { t, tn } from './i18n.js?v=105e0cfa036b'
+import { recordError } from './errorLog.js?v=105e0cfa036b'
+import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=105e0cfa036b'
+import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=105e0cfa036b'
+import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=105e0cfa036b'
+import { firstPassIndexOf, runSize } from './noteExtraction.js?v=105e0cfa036b'
 
 // What the strict and training bands say once a passage's first bar is picked
 // and its last is awaited: to click that bar, while a click would reach the
@@ -683,7 +683,8 @@ export function midiApp() {
 
     // What the catalog says of the score at `url`: a part of a collection
     // brings its siblings, for the topbar's prev/next navigation, and a listed
-    // score the name the page shows (captureScoreMetadata).
+    // score the name the page shows (captureScoreMetadata) and the bars it
+    // slows or quickens (setTempi).
     async lookUpListing(url) {
       let catalog
       try {
@@ -702,6 +703,7 @@ export function midiApp() {
         this.collectionIndex = listed.index
       }
       listedName = listed.name
+      musicxml.setTempi(listed.tempi)
       // The catalog usually answers before the sheet is parsed, and this does
       // nothing: afterScoreLoad names it then, ahead of its first draw.
       // Answering after, it names the bar at once and the sheet at its next

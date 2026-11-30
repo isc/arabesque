@@ -1,14 +1,15 @@
-import { isTestEnv, scrollSystemIntoView } from './utils.js?v=d765588bcac6'
+import { isTestEnv, scrollSystemIntoView } from './utils.js?v=105e0cfa036b'
 import {
   tsToSeconds,
-  buildMeasureStartTimes,
+  barTimeline,
+  msAtTimestamp,
   buildCursorTimeline,
   cursorStepsBeforeMeasure,
   measureIndexAt,
   GRACE_NOTE_OFFSET_WN,
-} from './playbackTiming.js?v=d765588bcac6'
-import { BPM_DEFAULT } from './bpmStepper.js?v=d765588bcac6'
-import { isNoteActiveForHands } from './noteExtraction.js?v=d765588bcac6'
+} from './playbackTiming.js?v=105e0cfa036b'
+import { BPM_DEFAULT } from './bpmStepper.js?v=105e0cfa036b'
+import { isNoteActiveForHands } from './noteExtraction.js?v=105e0cfa036b'
 
 // The three states the transport can be in. Paused is not stopped: the piece is
 // still on the stand at the bar it was held at.
@@ -508,33 +509,35 @@ function startPlayback(allNotes, osmdInstance, startMeasureIndex = 0) {
   const bpm = bpmFor(osmdInstance)
   const cursorSkipSteps = cursorStepsBeforeMeasure(allNotes, startMeasureIndex)
   const playNotes = allNotes.slice(startMeasureIndex)
-  const measureStartTimes = buildMeasureStartTimes(playNotes)
+  // Each bar at its own tempo, the one the catalog gives it (barBpm): the
+  // Adagio bar of the C minor prelude is heard as slow as it is played.
+  const timeline = barTimeline(playNotes, bpm)
   // Where this schedule's bar lines fall, for currentMeasure() to read the
   // sounding bar off the clock.
   scheduleStartedAt = performance.now()
   scheduleFirstMeasure = startMeasureIndex
-  scheduleMeasureOffsetsMs = measureStartTimes.map((ts) => tsToSeconds(ts, bpm) * 1000)
+  scheduleMeasureOffsetsMs = timeline.map((bar) => bar.startMs)
   let maxEndMs = 0
 
   for (let i = 0; i < playNotes.length; i++) {
     const measureData = playNotes[i]
-    const measureStartTs = measureStartTimes[i]
-    const measureOffset = measureStartTs - measureData.measureIndex
-    const barEndMs = tsToSeconds(measureStartTs + measureData.duration, bpm) * 1000
+    const bar = timeline[i]
+    const msAt = (timestamp) => msAtTimestamp(bar, measureData, timestamp)
+    const barEndMs = bar.startMs + bar.durationMs
     const notes = expandOrnamentTimings(measureData.notes)
 
     for (const n of notes) {
       let startMs, durationMs
 
       if (n._graceMainTs !== undefined) {
-        const mainMs = tsToSeconds(measureOffset + n._graceMainTs, bpm) * 1000
+        const mainMs = msAt(n._graceMainTs)
         durationMs = graceDurationMs(n, mainMs, barEndMs)
         startMs = Math.max(0, mainMs - n._graceOffset * durationMs)
       } else {
-        startMs = tsToSeconds(measureOffset + n.timestamp, bpm) * 1000
-        durationMs = tsToSeconds(n._ornamentDuration ?? n.soundTs, bpm) * 1000
+        startMs = msAt(n.timestamp)
+        durationMs = tsToSeconds(n._ornamentDuration ?? n.soundTs, bar.bpm) * 1000
         if (n._roll) {
-          const offset = rollOffsetMs(n._roll, bpm)
+          const offset = rollOffsetMs(n._roll, bar.bpm)
           startMs += offset
           durationMs -= offset
         }
@@ -552,13 +555,13 @@ function startPlayback(allNotes, osmdInstance, startMeasureIndex = 0) {
     }
 
     for (const pe of measureData.pedalEvents || []) {
-      const eventMs = tsToSeconds(measureOffset + pe.timestamp, bpm) * 1000
+      const eventMs = msAt(pe.timestamp)
       scheduledTimeouts.push(setTimeout(pe.type === 'pedalDown' ? pedalDown : pedalUp, eventMs))
     }
   }
 
   if (osmdInstance.cursor) {
-    const cursorSteps = buildCursorTimeline(playNotes, measureStartTimes, bpm)
+    const cursorSteps = buildCursorTimeline(playNotes, timeline)
     scheduledTimeouts.push(...scheduleCursorAdvances(osmdInstance.cursor, cursorSteps, { skipSteps: cursorSkipSteps }))
   }
 

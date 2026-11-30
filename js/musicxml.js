@@ -12,17 +12,18 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=d765588bcac6'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=d765588bcac6'
-import { placeChordFingerings } from './chordFingerings.js?v=d765588bcac6'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=d765588bcac6'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=d765588bcac6'
-import { recordError } from './errorLog.js?v=d765588bcac6'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=d765588bcac6'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=d765588bcac6'
-import { createSteadiness } from './steadiness.js?v=d765588bcac6'
-import { handsKey, handsOfKey } from './hands.js?v=d765588bcac6'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=d765588bcac6'
+} from './noteExtraction.js?v=105e0cfa036b'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=105e0cfa036b'
+import { placeChordFingerings } from './chordFingerings.js?v=105e0cfa036b'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=105e0cfa036b'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=105e0cfa036b'
+import { recordError } from './errorLog.js?v=105e0cfa036b'
+import { tempoRatioAt } from './playbackTiming.js?v=105e0cfa036b'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=105e0cfa036b'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=105e0cfa036b'
+import { createSteadiness } from './steadiness.js?v=105e0cfa036b'
+import { handsKey, handsOfKey } from './hands.js?v=105e0cfa036b'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=105e0cfa036b'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
@@ -40,6 +41,14 @@ const score = {
   // Map<the key a note used to be filed under, the keys it is filed under now>,
   // built by the same walk that names the notes -- see migrateLegacyFingerings.
   legacyKeyMap: new Map(),
+  // The bars whose tempo the catalog changes (tempoRatioAt in playbackTiming.js), set
+  // when it answers (setTempi) and put on each bar of the note model as its
+  // `tempoRatio`, for strict mode and listening to play it at.
+  tempi: [],
+}
+
+function applyTempi() {
+  for (const bar of score.allNotes) bar.tempoRatio = tempoRatioAt(score.tempi, bar.sourceMeasureIndex)
 }
 
 // The played/active marks free play and training leave on the noteheads, by
@@ -348,6 +357,12 @@ export function initMusicXML() {
       // for an arranger.
       if (arranger) sheet.LyricistString = `Arr. ${arranger}`
       else sheet.Lyricist = undefined
+    },
+    // The catalog's tempo changes (app.js), on the model as it stands and on
+    // every rebuild of it.
+    setTempi: (tempi) => {
+      score.tempi = tempi
+      applyTempi()
     },
     getScoreMetadata: () => ({
       title: score.osmdInstance?.Sheet?.Title?.text || null,
@@ -1007,6 +1022,7 @@ function extractNotesFromScore() {
 
   const result = extractNotes(score.osmdInstance)
   score.allNotes = result.allNotes
+  applyTempi()
   score.legacyKeyMap = result.legacyKeyMap
   if (outgoingNotes) {
     carryOverNoteStates(outgoingNotes, score.allNotes)
