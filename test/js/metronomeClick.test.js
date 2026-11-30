@@ -257,6 +257,26 @@ describe('clickTrack', () => {
     ])
   })
 
+  // The Adagio bar of the C minor prelude, which the catalog has played at a
+  // quarter of the tempo set: at ♩ = 120, its beat at 30 is split in eighths.
+  it('clicks a bar the catalog slows at its own tempo, split as slow beats are', () => {
+    const [before, adagio, allegro] = bars('4/4', [1, 1, 1], { later: true })
+    const track = clickTrack([before, { ...adagio, tempoRatio: 0.25 }, allegro], 120)
+    expect(heard(track).slice(8)).toEqual([
+      '4000 accent', '5000 subdivision', '6000 beat', '7000 subdivision',
+      '8000 beat', '9000 subdivision', '10000 beat', '11000 subdivision',
+      '12000 accent', '12500 beat', '13000 beat', '13500 beat',
+    ])
+  })
+
+  it('counts a run opening on a slowed bar in at that bar’s tempo', () => {
+    const [adagio] = bars('4/4', [1], { later: true })
+    const track = clickTrack([{ ...adagio, tempoRatio: 0.25 }], 120)
+    expect(track.countInMs).toBe(whole(30))
+    expect(track.countInBeats).toBe(4)
+    expect(heard(track).slice(0, 3)).toEqual(['0 accent ·', '1000 subdivision ·', '2000 beat ·'])
+  })
+
   it('never leaves more than a second between two clicks', () => {
     for (const signature of ['2/4', '3/4', '4/4', '2/2', '6/4', '3/8', '6/8', '9/8', '12/8']) {
       const full = barLength(meter(signature))
@@ -264,6 +284,8 @@ describe('clickTrack', () => {
       // one running on into the next bar's pickup.
       for (const first of [1 / 16, 1 / 8, 1 / 4, full / 2, full + 1 / 8]) {
         const run = bars(signature, [first, full, full / 2, full])
+        // One of them slowed by the catalog, as the C minor prelude's Adagio.
+        run[1] = { ...run[1], tempoRatio: 0.25 }
         for (let bpm = 20; bpm <= 240; bpm++) {
           const times = clickTrack(run, bpm).clicks.map((click) => click.atMs)
           const gaps = times.slice(1).map((t, i) => t - times[i])

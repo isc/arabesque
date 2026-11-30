@@ -18,7 +18,7 @@
 // well; playback.js says why.
 import { barLength } from './noteExtraction.js'
 import { POSITION_EPSILON } from './noteLogAnalysis.js'
-import { tsToSeconds } from './playbackTiming.js'
+import { barTimeline, msInBar, tsToSeconds } from './playbackTiming.js'
 
 let audioContext = null
 
@@ -63,31 +63,34 @@ export function barPulse(timeSignature, wholeMs) {
   return { beat, perBeat: clicksPerBeat(beat * wholeMs) }
 }
 
-// The clicks over `bars` played back to back from 0, at `wholeMs` a whole note:
-// when each falls, the bar it falls in, which beat of it, and its kind, the
-// CLICK_SOUNDS it is played with — the accent on each downbeat, a beat on each
-// other beat, and between them the subdivisions the tempo asks for.
+// How long a whole note lasts in a bar of a timeline (barTimeline).
+const wholeMsOf = ({ bpm }) => tsToSeconds(1, bpm) * 1000
+
+// The clicks over `bars` played back to back from 0, on their `timeline`
+// (barTimeline), each bar at its own tempo: when each falls, the bar it falls
+// in, which beat of it, and its kind, the CLICK_SOUNDS it is played with — the
+// accent on each downbeat, a beat on each other beat, and between them the
+// subdivisions the tempo asks for. A bar the catalog slows is split finer, so
+// that the click still comes at least once a second through it.
 //
 // Every bar is counted from its own place in its bar (`barOffset`, barOffsets
 // in noteExtraction.js), so nothing before it can put the click off its beats:
 // a quarter-note grid run from the start of the music drifted across 3/8 bars,
 // and left Für Elise's two-sixteenth pickup between every click and its beat.
-function barClicks(bars, wholeMs) {
+function barClicks(bars, timeline) {
   const clicks = []
-  let barStart = 0
   bars.forEach(({ duration, timeSignature, barOffset = 0 }, index) => {
-    const { beat, perBeat } = barPulse(timeSignature, wholeMs)
+    const { beat, perBeat } = barPulse(timeSignature, wholeMsOf(timeline[index]))
     const step = beat / perBeat
     const first = Math.ceil(barOffset / step - POSITION_EPSILON)
     for (let k = first; k * step < barOffset + duration - POSITION_EPSILON; k++) {
       clicks.push({
-        atMs: (barStart + k * step - barOffset) * wholeMs,
+        atMs: msInBar(timeline[index], k * step - barOffset),
         bar: index,
         beat: Math.floor(k / perBeat),
         kind: k === 0 ? 'accent' : k % perBeat ? 'subdivision' : 'beat',
       })
     }
-    barStart += duration
   })
   return clicks
 }
@@ -108,19 +111,23 @@ function barClicks(bars, wholeMs) {
 // on the fourth beat was left three beats of silence after the count, eight
 // seconds at ♩ = 21, to work out alone that they were not to be played
 // (feedback ee14d941).
+//
+// The count-in is at the tempo of the run's first bar, the one it brings the
+// player in at: a loop on a bar the catalog slows is counted in slow.
 export function clickTrack(bars, bpm, from = 0) {
-  const wholeMs = tsToSeconds(1, bpm) * 1000
   const [first, ...rest] = bars
-  const { timeSignature, barOffset = 0 } = first
+  const { timeSignature, barOffset = 0, tempoRatio } = first
   const full = barLength(timeSignature)
   const lead = from > 0 ? 0 : barOffset
-  const countIn = [{ duration: full, timeSignature }]
-  if (lead > 0) countIn.push({ duration: lead, timeSignature })
+  const countIn = [{ duration: full, timeSignature, tempoRatio }]
+  if (lead > 0) countIn.push({ duration: lead, timeSignature, tempoRatio })
   const opening = { ...first, barOffset: barOffset + from, duration: first.duration - from }
+  const clicked = [...countIn, opening, ...rest]
+  const timeline = barTimeline(clicked, bpm)
   return {
-    countInMs: (full + lead) * wholeMs,
-    countInBeats: Math.round(full / barPulse(timeSignature, wholeMs).beat),
-    clicks: barClicks([...countIn, opening, ...rest], wholeMs)
+    countInMs: timeline[countIn.length].startMs,
+    countInBeats: Math.round(full / barPulse(timeSignature, wholeMsOf(timeline[0])).beat),
+    clicks: barClicks(clicked, timeline)
       .map(({ bar, ...click }) => ({ ...click, countIn: bar < countIn.length })),
   }
 }

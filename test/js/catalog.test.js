@@ -3,6 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { PERIODS, getPeriodForComposer } from '../../public/js/musicalPeriods.js'
 import { partsOf } from '../../public/js/catalog.js'
+import { tempoRatioAt } from '../../public/js/playbackTiming.js'
+import { readRecorded } from '../../scripts/bar-counts.mjs'
 import { searchWords, partsAnswering } from '../../public/js/utils.js'
 
 // public/data/scores.json is the catalog, and things are kept beside it by
@@ -22,6 +24,36 @@ describe('the score catalog', () => {
   it('gives every composer a musical period', () => {
     const composers = [...new Set(scores.map((score) => score.composer))]
     expect(composers.filter((composer) => !PERIODS.includes(getPeriodForComposer(composer)))).toEqual([])
+  })
+
+  // Bars as bar-counts.test.js counts them, the way the journal numbers them.
+  it('changes the tempo only at bars the file has, in order, by a share of it', () => {
+    const barCounts = readRecorded()
+    for (const { file, tempi = [] } of scores.flatMap(partsOf)) {
+      const bars = tempi.map((change) => change.bar)
+      expect(bars, file).toEqual(bars.toSorted((a, b) => a - b))
+      expect(new Set(bars).size, file).toBe(bars.length)
+      for (const { bar, ratio } of tempi) {
+        expect(Number.isInteger(bar) && bar >= 1 && bar <= barCounts[file], `${file} bar ${bar}`).toBe(true)
+        expect(ratio > 0, `${file} bar ${bar}`).toBe(true)
+      }
+    }
+  })
+})
+
+describe('tempoRatioAt', () => {
+  // The C minor prelude's Adagio, bar 34, back to the tempo at bar 35.
+  const adagio = [{ bar: 34, ratio: 0.25 }, { bar: 35, ratio: 1 }]
+
+  it('plays a bar at the share of the last change to have begun by then', () => {
+    expect(tempoRatioAt(adagio, 32)).toBe(1)
+    expect(tempoRatioAt(adagio, 33)).toBe(0.25)
+    expect(tempoRatioAt(adagio, 34)).toBe(1)
+    expect(tempoRatioAt(adagio, 37)).toBe(1)
+  })
+
+  it('leaves every bar at the tempo set when the catalog changes none', () => {
+    expect(tempoRatioAt([], 0)).toBe(1)
   })
 })
 
@@ -74,16 +106,17 @@ describe('loadCatalog', () => {
     vi.stubGlobal('fetch', serve({
       baseUrl: 'scores/',
       scores: [
-        { title: 'Swan Lake', composer: 'Tchaikovsky', file: 'swan.mxl' },
+        { title: 'Swan Lake', composer: 'Tchaikovsky', file: 'swan.mxl', tempi: [{ bar: 3, ratio: 0.5 }] },
         { title: 'Le Pianiste virtuose', composer: 'Hanon', parts: [{ title: 'Exercice 1', file: 'hanon-1.mxl' }, { title: 'Exercice 2', file: 'hanon-2.mxl' }] },
       ],
     }))
 
     const { byUrl } = await loadCatalog()
 
-    expect(byUrl.get('scores/swan.mxl')).toMatchObject({ index: 0, name: { title: 'Swan Lake', composer: 'Tchaikovsky' } })
+    expect(byUrl.get('scores/swan.mxl')).toMatchObject({ index: 0, name: { title: 'Swan Lake', composer: 'Tchaikovsky' }, tempi: [{ bar: 3, ratio: 0.5 }] })
     expect(byUrl.get('scores/hanon-2.mxl')).toMatchObject({ index: 1, name: { title: 'Exercice 2', composer: 'Hanon' } })
     expect(byUrl.get('scores/hanon-2.mxl').score.title).toBe('Le Pianiste virtuose')
+    expect(byUrl.get('scores/hanon-2.mxl').tempi).toEqual([])
     expect(byUrl.has('scores/elsewhere.mxl')).toBe(false)
   })
 
