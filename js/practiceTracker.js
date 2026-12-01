@@ -1,10 +1,10 @@
-import { initStorage } from './storage.js?v=c42a1f16846d'
-import { TWO_HANDS, handsKey } from './hands.js?v=c42a1f16846d'
-import { scopedKey } from './profiles.js?v=c42a1f16846d'
-import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js?v=c42a1f16846d'
-import { fileUrl, isCollection, loadCatalog, partsOf } from './catalog.js?v=c42a1f16846d'
-import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js?v=c42a1f16846d'
-import { measuresToReinforce } from './reinforcement.js?v=c42a1f16846d'
+import { initStorage } from './storage.js?v=6262da38244d'
+import { TWO_HANDS, handsKey } from './hands.js?v=6262da38244d'
+import { scopedKey } from './profiles.js?v=6262da38244d'
+import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js?v=6262da38244d'
+import { fileUrl, isCollection, loadCatalog, partsOf } from './catalog.js?v=6262da38244d'
+import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js?v=6262da38244d'
+import { measuresToReinforce } from './reinforcement.js?v=6262da38244d'
 import {
   AGGREGATES_VERSION,
   applyName,
@@ -12,8 +12,8 @@ import {
   foldSession,
   knownNames,
   titleOf,
-} from './aggregates.js?v=c42a1f16846d'
-import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js?v=c42a1f16846d'
+} from './aggregates.js?v=6262da38244d'
+import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js?v=6262da38244d'
 
 // Where a session interrupted by a page teardown waits to be closed properly
 // (see stashPendingSession). The profile's own: the snapshot must be replayed

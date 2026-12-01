@@ -16,9 +16,9 @@
 // other half the other way — the app sounding the player's own keys too, so
 // that everything arrives in the same headphones — was tried and withdrawn as
 // well; playback.js says why.
-import { barLength } from './noteExtraction.js?v=c42a1f16846d'
-import { POSITION_EPSILON } from './noteLogAnalysis.js?v=c42a1f16846d'
-import { barTimeline, msInBar, tsToSeconds } from './playbackTiming.js?v=c42a1f16846d'
+import { barLength } from './noteExtraction.js?v=6262da38244d'
+import { POSITION_EPSILON } from './noteLogAnalysis.js?v=6262da38244d'
+import { barTimeline, msInBar, tsToSeconds } from './playbackTiming.js?v=6262da38244d'
 
 let audioContext = null
 

@@ -1,4 +1,4 @@
-import { scheduleCursorAdvances } from './playback.js?v=c42a1f16846d'
+import { scheduleCursorAdvances, cancelCursorAdvances } from './playback.js?v=6262da38244d'
 import {
   tsToSeconds,
   barTimeline,
@@ -7,16 +7,16 @@ import {
   buildCursorTimeline,
   cursorStepsBeforeMeasure,
   measureIndexAt,
-} from './playbackTiming.js?v=c42a1f16846d'
-import { handsKey } from './hands.js?v=c42a1f16846d'
-import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=c42a1f16846d'
+} from './playbackTiming.js?v=6262da38244d'
+import { handsKey } from './hands.js?v=6262da38244d'
+import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=6262da38244d'
 import {
   requiredSequence,
   isNoteActiveForHands,
   sourceMeasuresToResetOnEntry,
   svgNoteheadFor,
   handOfNote,
-} from './noteExtraction.js?v=c42a1f16846d'
+} from './noteExtraction.js?v=6262da38244d'
 import {
   findMatchingEvent,
   nearestOwedEvent,
@@ -26,7 +26,7 @@ import {
   isGraceStrike,
   EVENT_STATUS,
   CLASSIFICATION,
-} from './strictMatching.js?v=c42a1f16846d'
+} from './strictMatching.js?v=6262da38244d'
 
 const DEFAULT_TOLERANCE_MS = 150
 // Notes played beyond the strict tolerance but within this wider window are
@@ -337,10 +337,10 @@ function start({
   // wait there rather than walk the beats before it through the count-in.
   if (osmdInstance.cursor) {
     const before = Math.max(0, cursorTimes.findIndex((ms) => ms >= countInMs - 1))
-    timeouts.push(...scheduleCursorAdvances(osmdInstance.cursor, cursorTimes.slice(before), {
+    scheduleCursorAdvances(osmdInstance.cursor, cursorTimes.slice(before), {
       skipSteps: cursorSkipSteps + before,
       staysPut,
-    }))
+    })
   }
 
   // Schedule repeat-reset class wipes BEFORE the per-event window-open loop:
@@ -537,6 +537,7 @@ function measureAttempts() {
 function teardown() {
   for (const id of timeouts) clearTimeout(id)
   timeouts = []
+  cancelCursorAdvances()
   // A run stopped in its count-in: the verdict before it goes with it.
   wipeFadingMarks()
   if (activeOsmd?.cursor) {
