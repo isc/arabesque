@@ -10,6 +10,7 @@ import {
 } from './playbackTiming.js'
 import { BPM_DEFAULT } from './bpmStepper.js'
 import { isNoteActiveForHands } from './noteExtraction.js'
+import { watchCursorPaint } from './cursorLag.js'
 
 // The three states the transport can be in. Paused is not stopped: the piece is
 // still on the stand at the bar it was held at.
@@ -38,6 +39,10 @@ let scheduleMeasureOffsetsMs = []
 // The bar the piece is held at, and where ▶ picks it up. Only meaningful while
 // paused; stop() puts it back to the top.
 let heldAtMeasure = 0
+// The cursor's run: its timeouts, and its steps being followed to the screen
+// (cursorLag.js). One at a time, as there is one cursor.
+let cursorTimeouts = []
+let cursorPaint = null
 // The tempo to play at, in BPM. Null until the page sets one, so a score
 // listened to before anything is chosen goes at the tempo it is written at.
 let playbackBpm = null
@@ -346,8 +351,8 @@ function placeCursor(cursor, skipSteps) {
 }
 
 // Schedule cursor.next() advances on the given timeline, whose first time is
-// that of the stop the cursor starts on. Returns the timeout IDs so the caller
-// can register them with its own teardown list.
+// that of the stop the cursor starts on. The caller tearing its run down
+// cancels them with cancelCursorAdvances().
 //
 // The page follows the cursor a system at a time (scrollSystemIntoView), and
 // goes to the first one now rather than at that first time: a strict run's is
@@ -355,27 +360,45 @@ function placeCursor(cursor, skipSteps) {
 // player is reading it for. A passage played again and again, a strict loop
 // or a drill, leaves the page where it is while `staysPut` says so: while all
 // of it is on screen (passageStaysPut in musicxml.js).
+//
+// Each step is followed to the screen, and a run that painted late is recorded
+// for a feedback report (cursorLag.js).
 export function scheduleCursorAdvances(cursor, cursorTimes, { skipSteps = 0, staysPut = () => false } = {}) {
   placeCursor(cursor, skipSteps)
   let lastCursorTop = null
+  // Whether it scrolled the page.
   const followCursor = () => {
     const el = cursor.cursorElement
     const scoreSvg = document.querySelector('#score svg')
-    if (!el || !scoreSvg) return
+    if (!el || !scoreSvg) return false
     const rect = el.getBoundingClientRect()
     // How far down the score, not down the page: a band coming up over the
     // score moves everything under it, and that is no change of system.
     const top = rect.top - scoreSvg.getBoundingClientRect().top
     const moved = lastCursorTop === null || Math.abs(top - lastCursorTop) > 10
-    if (moved && !staysPut()) scrollSystemIntoView(rect.top, scoreSvg)
+    const scrolls = moved && !staysPut()
+    if (scrolls) scrollSystemIntoView(rect.top, scoreSvg)
     lastCursorTop = top
+    return scrolls
   }
   followCursor()
-  return cursorTimes.slice(1).map((t) => setTimeout(() => {
+  const paint = cursorPaint = watchCursorPaint(cursorTimes, performance.now())
+  cursorTimeouts = cursorTimes.slice(1).map((t, i) => setTimeout(() => {
+    const firedAt = performance.now()
     cursor.next()
     syncCursorStyle(cursor)
-    followCursor()
+    const scrolled = followCursor()
+    paint.fired(i + 1, firedAt, performance.now(), cursor.iterator.CurrentMeasureIndex + 1, scrolled)
   }, t))
+}
+
+// The run scheduleCursorAdvances started is over: what it had still to do is
+// cancelled, frames included, and its lag recorded if it had any.
+export function cancelCursorAdvances() {
+  for (const id of cursorTimeouts) clearTimeout(id)
+  cursorTimeouts = []
+  cursorPaint?.end()
+  cursorPaint = null
 }
 
 // Pins what would otherwise undo OSMD's cursor image, inline because CSS alone
@@ -402,6 +425,7 @@ function hideCursor() {
 function clearSchedule() {
   for (const id of scheduledTimeouts) clearTimeout(id)
   scheduledTimeouts = []
+  cancelCursorAdvances()
   // Release every note still sounding — their scheduled noteOff timeouts were
   // just cancelled, so without this they would ring indefinitely.
   for (const midiNumber of [...activeNotes]) noteOff(midiNumber)
@@ -562,7 +586,7 @@ function startPlayback(allNotes, osmdInstance, startMeasureIndex = 0) {
 
   if (osmdInstance.cursor) {
     const cursorSteps = buildCursorTimeline(playNotes, timeline)
-    scheduledTimeouts.push(...scheduleCursorAdvances(osmdInstance.cursor, cursorSteps, { skipSteps: cursorSkipSteps }))
+    scheduleCursorAdvances(osmdInstance.cursor, cursorSteps, { skipSteps: cursorSkipSteps })
   }
 
   setTransport(PLAYING)

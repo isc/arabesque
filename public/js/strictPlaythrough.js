@@ -1,4 +1,4 @@
-import { scheduleCursorAdvances } from './playback.js'
+import { scheduleCursorAdvances, cancelCursorAdvances } from './playback.js'
 import {
   tsToSeconds,
   barTimeline,
@@ -337,10 +337,10 @@ function start({
   // wait there rather than walk the beats before it through the count-in.
   if (osmdInstance.cursor) {
     const before = Math.max(0, cursorTimes.findIndex((ms) => ms >= countInMs - 1))
-    timeouts.push(...scheduleCursorAdvances(osmdInstance.cursor, cursorTimes.slice(before), {
+    scheduleCursorAdvances(osmdInstance.cursor, cursorTimes.slice(before), {
       skipSteps: cursorSkipSteps + before,
       staysPut,
-    }))
+    })
   }
 
   // Schedule repeat-reset class wipes BEFORE the per-event window-open loop:
@@ -537,6 +537,7 @@ function measureAttempts() {
 function teardown() {
   for (const id of timeouts) clearTimeout(id)
   timeouts = []
+  cancelCursorAdvances()
   // A run stopped in its count-in: the verdict before it goes with it.
   wipeFadingMarks()
   if (activeOsmd?.cursor) {
