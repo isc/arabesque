@@ -382,24 +382,46 @@ describe('a page left while the database is created', () => {
     }
   })
 
-  // Abandoned, not failed: a rejection on a page being left is caught by
-  // nothing, and lands in the errors a feedback report carries.
-  it('abandons an upgrade still under way, and starts it again when the page comes back', async () => {
-    const storage = initStorage()
-    let aborted = false
-    onUpgrade = (upgrade) => {
-      onUpgrade = () => {}
-      upgrade.addEventListener('abort', () => (aborted = true))
-      queueMicrotask(leave)
-    }
-    const opening = storage.init()
+  // Neither settled while the page is away — abandoned, not failed: a rejection
+  // on a page being left is caught by nothing, and lands in the errors a
+  // feedback report carries — nor left hanging once it comes back.
+  async function heldUntilComeBack(opening) {
     const opened = settles(opening)
-    await vi.waitFor(() => expect(aborted).toBe(true))
     await new Promise((resolve) => setTimeout(resolve, 10))
     expect(opened()).toBe(false)
 
     comeBack()
     expect([...(await opening).objectStoreNames]).toEqual([...STORES].sort())
+  }
+
+  // The second: Chrome dispatches upgradeneeded in the moment between a
+  // pagehide and the freeze, and begun there, the upgrade was frozen half done
+  // all the same.
+  it.each([
+    ['still under way', () => queueMicrotask(leave)],
+    ['that would start once the page is in the cache', () => leave({ persisted: true })],
+  ])('abandons an upgrade %s, and starts it again when the page comes back', async (_, leaveDuringIt) => {
+    const storage = initStorage()
+    let aborted = false
+    onUpgrade = (upgrade) => {
+      onUpgrade = () => {}
+      upgrade.addEventListener('abort', () => (aborted = true))
+      leaveDuringIt()
+    }
+    const opening = storage.init()
+    await vi.waitFor(() => expect(aborted).toBe(true))
+    await heldUntilComeBack(opening)
+  })
+
+  // Its upgrade could begin after the freeze, where nothing of the page runs to
+  // abandon it.
+  it('sends no open from a page in the cache until it comes back', async () => {
+    const storage = initStorage()
+    let upgrades = 0
+    onUpgrade = () => upgrades++
+    leave({ persisted: true })
+    await heldUntilComeBack(storage.init())
+    expect(upgrades).toBe(1)
   })
 
   // The upgrade is over a moment before storage.js hears of it, from its
