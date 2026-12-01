@@ -1,10 +1,10 @@
-import { initStorage } from './storage.js?v=e4c3d388228d'
-import { TWO_HANDS, handsKey } from './hands.js?v=e4c3d388228d'
-import { scopedKey } from './profiles.js?v=e4c3d388228d'
-import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js?v=e4c3d388228d'
-import { loadCatalog } from './catalog.js?v=e4c3d388228d'
-import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js?v=e4c3d388228d'
-import { measuresToReinforce } from './reinforcement.js?v=e4c3d388228d'
+import { initStorage } from './storage.js?v=e493e5fc7995'
+import { TWO_HANDS, handsKey } from './hands.js?v=e493e5fc7995'
+import { scopedKey } from './profiles.js?v=e493e5fc7995'
+import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js?v=e493e5fc7995'
+import { fileUrl, isCollection, loadCatalog, partsOf } from './catalog.js?v=e493e5fc7995'
+import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js?v=e493e5fc7995'
+import { measuresToReinforce } from './reinforcement.js?v=e493e5fc7995'
 import {
   AGGREGATES_VERSION,
   applyName,
@@ -12,8 +12,8 @@ import {
   foldSession,
   knownNames,
   titleOf,
-} from './aggregates.js?v=e4c3d388228d'
-import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js?v=e4c3d388228d'
+} from './aggregates.js?v=e493e5fc7995'
+import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js?v=e493e5fc7995'
 
 // Where a session interrupted by a page teardown waits to be closed properly
 // (see stashPendingSession). The profile's own: the snapshot must be replayed
@@ -70,6 +70,7 @@ export function initPracticeTracker(storageInstance = null) {
     getDailyLog,
     getDailyLogs,
     getPracticeCalendar,
+    getPieces,
     getScoreHistory,
     getAllPlaythroughs,
     getScoreSessions: scoreSessions,
@@ -598,7 +599,8 @@ export function initPracticeTracker(storageInstance = null) {
   // question — which scores, which measures, how many full playthroughs, with
   // an aggregate lookup per score — and its cost grows with the number of days
   // asked for. A year of coloured squares needs one duration per day, so this
-  // walks the sessions once and keeps only what a square and its tooltip show.
+  // walks the sessions once and keeps only what a square and its tooltip show,
+  // and the same two figures per score for the months below (getPieces).
   async function getPracticeCalendar() {
     return buildPracticeCalendar(await storage.getSessions())
   }
@@ -631,16 +633,47 @@ export function initPracticeTracker(storageInstance = null) {
       scoreIds.add(session.scoreId)
     }
 
-    // A score the catalog lists goes by the catalog's name, as the library
-    // shows it: the one its sessions were stored under is the file's own,
-    // which disagrees with the catalog's on a quarter of it. The row's name is
-    // for the others — and for all of them when the catalog cannot be read.
+    const names = await scoreNames(scoreIds, catalog)
+    return dates.map((date) => buildDailyLog(byDay.get(localDayKey(date)) ?? [], names))
+  }
+
+  // What the pages call these score files (scoreId → { title, composer }).
+  // A score the catalog lists goes by the catalog's name, as the library
+  // shows it: the one its sessions were stored under is the file's own,
+  // which disagrees with the catalog's on a quarter of it. The row's name is
+  // for the others — and for all of them when the catalog cannot be read.
+  async function scoreNames(scoreIds, catalog) {
     const names = new Map((await storage.getAggregates([...scoreIds])).map((row) => [row.scoreId, titleOf(row)]))
     for (const scoreId of scoreIds) {
       const listed = catalog?.byUrl.get(scoreId)
       if (listed) names.set(scoreId, listed.name)
     }
-    return dates.map((date) => buildDailyLog(byDay.get(localDayKey(date)) ?? [], names))
+    return names
+  }
+
+  // The pieces the score files of a calendar's days (getPracticeCalendar) are
+  // worked as, for the practice page's months (practiceMonths): each file
+  // named as the journal names it, but a part of a collection filed under the
+  // collection — one piece, as it is one row of the library. A file with no
+  // name at all is left out.
+  async function getPieces(calendar) {
+    const scoreIds = new Set([...calendar.values()].flatMap((day) => [...day.scores.keys()]))
+    const catalog = await loadCatalog().catch(() => null)
+    const names = await scoreNames(scoreIds, catalog)
+    const pieces = new Map()
+    for (const scoreId of scoreIds) {
+      const listed = catalog?.byUrl.get(scoreId)?.score
+      if (listed && isCollection(listed)) {
+        // Keyed by the file its library row falls back on: a key no other
+        // piece can have.
+        const { title, composer } = listed
+        pieces.set(scoreId, { key: fileUrl(catalog, partsOf(listed)[0].file), scoreTitle: title, composer })
+      } else if (names.has(scoreId)) {
+        const { title, composer } = names.get(scoreId)
+        pieces.set(scoreId, { key: scoreId, scoreTitle: title, composer })
+      }
+    }
+    return pieces
   }
 
   async function getScoreHistory(scoreId) {

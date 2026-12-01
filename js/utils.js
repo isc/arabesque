@@ -1,7 +1,7 @@
-import { t, tn, locale } from './i18n.js?v=e4c3d388228d'
-import { startOfLocalDay, daysBetween } from './days.js?v=e4c3d388228d'
-import { TWO_HANDS } from './hands.js?v=e4c3d388228d'
-import { partsOf } from './catalog.js?v=e4c3d388228d'
+import { t, tn, locale } from './i18n.js?v=e493e5fc7995'
+import { startOfLocalDay, daysBetween } from './days.js?v=e493e5fc7995'
+import { TWO_HANDS } from './hands.js?v=e493e5fc7995'
+import { partsOf } from './catalog.js?v=e493e5fc7995'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so the verbose-date formatter needn't rebuild per call.
@@ -183,6 +183,10 @@ export function formatRelativeDate(date) {
   const years = Math.floor(diffDays / 365)
   return t(years > 1 ? 'date.yearsAgo' : 'date.yearAgo', { n: years })
 }
+
+// Text opening a sentence or a heading, its first letter put up: French
+// writes its months and its counts in lower case.
+export const capitalized = (text) => text && text[0].toLocaleUpperCase(locale()) + text.slice(1)
 
 // "vendredi 8 mai" — the long form, whatever the day. formatDate() below is
 // the same thing with a relative shortcut for the two most recent days.
