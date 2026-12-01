@@ -1,5 +1,10 @@
 [
   {
+    "number": 578,
+    "title": "Let the library's two lists run to the bottom of the screen",
+    "slug": "claude-trusting-ptolemy-e8efad"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
