@@ -497,12 +497,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Pages declare their own reading width through --pt-page-max; this rule only
-   applies it. A max-width set directly here silently outranks any single-class
-   page rule (element+class beats class), which is how three pages ended up
-   ignoring the width they asked for: the data page ran edge to edge, the
-   landing page stayed at 1200px instead of 960, and the library shell never
-   got the full viewport it declares. */
+/* The default page column. Pages give their reading width through
+   --pt-page-max, and override the rest (the padding, say) directly: a rule in
+   the components layer wins over this one whatever the two selectors weigh.
+   The custom property predates the layers, from when this element+class
+   selector outranked every single-class page rule and three pages ignored the
+   width they asked for. */
 main.container { padding-block: var(--pt-space-4); max-width: var(--pt-page-max, 1200px); }
 
 /* Headings, on a tighter scale than the browser's. */
