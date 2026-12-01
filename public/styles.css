@@ -752,6 +752,16 @@ a:hover { text-decoration: underline; }
 }
 .pt-stat dd { margin: 2px 0 0; font-size: var(--pt-font-size-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* Boxes side by side, as many as fit: the landing's features, the practice
+   page's months. A column is never wider than its container, so a phone
+   narrower than two columns' minimum gets one, not a page that scrolls
+   sideways. */
+.pt-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--pt-space-4);
+}
+
 /* Compact dropdown, at the height of the chips it sits among rather than of a
    form column's field — the composer and period filters, and the
    narrow-screen sort. */
@@ -1713,7 +1723,8 @@ a:hover { text-decoration: underline; }
 /* .pt-practice-page shares its shell with .pt-data-page (see there); the width
    it needs is the only thing of its own. .pt-row-between carries the toolbar
    layout, .pt-eyebrow the stat labels. */
-.pt-practice-toolbar h2 { font-size: var(--pt-font-size-lg); }
+.pt-practice-toolbar h2,
+.pt-practice-months > h2 { font-size: var(--pt-font-size-lg); }
 
 .pt-yearnav { display: inline-flex; align-items: center; gap: var(--pt-space-2); }
 .pt-yearnav__year { font-variant-numeric: tabular-nums; min-width: 4ch; text-align: center; }
@@ -2695,12 +2706,6 @@ a.pt-hero__visual:hover {
 .pt-section__head { text-align: center; max-width: 44ch; margin: 0 auto var(--pt-space-8); }
 .pt-section__head h2 { margin-bottom: var(--pt-space-2); }
 .pt-section__head p { color: var(--pt-text-muted); margin: 0; }
-
-.pt-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--pt-space-4);
-}
 
 /* Lift only in the browsable grid: elsewhere a card is a static section, and
    highlighting it on hover reads as "clickable". */

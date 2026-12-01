@@ -246,6 +246,9 @@ export default {
     legendLess: 'Less',
     legendMore: 'More',
     noPractice: 'No practice that day.',
+    monthsHeading: 'Month by month',
+    runCount: '{n} full playthroughs',
+    runCountOne: '{n} full playthrough',
   },
   data: {
     pageTitle: 'Arabesque · Data',
