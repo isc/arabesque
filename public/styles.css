@@ -1538,8 +1538,10 @@ a:hover { text-decoration: underline; }
 
 /* The score list. `overflow: hidden` on the table would clip rounded corners
    cleanly but it also breaks sticky thead, so the corner radii are applied
-   directly to the four corner cells instead. */
+   directly to the four corner cells instead. No bottom margin: the end of the
+   list is its scroller's padding, as it is for the journal beside it. */
 .pt-library__table {
+  margin-bottom: 0;
   background: var(--pt-bg-elevated);
   border: 1px solid var(--pt-border);
   border-radius: var(--pt-radius-lg);
@@ -1583,7 +1585,7 @@ a:hover { text-decoration: underline; }
    scrolls itself; only the sidebar and the table list scroll, each within
    their own column. The chrome (header + filters + focus) is laid out
    above the grid as a flex item, so it doesn't need sticky positioning. */
-.pt-library-page { height: 100dvh; --pt-page-max: none; display: flex; flex-direction: column; overflow: hidden; }
+.pt-library-page { height: 100dvh; --pt-page-max: none; padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
 
 .pt-library-chrome {
   flex: 0 0 auto;
@@ -1600,14 +1602,19 @@ a:hover { text-decoration: underline; }
   grid-template-columns: 280px 1fr;
   gap: var(--pt-space-6);
   align-items: stretch;
-  padding-bottom: var(--pt-space-4);
 }
-.pt-library__sidebar {
-  display: flex; flex-direction: column; gap: var(--pt-space-4);
+.pt-library__sidebar { display: flex; flex-direction: column; gap: var(--pt-space-4); }
+.pt-library__main { display: flex; flex-direction: column; min-width: 0; }
+/* The two scrollers run to the bottom edge of the screen and keep their
+   breathing room at the end of what they scroll, where it shows once a list is
+   done — padding under them was a band of plain background below both lists.
+   The inset keeps the last row clear of a home indicator. */
+.pt-library__sidebar,
+.pt-library__main {
   overflow-y: auto;
   min-height: 0;
+  padding-bottom: calc(var(--pt-space-4) + env(safe-area-inset-bottom));
 }
-.pt-library__main { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; min-height: 0; }
 
 .pt-library__table thead { position: sticky; top: 0; z-index: 1; }
 
@@ -1807,9 +1814,9 @@ a:hover { text-decoration: underline; }
   /* At narrow widths the chrome wraps to 3+ rows and the app-shell layout
      would leave the table with very little vertical room. Fall back to a
      normal scrolling document. */
-  .pt-library-page { height: auto; overflow: visible; }
+  .pt-library-page { height: auto; overflow: visible; padding-bottom: var(--pt-space-8); }
   .pt-library { grid-template-columns: 1fr; }
-  .pt-library__sidebar, .pt-library__main { overflow-y: visible; }
+  .pt-library__sidebar, .pt-library__main { overflow-y: visible; padding-bottom: 0; }
   .pt-library__table thead { position: static; }
 }
 

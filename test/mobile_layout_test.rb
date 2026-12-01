@@ -143,6 +143,30 @@ class MobileLayoutTest < CapybaraTestBase
     assert_no_selector '.pt-librarytabs', visible: true
   end
 
+  # On a tablet the journal and the score list each scroll within the screen,
+  # and both stopped 32px short of its bottom edge: the page's padding and the
+  # grid's sat under them as a band of plain background. That room belongs at
+  # the end of what each list scrolls, where it shows once the list is done.
+  def test_the_library_lists_run_to_the_bottom_of_a_tablet_screen
+    page.current_window.resize_to(*IPAD)
+    visit '/library.html'
+    assert_selector 'tbody tr'
+
+    edges = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll('.pt-library__sidebar, .pt-library__main')].map(list => {
+        list.scrollTop = list.scrollHeight
+        const end = list.getBoundingClientRect().bottom
+        // Alpine's <template>s come last and take no room.
+        const last = [...list.children].filter(child => child.getClientRects().length).pop()
+        return { bottom: innerHeight - end, room: end - last.getBoundingClientRect().bottom }
+      })
+    JS
+    edges.each do |edge|
+      assert_in_delta 0, edge['bottom'], 1, "a list stops #{edge['bottom']}px above the screen's bottom edge"
+      assert_operator edge['room'], :>=, 15, 'the end of a list sits flush on the edge'
+    end
+  end
+
   # A score title and a journal line sit one above the other on a phone; 8px of
   # drift between their left edges reads as a misalignment.
   def test_score_titles_line_up_with_the_journal
