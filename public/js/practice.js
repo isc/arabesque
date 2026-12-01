@@ -8,16 +8,17 @@
 // could not do.
 import { initStorage } from './storage.js'
 import { initPracticeTracker } from './practiceTracker.js'
-import { LEVELS, levelFor, practiceStreaks, practiceYearStats } from './practiceJournal.js'
-import { localDayKey } from './days.js'
+import { LEVELS, levelFor, practiceMonths, practiceStreaks, practiceYearStats } from './practiceJournal.js'
+import { localDayKey, startOfLocalDay } from './days.js'
 import { initAutoSync } from './autoSync.js'
 import { onDayChange } from './dayRollover.js'
-import { formatDuration, formatVerboseDate } from './utils.js'
+import { capitalized, formatDuration, formatVerboseDate } from './utils.js'
 import { journalEntryHelpers } from './journalEntries.js'
 import { headerMenu } from './headerMenu.js'
-import { t, locale } from './i18n.js'
+import { t, tn, locale } from './i18n.js'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat(locale(), { month: 'short' })
+const MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' })
 
 // Rows 0..6 are Monday..Sunday — the columns run Monday-first, as every
 // European calendar prints them. Only every other row is labelled: seven
@@ -35,8 +36,10 @@ export function practiceApp() {
   const storage = initStorage()
   const practiceTracker = initPracticeTracker(storage)
 
-  // Map<'YYYY-MM-DD', { practiceTimeMs, timesPlayedInFull }>, the whole history.
+  // Map<'YYYY-MM-DD', { practiceTimeMs, timesPlayedInFull, scores }>, the
+  // whole history, and what each score file in it is worked as (getPieces).
   let calendar = new Map()
+  let pieces = new Map()
   // All-time and therefore independent of the displayed year: computed once
   // per read rather than on every year switch.
   let streaks = { current: 0, longest: 0 }
@@ -61,6 +64,8 @@ export function practiceApp() {
     monthLabels: [],
     weekdayLabels: [],
     stats: { days: 0, practiceTimeMs: 0, playthroughs: 0, current: 0, longest: 0 },
+    // The displayed year month by month, under the calendar (practiceMonths).
+    months: [],
     // The day whose detail panel is open, and the scores it holds.
     selected: null,
     selectedEntries: [],
@@ -97,6 +102,7 @@ export function practiceApp() {
 
     async reload() {
       calendar = await practiceTracker.getPracticeCalendar()
+      pieces = await practiceTracker.getPieces(calendar)
       dayEntries = new Map()
       this.redraw()
       // The panel's day is unchanged, but a sync may have added practice to it.
@@ -152,6 +158,7 @@ export function practiceApp() {
       this.weeks = weeks
       this.monthLabels = buildMonthLabels(weeks, this.year)
       this.stats = { ...practiceYearStats(calendar, this.year), ...streaks }
+      this.months = practiceMonths(calendar, this.year, pieces)
       this.scrollToToday()
     },
 
@@ -203,6 +210,19 @@ export function practiceApp() {
 
     selectedLabel() {
       return this.selected ? formatVerboseDate(this.selected.date) : ''
+    },
+
+    // "Novembre 2026", opening its box.
+    monthLabel({ month }) {
+      return capitalized(MONTH_YEAR_FORMATTER.format(startOfLocalDay(`${month}-01`)))
+    },
+
+    // "3h 10m · 12 jours" for a month or a piece worked in it, and the
+    // piece's full runs when there were any.
+    tallyLine({ practiceTimeMs, days, timesPlayedInFull }) {
+      const parts = [formatDuration(practiceTimeMs), tn('practice.dayCount', days)]
+      if (timesPlayedInFull) parts.push(tn('practice.runCount', timesPlayedInFull))
+      return parts.join(' · ')
     },
 
     // formatDuration among them, which the page's own markup calls too.

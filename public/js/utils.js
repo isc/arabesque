@@ -184,6 +184,10 @@ export function formatRelativeDate(date) {
   return t(years > 1 ? 'date.yearsAgo' : 'date.yearAgo', { n: years })
 }
 
+// Text opening a sentence or a heading, its first letter put up: French
+// writes its months and its counts in lower case.
+export const capitalized = (text) => text && text[0].toLocaleUpperCase(locale()) + text.slice(1)
+
 // "vendredi 8 mai" — the long form, whatever the day. formatDate() below is
 // the same thing with a relative shortcut for the two most recent days.
 //

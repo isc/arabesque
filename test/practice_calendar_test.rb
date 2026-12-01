@@ -64,12 +64,43 @@ class PracticeCalendarTest < CapybaraTestBase
     longest_day = ".pt-calendar__cells .pt-calendar__day[data-level='3']"
     find(longest_day).click
 
-    assert_text 'Nocturne op. 9 no 2 · Chopin'
-    assert_text '45m 0s'
+    within('.pt-practice-day') do
+      assert_text 'Nocturne op. 9 no 2 · Chopin'
+      assert_text '45m 0s'
+    end
 
     # Clicking the same square again closes the panel.
     find(longest_day).click
-    assert_no_text 'Nocturne op. 9 no 2 · Chopin'
+    assert_no_selector '.pt-practice-day'
+  end
+
+  # Below the calendar, the displayed year month by month, the latest first:
+  # the pieces worked in each, two exercises of a collection as the one piece
+  # the library lists, opened on the exercise played last.
+  def test_the_year_is_summed_up_month_by_month
+    seed_store('sessions', [
+      calendar_session(Time.new(practice_year, 4, 2, 18, 0, 0), 10, 'hanon-1', score_id: HANON_1),
+      calendar_session(Time.new(practice_year, 4, 2, 19, 0, 0), 5, 'hanon-2', score_id: HANON_2),
+      calendar_session(Time.new(practice_year, 4, 9, 19, 0, 0), 15, 'hanon-3', score_id: HANON_2)
+    ])
+    visit '/practice.html'
+    # This year has no practice, and the months follow the year shown.
+    assert_selector '.pt-calendar__day[data-today="true"]'
+    assert_no_selector '.pt-practice-months'
+
+    show_practice_year
+    months = all('.pt-practice-months .pt-journal__day', count: 2)
+    assert_equal ["Avril #{practice_year}", "Mars #{practice_year}"], months.map { |month| month.find('h3').text }
+    within(months[0]) do
+      assert_selector '.pt-journal__day-header small', text: '30m 0s · 2 jours'
+      assert_selector '.pt-journal__entry', count: 1
+      assert_link 'Le Pianiste virtuose (1re partie) · Hanon', href: /Hanon_Le_Pianiste_Virtuose_Ex_02\.mxl/
+      assert_selector '.pt-journal__entry small', text: '30m 0s · 2 jours · 3 lectures complètes'
+    end
+    within(months[1]) do
+      assert_link 'Nocturne op. 9 no 2 · Chopin'
+      assert_selector '.pt-journal__entry small', text: '1h 10m · 3 jours · 3 lectures complètes'
+    end
   end
 
   def test_journal_sidebar_links_to_the_calendar
@@ -81,6 +112,9 @@ class PracticeCalendarTest < CapybaraTestBase
   end
 
   private
+
+  HANON_1 = 'scores/Hanon_Le_Pianiste_Virtuose_Ex_01.mxl'
+  HANON_2 = 'scores/Hanon_Le_Pianiste_Virtuose_Ex_02.mxl'
 
   # Last year: every day of it has happened, and the calendar refuses to open
   # one that hasn't. This year would not do — from 1 January to 4 March, the
@@ -99,15 +133,15 @@ class PracticeCalendarTest < CapybaraTestBase
   def calendar_sessions
     [[Time.new(practice_year, 3, 1, 19, 0, 0), 5], [Time.new(practice_year, 3, 3, 19, 0, 0), 20],
      [Time.new(practice_year, 3, 5, 19, 0, 0), 45]]
-      .each_with_index.map { |(started_at, minutes), index| calendar_session(started_at, minutes, index) }
+      .each_with_index.map { |(started_at, minutes), index| calendar_session(started_at, minutes, "calendar-#{index}") }
   end
 
-  def calendar_session(started_at, minutes, index)
+  def calendar_session(started_at, minutes, id, score_id: 'scores/nocturne.mxl')
     ended_at = (started_at + (minutes * 60)).iso8601(3)
     attempt = { startedAt: started_at.iso8601(3), durationMs: minutes * 60_000, wrongNotes: 0, clean: true }
     {
-      id: "calendar-#{index}",
-      scoreId: 'scores/nocturne.mxl',
+      id: id,
+      scoreId: score_id,
       mode: 'free',
       totalMeasures: 1,
       startedAt: started_at.iso8601(3),

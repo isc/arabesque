@@ -240,6 +240,9 @@ export default {
     legendLess: 'Moins',
     legendMore: 'Plus',
     noPractice: 'Aucune pratique ce jour-là.',
+    monthsHeading: 'Mois par mois',
+    runCount: '{n} lectures complètes',
+    runCountOne: '{n} lecture complète',
   },
   data: {
     pageTitle: 'Arabesque · Données',
