@@ -1,5 +1,5 @@
-import { scopedKey, listProfiles, pruneRemovedProfileKeys, SCOPE_SEPARATOR } from './profiles.js?v=105e0cfa036b'
-import { recordError, watchStall } from './errorLog.js?v=105e0cfa036b'
+import { scopedKey, listProfiles, pruneRemovedProfileKeys, SCOPE_SEPARATOR } from './profiles.js?v=e4c3d388228d'
+import { recordError, watchStall } from './errorLog.js?v=e4c3d388228d'
 
 // Each profile has a database of its own, named from this (profiles.js). The
 // main profile's is the bare name — the one this device had before profiles.
@@ -154,7 +154,8 @@ async function readLegacyDatabase() {
   return data
 }
 
-async function openDatabase(name) {
+// `inCache` is initStorage's: whether the page is in the back/forward cache.
+async function openDatabase(name, inCache) {
   // Only the main profile's database descends from the pre-rename one: a
   // second profile starts empty by definition.
   const legacy = name === DB_BASE_NAME ? await readLegacyDatabase() : null
@@ -163,7 +164,22 @@ async function openDatabase(name) {
   let created = false
 
   const database = await new Promise((resolve, reject) => {
+    // A page left while its upgrade is still running can be frozen into the
+    // back/forward cache with the upgrade half done, and Chrome keeps every
+    // later open of the database waiting behind it — no blocked event, no
+    // error, forever: the next page's score never drew. So no upgrade runs on
+    // a page in the cache. One under way when the pagehide comes is abandoned;
+    // one that would start after it — Chrome dispatches upgradeneeded in the
+    // moment between the pagehide and the freeze — is abandoned before it
+    // begins; and an open asked for after it is not sent at all, since its
+    // upgrade could begin after the freeze, where no line of this page runs to
+    // abandon it. In each case the open waits for the page to come back from
+    // the cache (initStorage's pageshow listener, registered first, has said
+    // so by then); a page that never comes back has nothing waiting on it. Not
+    // a rejection: nothing on a page being left would catch it, and it would
+    // land in the errors a feedback report carries.
     const open = () => {
+      if (inCache()) return globalThis.addEventListener('pageshow', open, { once: true })
       const request = indexedDB.open(name, DB_VERSION)
       let abandoned = false
 
@@ -178,22 +194,6 @@ async function openDatabase(name) {
       request.onblocked = () => recordError(new Error(`IndexedDB open of version ${DB_VERSION} blocked by another connection`), 'Storage')
 
       request.onupgradeneeded = (event) => {
-        created ||= event.oldVersion === 0
-        const database = event.target.result
-        for (const { name, keyPath, indexes = [] } of STORE_DEFS) {
-          if (database.objectStoreNames.contains(name)) continue
-          const store = database.createObjectStore(name, { keyPath })
-          for (const index of indexes) store.createIndex(index, index, { unique: false })
-        }
-        // A page left while its upgrade is still running can be frozen into the
-        // back/forward cache with the upgrade half done, and Chrome keeps every
-        // later open of the database waiting behind it — no blocked event, no
-        // error, forever: the next page's score never drew. Leaving abandons the
-        // upgrade instead, and the open waits for the page to come back from the
-        // cache to start it again; a page that never comes back has nothing
-        // waiting on it. Not a rejection: nothing on a page being left would
-        // catch it, and it would land in the errors a feedback report carries.
-        // (Optional: there is no page to leave where the unit tests run.)
         const upgrade = request.transaction
         const abandon = () => {
           try {
@@ -206,6 +206,16 @@ async function openDatabase(name) {
                so, the complete event being the first sign it gets. */
           }
         }
+        if (inCache()) return abandon()
+
+        created ||= event.oldVersion === 0
+        const database = event.target.result
+        for (const { name, keyPath, indexes = [] } of STORE_DEFS) {
+          if (database.objectStoreNames.contains(name)) continue
+          const store = database.createObjectStore(name, { keyPath })
+          for (const index of indexes) store.createIndex(index, index, { unique: false })
+        }
+        // (Optional: there is no page to leave where the unit tests run.)
         globalThis.addEventListener?.('pagehide', abandon)
         const settled = () => globalThis.removeEventListener?.('pagehide', abandon)
         upgrade.addEventListener('complete', settled)
@@ -265,7 +275,7 @@ export function initStorage() {
   let dbReady = null
 
   function ensureDb() {
-    dbReady ??= watched('open', openDatabase(scopedKey(DB_BASE_NAME)))
+    dbReady ??= watched('open', openDatabase(scopedKey(DB_BASE_NAME), () => inCache))
       .then((db) => {
         pruneProfileStorage().catch(() => {})
         // Storage left best-effort is what a browser clears first when the
@@ -284,12 +294,21 @@ export function initStorage() {
   }
 
   // What cuts each operation under way short, and a promise pending while the
-  // page is in the back/forward cache (see withDb).
+  // page is in the back/forward cache (see withDb) — read as a flag where an
+  // answer is needed at once (openDatabase).
   const underWay = new Set()
   let shown = Promise.resolve()
+  let inCache = false
   globalThis.addEventListener?.('pagehide', (event) => {
     if (!event.persisted) return
-    shown = new Promise((resolve) => globalThis.addEventListener('pageshow', () => resolve(), { once: true }))
+    inCache = true
+    shown = new Promise((resolve) => {
+      const show = () => {
+        inCache = false
+        resolve()
+      }
+      globalThis.addEventListener('pageshow', show, { once: true })
+    })
     for (const cut of underWay) cut()
   })
 
