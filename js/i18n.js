@@ -6,10 +6,10 @@
 //   is synchronous (no async/ordering issues).
 // - Switching language persists the choice and reloads, which re-renders every
 //   string — static and JS-built — without any reactive plumbing.
-import fr from './locales/fr.js?v=e493e5fc7995'
-import en from './locales/en.js?v=e493e5fc7995'
+import fr from './locales/fr.js?v=c42a1f16846d'
+import en from './locales/en.js?v=c42a1f16846d'
 // Must be imported before this module reads the stored language (see the file).
-import { KEY_PREFIX } from './legacyKeys.js?v=e493e5fc7995'
+import { KEY_PREFIX } from './legacyKeys.js?v=c42a1f16846d'
 
 const DICTS = { fr, en }
 const SUPPORTED = ['fr', 'en']
