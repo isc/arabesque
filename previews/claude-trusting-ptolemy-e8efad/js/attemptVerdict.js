@@ -19,7 +19,8 @@
 // read from the bench (feedback b758ae14).
 //
 // Pure: faults in, words out.
-import { locale, t, tn } from './i18n.js?v=8d87ef2eb05b'
+import { locale, t, tn } from './i18n.js?v=6e3dca12ed00'
+import { capitalized } from './utils.js?v=6e3dca12ed00'
 
 // The order faults are told in, the one to fix first ahead: a wrong note is
 // learnt if it is not stopped, a hole is the hand looking for the next one,
@@ -41,8 +42,6 @@ const COUNT_KEYS = {
 // Built once: the language is fixed for the life of the page (i18n.js).
 const LIST = new Intl.ListFormat(locale(), { type: 'conjunction' })
 const SECONDS = new Intl.NumberFormat(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-
-const capitalized = (text) => text && text[0].toLocaleUpperCase(locale()) + text.slice(1)
 
 // The longest of a run of holes, in seconds: what the worst of them cost.
 const longest = (holes) => SECONDS.format(Math.max(...holes.map((hole) => hole.lostMs ?? 0)) / 1000)

@@ -3,9 +3,9 @@
 // (its history), and the calendar's squares, with what a year of them adds up
 // to and the streaks they make. Pure: sessions in, rows out; the tracker reads
 // the sessions and the names of their scores (practiceTracker.js).
-import { localDayKey, shiftDayKey, sessionDay } from './days.js?v=8d87ef2eb05b'
-import { computeSessionDuration, getFullPlaythroughs, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=8d87ef2eb05b'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=8d87ef2eb05b'
+import { localDayKey, shiftDayKey, sessionDay } from './days.js?v=6e3dca12ed00'
+import { computeSessionDuration, getFullPlaythroughs, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=6e3dca12ed00'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=6e3dca12ed00'
 
 // One day of the journal, its scores named by `names` (scoreId →
 // { title, composer }).
@@ -104,17 +104,68 @@ export function buildScoreHistory(sessions) {
 }
 
 // One row per practised day, keyed by local day ('YYYY-MM-DD'), for the
-// year-at-a-glance calendar. Days with no practice are simply absent.
+// year-at-a-glance calendar. Days with no practice are simply absent. Each day
+// also keeps the same two figures per score file played on it: what the
+// months below the calendar add up (practiceMonths), from this one pass.
 export function buildPracticeCalendar(sessions) {
   const byDay = new Map()
   for (const session of sessions) {
     const key = sessionDay(session)
-    if (!byDay.has(key)) byDay.set(key, { practiceTimeMs: 0, timesPlayedInFull: 0 })
+    if (!byDay.has(key)) byDay.set(key, { ...newTally(), scores: new Map() })
     const day = byDay.get(key)
-    day.practiceTimeMs += computeSessionDuration(session)
-    if (playedInFull(session)) day.timesPlayedInFull += 1
+    if (!day.scores.has(session.scoreId)) day.scores.set(session.scoreId, newTally())
+    const practiceTimeMs = computeSessionDuration(session)
+    const full = playedInFull(session) ? 1 : 0
+    for (const tally of [day, day.scores.get(session.scoreId)]) {
+      tally.practiceTimeMs += practiceTimeMs
+      tally.timesPlayedInFull += full
+    }
   }
   return byDay
+}
+
+function newTally() {
+  return { practiceTimeMs: 0, timesPlayedInFull: 0 }
+}
+
+// A year of the calendar month by month, the latest first and the months
+// with no practice left out: each month's time and days, and the pieces
+// worked in it, the most played first, with their own time, days and full
+// runs. `pieces` (scoreId → { key, scoreTitle, composer }) says what a score
+// file is filed under: itself, or for a part the collection it belongs to,
+// the way the library lists twenty Hanon exercises as one row. A piece links
+// to the file of it played last that month — the part the library's row
+// would resume.
+export function practiceMonths(calendar, year, pieces) {
+  const months = new Map()
+  const prefix = `${year}-`
+  for (const key of [...calendar.keys()].filter((k) => k.startsWith(prefix)).sort()) {
+    const day = calendar.get(key)
+    const monthKey = key.slice(0, 7)
+    if (!months.has(monthKey)) {
+      months.set(monthKey, { month: monthKey, practiceTimeMs: 0, days: 0, pieces: new Map() })
+    }
+    const month = months.get(monthKey)
+    month.practiceTimeMs += day.practiceTimeMs
+    month.days += 1
+    // Two parts of a collection on one day are one day of it.
+    const seen = new Set()
+    for (const [scoreId, tally] of day.scores) {
+      const piece = pieces.get(scoreId) ?? { key: scoreId, scoreTitle: null, composer: null }
+      if (!month.pieces.has(piece.key)) month.pieces.set(piece.key, { ...piece, ...newTally(), days: 0 })
+      const entry = month.pieces.get(piece.key)
+      // Days run in order: the last file seen is the one played last.
+      entry.scoreId = scoreId
+      entry.practiceTimeMs += tally.practiceTimeMs
+      entry.timesPlayedInFull += tally.timesPlayedInFull
+      if (!seen.has(piece.key)) entry.days += 1
+      seen.add(piece.key)
+    }
+  }
+  return [...months.values()].reverse().map((month) => ({
+    ...month,
+    pieces: [...month.pieces.values()].sort((a, b) => b.practiceTimeMs - a.practiceTimeMs),
+  }))
 }
 
 // What a year of the calendar adds up to. The streaks are deliberately not in

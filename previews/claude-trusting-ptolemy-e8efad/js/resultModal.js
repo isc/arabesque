@@ -4,11 +4,11 @@
 // component spreads (app.js), as it does headerMenu(). It reads nothing of the
 // component's: each end hands over what the modal reports, through the show…
 // method made for it.
-import { t } from './i18n.js?v=8d87ef2eb05b'
-import { TWO_HANDS } from './hands.js?v=8d87ef2eb05b'
-import { withHands, passageText } from './utils.js?v=8d87ef2eb05b'
-import { CLEAN_RATE } from './tempoTrainer.js?v=8d87ef2eb05b'
-import { crotchetsPerMinute } from './noteLogAnalysis.js?v=8d87ef2eb05b'
+import { t } from './i18n.js?v=6e3dca12ed00'
+import { TWO_HANDS } from './hands.js?v=6e3dca12ed00'
+import { withHands, passageText } from './utils.js?v=6e3dca12ed00'
+import { CLEAN_RATE } from './tempoTrainer.js?v=6e3dca12ed00'
+import { crotchetsPerMinute } from './noteLogAnalysis.js?v=6e3dca12ed00'
 import {
   strictAccuracy,
   strictRunLabel,
@@ -20,7 +20,7 @@ import {
   runRecords,
   faultChips,
   resultCharts,
-} from './playthroughHistory.js?v=8d87ef2eb05b'
+} from './playthroughHistory.js?v=6e3dca12ed00'
 
 // `onOpen` runs as the modal opens.
 export function resultModal({ onOpen }) {
