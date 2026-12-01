@@ -1,5 +1,10 @@
 [
   {
+    "number": 580,
+    "title": "Record a playback cursor that reaches the screen late",
+    "slug": "claude-lucid-tu-e1a383"
+  },
+  {
     "number": 578,
     "title": "Let the library's two lists run to the bottom of the screen",
     "slug": "claude-trusting-ptolemy-e8efad"
