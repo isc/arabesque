@@ -9,13 +9,13 @@
 // The Supabase URL + publishable key live in supabaseConfig.js (safe to expose;
 // RLS guards writes). If they're ever blanked, `feedbackEnabled` is false and
 // the feedback button hides — the rest of the app is unaffected.
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, signedInEmail } from './supabaseConfig.js?v=f845adda7bbc'
-import { CHANGELOG } from './changelog.js?v=f845adda7bbc'
-import { getLang } from './i18n.js?v=f845adda7bbc'
-import { KEY_PREFIX } from './legacyKeys.js?v=f845adda7bbc'
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, signedInEmail } from './supabaseConfig.js?v=38669e2ea431'
+import { CHANGELOG } from './changelog.js?v=38669e2ea431'
+import { getLang } from './i18n.js?v=38669e2ea431'
+import { KEY_PREFIX } from './legacyKeys.js?v=38669e2ea431'
 import { APP_VERSION as BUILD } from './version.js'
-import { recentErrors } from './errorLog.js?v=f845adda7bbc'
-import { updateReport } from './swRegister.js?v=f845adda7bbc'
+import { recentErrors } from './errorLog.js?v=38669e2ea431'
+import { updateReport } from './swRegister.js?v=38669e2ea431'
 
 export const feedbackEnabled = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY)
 

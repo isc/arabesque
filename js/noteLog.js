@@ -26,7 +26,8 @@
 //            ms from that note's beat — or with none due, a key in a rest,
 //            `n` -1 and `b` the bar it fell in, if any
 //         M  a note strict mode asked for and was not given, `p` its pitch:
-//            written as its last chance to be played went by
+//            written as its last chance to be played went by, `o` ms after
+//            its beat
 //         u  a key up
 //         p  the sustain pedal, `p` holding its value
 //         h  the hands ticked, `p` holding 1 for the right, 2 for the left, 3
@@ -40,15 +41,17 @@
 //   n   an index into `keys`, the notes' fingering keys (fingeringKeys.js),
 //       or -1
 //   b   the playback index of the bar (noteExtraction.js), or -1
-//   o   for a D, E, L or W, ms from the beat of the note `n` to the key,
-//       negative ahead of it; 0 for any other event. Only in a segment that
-//       has one of those
+//   o   for a D, E, L, W or M, ms from the beat of the note `n` to the
+//       event, negative ahead of it — so that the event's time less `o` is
+//       when the click asked for the note; 0 for any other event, and for an
+//       M written before it had one. Only in a segment that has one of those
 //
 // Strict mode has codes of its own, in capitals, because its keys answer to
 // the click rather than to a cursor that waits: read as free play's `d` and
 // `w`, a run to the click would look as steady as the click itself to
 // whatever reads the log for hesitations (noteLogAnalysis.js), which
-// reinforcement ranks what it offers by.
+// reinforcement ranks what it offers by. It judges such a run by the click
+// instead.
 //
 // The session itself says the score and the mode. A segment's id is its
 // session's, then its number in it (`<session id>:<n>`), and a session's id
@@ -58,10 +61,10 @@
 // has them, for the analysis of their score (noteLogAnalysis.js): a score
 // keeps its last sessions' at hand (keepScoreNoteLogs), and nothing is kept
 // past RETENTION_DAYS, sent or not — all a player who never signs in has.
-import { recordError } from './errorLog.js?v=f845adda7bbc'
-import { scopedKey } from './profiles.js?v=f845adda7bbc'
-import { recentSessions } from './reinforcement.js?v=f845adda7bbc'
-import { STRICT_CODES } from './noteLogAnalysis.js?v=f845adda7bbc'
+import { recordError } from './errorLog.js?v=38669e2ea431'
+import { scopedKey } from './profiles.js?v=38669e2ea431'
+import { recentSessions } from './reinforcement.js?v=38669e2ea431'
+import { STRICT_CODES } from './noteLogAnalysis.js?v=38669e2ea431'
 
 export const SEGMENT_EVENTS = 500
 export const RETENTION_DAYS = 60

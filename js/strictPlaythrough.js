@@ -1,4 +1,4 @@
-import { scheduleCursorAdvances, cancelCursorAdvances } from './playback.js?v=f845adda7bbc'
+import { scheduleCursorAdvances, cancelCursorAdvances } from './playback.js?v=38669e2ea431'
 import {
   tsToSeconds,
   barTimeline,
@@ -7,16 +7,16 @@ import {
   buildCursorTimeline,
   cursorStepsBeforeMeasure,
   measureIndexAt,
-} from './playbackTiming.js?v=f845adda7bbc'
-import { handsKey } from './hands.js?v=f845adda7bbc'
-import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=f845adda7bbc'
+} from './playbackTiming.js?v=38669e2ea431'
+import { handsKey } from './hands.js?v=38669e2ea431'
+import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=38669e2ea431'
 import {
   requiredSequence,
   isNoteActiveForHands,
   sourceMeasuresToResetOnEntry,
   svgNoteheadFor,
   handOfNote,
-} from './noteExtraction.js?v=f845adda7bbc'
+} from './noteExtraction.js?v=38669e2ea431'
 import {
   findMatchingEvent,
   nearestOwedEvent,
@@ -26,7 +26,7 @@ import {
   isGraceStrike,
   EVENT_STATUS,
   CLASSIFICATION,
-} from './strictMatching.js?v=f845adda7bbc'
+} from './strictMatching.js?v=38669e2ea431'
 
 const DEFAULT_TOLERANCE_MS = 150
 // Notes played beyond the strict tolerance but within this wider window are
@@ -449,13 +449,14 @@ function missEvent(event) {
   addFault('missed', event)
   markNote(event, CLS_MISSED)
   onProgressCb?.({ ...stats })
-  onMissedCb?.(verdictOn(event, 'missed'))
+  onMissedCb?.(verdictOn(event, 'missed', performance.now() - startedAtPerf))
 }
 
 // What the run made of a key, or of a note it asked for, in the shape the
 // note log takes it (noteLog.js): the note, the playback index of its bar,
-// the verdict — a CLASSIFICATION, 'wrong' or 'missed' — and for a key, how
-// far from the note's beat it came, negative ahead of it.
+// the verdict — a CLASSIFICATION, 'wrong' or 'missed' — and how far from the
+// note's beat it came, negative ahead of it: the key, or for a note missed,
+// the moment it was given up on.
 const verdictOn = (event, verdict, now = null) => ({
   noteData: event.noteData,
   measureIndex: measureRuns[event.measureIndex].playbackIndex,

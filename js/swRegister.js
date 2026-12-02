@@ -9,8 +9,8 @@
 // imports this module too, for updateReport(): a page that reaches it
 // registers the worker.
 import { APP_VERSION } from './version.js'
-import { onForeground } from './utils.js?v=f845adda7bbc'
-import { recordError, watchStall } from './errorLog.js?v=f845adda7bbc'
+import { onForeground } from './utils.js?v=38669e2ea431'
+import { recordError, watchStall } from './errorLog.js?v=38669e2ea431'
 
 // Reloading is how a page leaves the generation it was parsed with, and it is
 // safe only where nothing would be lost. An allow-list rather than a list of
