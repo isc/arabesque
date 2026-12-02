@@ -209,6 +209,62 @@ describe('traversals', () => {
   })
 })
 
+// A run to the click, a crotchet every `pace` ms from 1000: each attack's keys
+// in tempo, but where `verdicts` ("bar:attack") says otherwise — L late by
+// `by` ms, W a wrong key put against it then its keys in tempo, M its keys
+// missed, written as the click's window closed 450 ms after its beat.
+function toTheClick(pace, verdicts = {}, by = 200) {
+  const events = []
+  for (const b of [0, 1]) {
+    attackKeys(b).forEach((keys, i) => {
+      const due = 1000 + pace * (4 * b + i)
+      const verdict = verdicts[`${b}:${i}`] ?? 'D'
+      for (const key of keys) {
+        if (verdict === 'M') events.push([due + 450, 'M', key, b, 60, 450])
+        else if (verdict === 'L') events.push([due + by, 'L', key, b, 60, by])
+        else {
+          if (verdict === 'W') events.push([due - 40, 'W', key, b, 61, -40])
+          events.push([due, 'D', key, b, 60, 0])
+        }
+      }
+    })
+  }
+  return events.sort(([a], [b]) => a - b)
+}
+
+describe('a run to the click', () => {
+  const costs = (run) => run.attacks.filter((a) => a.lost > 0).map((a) => [`${a.sourceBar}:${POSITIONS.indexOf(a.position)}`, a.lost])
+
+  it('is judged by the click: a note missed or a wrong key costs its interval, a late note how late it came', () => {
+    const [run] = traversals(log(toTheClick(500, { '0:2': 'L', '1:1': 'W', '1:3': 'M' })), model)
+    expect(run.strict).toBe(true)
+    expect(costs(run)).toEqual([['0:2', 200], ['1:1', 500], ['1:3', 500]])
+    expect(run.attacks.filter((a) => a.hole).map((a) => [a.sourceBar, a.position])).toEqual([[0, 0.5]])
+    expect(run.attacks.filter((a) => a.missed).map((a) => [a.sourceBar, a.position])).toEqual([[1, 0.75]])
+    expect(run.wrong.map((w) => w.code)).toEqual(['W', 'M'])
+  })
+
+  // At a crotchet every 200 ms, a note missed is written after the two
+  // attacks behind it: read where it was written, it would go back half a bar.
+  it('reads a note missed where the click asked for it, a stall adding up to the time it took', () => {
+    const runs = traversals(log(toTheClick(200, { '0:3': 'M', '1:0': 'M', '1:1': 'M' })), model)
+    expect(runs).toHaveLength(1)
+    expect(costs(runs[0])).toEqual([['0:3', 200], ['1:0', 200], ['1:1', 200]])
+  })
+
+  it('takes how late a note came from its first key, an ornament’s others coming later still', () => {
+    const ornament = [[1150, 'L', 'm0:0:0:0', 0, 60, 150], [1250, 'L', 'm0:0:0:0', 0, 62, 250], [1200, 'L', 'm0:1:4:0', 0, 48, 200]]
+    const [run] = traversals(log([...ornament, ...toTheClick(500).filter(([at]) => at > 1000)]), model)
+    expect(costs(run)).toEqual([['0:0', 200]])
+  })
+
+  it('opens on the notes it missed, and stays apart from free play', () => {
+    const runs = traversals(log([...played(500), ...toTheClick(500, { '0:0': 'M' }).map(([at, ...rest]) => [at + 5000, ...rest])]), model)
+    expect(runs.map((r) => r.strict ?? false)).toEqual([false, true])
+    expect(runs[1].attacks[0]).toMatchObject({ sourceBar: 0, position: 0, missed: true, lost: 500 })
+  })
+})
+
 describe('the pace of a traversal', () => {
   it('is the one it held over all of it, a stall included, beside the one it was weighed against', () => {
     const [even] = traversals(log(played(500)), model)

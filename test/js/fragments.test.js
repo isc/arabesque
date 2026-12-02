@@ -12,16 +12,19 @@ const model = {
 // A traversal of bars `from` to `to`, holes on the notes listed as
 // "bar:attack", wrong keys owed for those listed in `wrong`, each of those
 // attacks holding the run up 500 ms unless `lost` says otherwise.
-function traversal({ from = 0, to = 2, holes = [], wrong = [], lost = {}, hands = 'right', training = false, blockChords = false } = {}) {
+// Those listed in `missed` a run to the click missed, as noteLogAnalysis.js
+// files them: among its wrong keys, on an attack nothing struck.
+function traversal({ from = 0, to = 2, holes = [], wrong = [], missed = [], lost = {}, hands = 'right', training = false, blockChords = false } = {}) {
   const attacks = []
+  const owed = [...wrong, ...missed]
   for (let bar = from; bar <= to; bar++) {
     POSITIONS.forEach((position, i) => {
       const at = `${bar}:${i}`
-      const [hole, faulted] = [holes.includes(at), wrong.includes(at)]
-      attacks.push({ sourceBar: bar, position, hole, faulted, lost: hole || faulted ? (lost[at] ?? 500) : 0 })
+      const [hole, faulted] = [holes.includes(at), owed.includes(at)]
+      attacks.push({ sourceBar: bar, position, hole, faulted, missed: missed.includes(at), lost: hole || faulted ? (lost[at] ?? 500) : 0 })
     })
   }
-  return { attacks, wrong: wrong.map((at) => ({ key: `m${at.replace(':', ':0:0:')}` })), hands, training, blockChords }
+  return { attacks, wrong: owed.map((at) => ({ key: `m${at.replace(':', ':0:0:')}` })), hands, training, blockChords }
 }
 
 const offered = (traversals, options = {}) =>
@@ -86,6 +89,15 @@ describe('fragmentsToReinforce', () => {
     const fumbled = traversal({ holes: ['1:1'] })
     expect(offered([fumbled, traversal(), traversal()])).toHaveLength(1)
     expect(offered([fumbled, traversal(), traversal(), traversal()])).toEqual([])
+  })
+
+  // The note before the join, missed to the click three times: the join was
+  // never played from where its fragment starts.
+  it('counts no pass that missed the note a fragment starts on', () => {
+    const missedTheWayIn = traversal({ missed: ['0:6'] })
+    expect(offered([traversal({ holes: ['1:1'] }), missedTheWayIn, missedTheWayIn, missedTheWayIn])).toEqual([
+      [{ bar: 0, position: 0.5 }, { bar: 1, position: 0.25 }],
+    ])
   })
 
   // A bar drilled alone starts on its downbeat: the way in is never played.

@@ -113,6 +113,12 @@ export const handsOfBits = (bits) => handsKey({ right: Boolean(bits & 1), left: 
 // it, { at, bar, key, pitch }, `key` the note that was owed, the hands ticked
 // as it began (handsKey), `blockChords` when it was played in block chords,
 // and `meanPace`, the pace it held over all of it (steadiness.js).
+//
+// A run to the click is cut the same way, read in the order the click asked
+// for its notes — a note missed is written once its chance has gone by, after
+// the keys that came on time behind it — and judged by the click (judgeStrict):
+// `strict`, its attacks { bar, sourceBar, position, at, due, late, missed,
+// faulted, hole, lost }, and among its wrong keys the notes it missed.
 export function traversals(events, model) {
   const runs = []
   let run = null
@@ -120,22 +126,24 @@ export function traversals(events, model) {
   let lastBar = -Infinity
   let hands = TWO_HANDS
   let blockChords = false
-  for (const event of events) {
+  for (const event of events.toSorted((a, b) => dueOf(a) - dueOf(b))) {
     if (event.code === 'h') hands = handsOfBits(event.pitch)
     if (event.code === 'c') blockChords = event.pitch === 1
     const note = event.key && model.notes.get(event.key)
     if (!note || event.bar < 0) continue
+    const verdict = VERDICTS.get(event.code)
+    const strict = verdict !== undefined
     if (event.code === 'w') {
       run?.wrong.push(event)
       continue
     }
-    if (event.code !== 'd') continue
+    if (event.code !== 'd' && !strict) continue
     const { duration, beat } = model.bars[note.bar]
     // In block chords, a note is struck with its beat.
     const position = blockChords ? beatStartOf(note.position, beat) : note.position
     const where = event.bar + position / (duration || 1)
-    if (!run || where < last - RESTART || event.bar > lastBar + 1 || run.blockChords !== blockChords) {
-      runs.push((run = { attacks: new Map(), wrong: [], hands, blockChords }))
+    if (!run || where < last - RESTART || event.bar > lastBar + 1 || run.blockChords !== blockChords || run.strict !== strict) {
+      runs.push((run = { attacks: new Map(), wrong: [], hands, blockChords, strict, struck: new Set() }))
     }
     last = where
     lastBar = event.bar
@@ -150,19 +158,61 @@ export function traversals(events, model) {
         fermata: note.fermata,
         hole: false,
         at: 0,
+        ...(strict && { due: dueOf(event), late: 0, missed: true }),
       }
       run.attacks.set(id, attack)
+    }
+    if (isFault(event)) {
+      run.wrong.push(event)
+      attack.faulted = true
+      continue
     }
     // Completed by the last of its keys to come down — the last time, when
     // the engine took one again after a wrong note: the run went on from there.
     attack.at = Math.max(attack.at, event.at)
     attack.fermata ||= note.fermata
+    if (!strict) continue
+    attack.missed = false
+    // How late a note came is its first key's: an ornament's others, which
+    // carry its verdict, come later still.
+    const struck = `${event.bar}@${event.key}`
+    if (verdict === CLASSIFICATION.OFFTEMPO_LATE && !run.struck.has(struck)) attack.late = Math.max(attack.late, event.offset)
+    run.struck.add(struck)
   }
-  return runs.map((r) => judge(r, model))
+  return runs.map((r) => (r.strict ? judgeStrict(r) : judge(r, model)))
+}
+
+// When the click asked for the note an event names: the event's own time for
+// free play's, whose offset is 0.
+const dueOf = ({ at, offset }) => at - offset
+
+const inScoreOrder = (attacks) =>
+  [...attacks.values()].sort((a, b) => a.bar - b.bar || a.position - b.position || a.grace - b.grace)
+
+// A run to the click, judged by the click rather than by a pace of the
+// player's own: the click kept time whatever the hands did, so a stall shows
+// as notes missed, and nothing is late against a pace the run set itself. A
+// late attack — a key of it off tempo late — is a hole, the hand arriving
+// after the beat. What each attack cost, as `lost`, comparable with free
+// play's: a note of it missed or a wrong key put against one, the interval the
+// click gave it — what stopping there would have cost, and what a stall
+// through several notes adds up to; come in late, how late.
+function judgeStrict({ attacks, wrong, hands, blockChords }) {
+  const ordered = inScoreOrder(attacks)
+  // The interval ending on the attack — the one after it, for the first.
+  const interval = (i) => {
+    const j = Math.max(i, 1)
+    return j < ordered.length ? ordered[j].due - ordered[j - 1].due : 0
+  }
+  ordered.forEach((attack, i) => {
+    attack.hole = attack.late > 0
+    attack.lost = Math.max(attack.faulted ? interval(i) : 0, attack.late)
+  })
+  return { attacks: ordered, wrong, hands, blockChords, meanPace: null, strict: true }
 }
 
 function judge({ attacks, wrong, hands, blockChords }, model) {
-  const ordered = [...attacks.values()].sort((a, b) => a.bar - b.bar || a.position - b.position || a.grace - b.grace)
+  const ordered = inScoreOrder(attacks)
   const steadiness = createSteadiness()
   const apply = (verdicts) => {
     for (const { ref, ratio, hole, entry, joined, pace } of verdicts) {
@@ -265,8 +315,9 @@ const costOf = (attacks) => ({
   wrongAttacks: attacks.filter((a) => a.faulted).length,
 })
 
-// A judged traversal in figures, to set runs side by side: what its attacks
-// cost, the wrong keys themselves — a key pressed too lightly with the figure
+// A judged traversal of free play in figures — a run to the click files the
+// notes it missed among its wrong keys — to set runs side by side: what its
+// attacks cost, the wrong keys themselves — a key pressed too lightly with the figure
 // played on through is one attack and a dozen keys — and the bars it went
 // through with neither a hole nor a wrong key.
 export function figuresOf({ attacks, wrong }) {

@@ -244,6 +244,25 @@ class SteadinessTest < CapybaraTestBase
     drill_the_fragment(%w[C5 B4 A4 G4], shaded_bars: 1)
   end
 
+  # A run to the click is a run like any other (fragments.js): F#4 struck as
+  # A4 is due, put against G4, and A4 never played offer the same two beats.
+  def test_a_run_to_the_click_offers_what_it_fumbled
+    open_steady_quavers
+    start_strict_mode
+    strict_run do
+      play_note(BAR_1.first)
+      play_evenly(BAR_1.drop(1) + %w[C5 B4 F#4 G4 F4 E4 D4 C4], first_after: QUAVER_MS, gap: QUAVER_MS)
+    end
+    find('dialog[open] button[aria-label="Close"]').click
+
+    click_on 'Renforcer 1 passage'
+    assert_training_mode_on
+    assert_selector 'svg rect.fragment-range', count: 1
+    # Its four notes fill a dot: what is drilled is those two beats, not the bar.
+    with_clock_control { play_evenly(%w[C5 B4 A4 G4], first_after: 300) }
+    assert_selector 'svg circle.repeat-indicator.filled', count: 1
+  end
+
   # A late group can hold a tie the player never let go of: only the note
   # struck over it came late. (held-tie-under-quavers.xml: quavers C5 up to
   # C6 over a C4 tied from beat 1 into beat 3.)

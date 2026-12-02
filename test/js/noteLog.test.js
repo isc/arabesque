@@ -66,7 +66,7 @@ describe('the note log', () => {
     log.strictKeyDown(65, 50, judged('m1:0:0:2', 0, 'wrong', -40))
     // A key in a rest: no note was due to put it against.
     log.strictKeyDown(66, 50, { noteData: null, measureIndex: 1, verdict: 'wrong' })
-    log.missed({ noteData: { fingeringKey: 'm1:0:0:2', midiNumber: 64 }, measureIndex: 0, verdict: 'missed', offsetMs: null })
+    log.missed({ noteData: { fingeringKey: 'm1:0:0:2', midiNumber: 64 }, measureIndex: 0, verdict: 'missed', offsetMs: 450 })
     log.strictKeyDown(59, 30, judged('m2:0:0:0', 1, CLASSIFICATION.OFFTEMPO_EARLY, -200))
     // Let through: a grace note, a key past the run's end.
     log.strictKeyDown(61, 30, null)
@@ -80,7 +80,7 @@ describe('the note log', () => {
       n: [-1, -1, 0, 1, 2, -1, 2, 3, -1],
       b: [-1, -1, 0, 0, 0, 1, 0, 1, -1],
       // Opened with the first key that has one, the events before it at 0.
-      o: [0, 0, 12, 230, -40, 0, 0, -200, 0],
+      o: [0, 0, 12, 230, -40, 0, 450, -200, 0],
     })
   })
 
