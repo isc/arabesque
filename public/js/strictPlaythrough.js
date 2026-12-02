@@ -54,6 +54,7 @@ let stats = null
 let onCompleteCb = null
 let onProgressCb = null
 let onCountInCb = null
+let onMissedCb = null
 let activeHands = { right: true, left: true }
 let startedAtPerf = 0
 // Wall clock at the same instant as startedAtPerf, so the run's measures can be
@@ -181,6 +182,9 @@ function start({
   onComplete,
   onProgress,
   onCountIn,
+  // A note the run asked for and was not given, as handleNoteOn says a key:
+  // for the note log (noteLog.js).
+  onMissed,
   // The music is about to come in: the run before is behind the player.
   onAttemptStarted,
   // Whether the run asks for a note: all of them, but for a drill of a
@@ -208,6 +212,7 @@ function start({
   onCompleteCb = onComplete
   onProgressCb = onProgress
   onCountInCb = onCountIn
+  onMissedCb = onMissed
   onAttemptStartedCb = onAttemptStarted
   currentToleranceMs = tolerance
   currentOffTempoWindowMs = offTempoWindow
@@ -232,6 +237,7 @@ function start({
   graceNotes = []
   measureRuns = allNotes.map((measureData, i) => ({
     sourceMeasureIndex: measureData.sourceMeasureIndex,
+    playbackIndex: measureData.measureIndex,
     startMs: musicMs + timeline[i].startMs,
     durationMs: timeline[i].durationMs,
     wrongNotes: 0,
@@ -443,17 +449,32 @@ function missEvent(event) {
   addFault('missed', event)
   markNote(event, CLS_MISSED)
   onProgressCb?.({ ...stats })
+  onMissedCb?.(verdictOn(event, 'missed'))
 }
 
+// What the run made of a key, or of a note it asked for, in the shape the
+// note log takes it (noteLog.js): the note, the playback index of its bar,
+// the verdict — a CLASSIFICATION, 'wrong' or 'missed' — and for a key, how
+// far from the note's beat it came, negative ahead of it.
+const verdictOn = (event, verdict, now = null) => ({
+  noteData: event.noteData,
+  measureIndex: measureRuns[event.measureIndex].playbackIndex,
+  verdict,
+  offsetMs: now === null ? null : Math.round(now - event.timeMs),
+})
+
+// Note ON: says what the run made of the key (verdictOn), or null when it let
+// it through or is not running — a grace note, a key past the run's end, more
+// of an ornament that has answered for itself already.
 function handleNoteOn(midiNumber) {
-  if (!isRunning) return false
+  if (!isRunning) return null
   keysDown.add(midiNumber)
   const now = performance.now() - startedAtPerf
   const match = findMatchingEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs)
   if (!match) {
     // A grace note leaning on the beat: not a hit, not a fault.
-    if (isGraceStrike(graceNotes, midiNumber, now, currentOffTempoWindowMs)) return true
-    if (now >= straysFreeFromMs || !chargesStrayStrike(pendingEvents, midiNumber, now)) return false
+    if (isGraceStrike(graceNotes, midiNumber, now, currentOffTempoWindowMs)) return null
+    if (now >= straysFreeFromMs || !chargesStrayStrike(pendingEvents, midiNumber, now)) return null
     stats.wrongNotes++
     // Charged to the measure being played through. Anything struck during the
     // count-in belongs to no measure and is only counted in the run's stats.
@@ -465,13 +486,14 @@ function handleNoteOn(midiNumber) {
     if (owed) fumble(owed)
     else faults.push({ kind: 'wrong', bar: run?.sourceMeasureIndex ?? null })
     onProgressCb?.({ ...stats })
-    return false
+    return owed ? verdictOn(owed, 'wrong', now) : { noteData: null, measureIndex: run?.playbackIndex ?? -1, verdict: 'wrong' }
   }
   const { event, delta } = match
   const classification = advanceEvent(event, delta, currentToleranceMs)
   // More of the ornament to come, or a trill still alternating past the
-  // realization it was credited for: the note is taken, nothing is settled yet.
-  if (!classification) return true
+  // realization it was credited for: the note is taken, nothing is settled
+  // yet. The key goes in the log with the verdict of the ornament's first.
+  if (!classification) return verdictOn(event, event.classification, now)
   const hit = classification === CLASSIFICATION.HIT
   if (hit) stats.hit++
   else {
@@ -483,7 +505,7 @@ function handleNoteOn(midiNumber) {
   }
   markNote(event, event.fumbled ? CLS_MISSED : hit ? CLS_PLAYED : CLS_OFFTEMPO)
   onProgressCb?.({ ...stats })
-  return true
+  return verdictOn(event, classification, now)
 }
 
 function handleNoteOff(midiNumber) {

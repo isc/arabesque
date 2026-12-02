@@ -438,8 +438,7 @@ export function midiApp() {
           // else: the free engine used to, and a piece played through under the
           // strict tab opened the free results and filed a free session.
           if (this.keysToStrict) {
-            strictPlaythrough.handleNoteOn(midiNote)
-            noteLog.keyDown(midiNote, velocity)
+            noteLog.strictKeyDown(midiNote, velocity, strictPlaythrough.handleNoteOn(midiNote))
             return
           }
           noteLog.keyDown(midiNote, velocity, musicxml.activateNote(midiNote))
@@ -996,6 +995,7 @@ export function midiApp() {
           from,
           owes,
           onAttemptStarted: () => this.attemptStarted(),
+          onMissed: (note) => noteLog.missed(note),
           onCountIn: ({ beat, beats }) => {
             this.countInBeat = beat
             this.countInBeats = beats

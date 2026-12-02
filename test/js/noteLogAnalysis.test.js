@@ -9,10 +9,13 @@ import {
   eventsOf,
   figuresOf,
   halvesOf,
+  isKeyDown,
   paceOf,
   splitByPace,
+  strictVerdicts,
   traversals,
 } from '../../public/js/noteLogAnalysis.js'
+import { CLASSIFICATION } from '../../public/js/strictMatching.js'
 
 // Two bars of four crotchets over two minims, both hands: the model a score
 // provider hands over (noteLogAnalysis.js).
@@ -55,6 +58,7 @@ function log(events) {
       v: events.map(() => 64),
       n: events.map(([, , key]) => (key ? keys.indexOf(key) : -1)),
       b: events.map(([, , , b]) => b),
+      o: events.map(([, , , , , offset = 0]) => offset),
     },
   ])
 }
@@ -100,6 +104,45 @@ describe('eventsOf', () => {
       [1000, 'd', 'm0:0:0:0'],
       [1010, 'u', null],
     ])
+  })
+})
+
+describe('strictVerdicts', () => {
+  // A run to the click from [at, code, key, offset] events, all in bar 0.
+  const strictLog = (events) => log(events.map(([at, code, key, offset]) => [at, code, key, 0, 60, offset]))
+
+  it('judges each note by its first key, and keeps the wrong keys apart', () => {
+    const events = strictLog([
+      // A mordent: three keys, judged on the first.
+      [0, 'D', 'm0:0:0:0', 12],
+      [40, 'D', 'm0:0:0:0', 52],
+      [80, 'D', 'm0:0:0:0', 92],
+      [100, 'u'],
+      // A wrong key put against the note, which then came late.
+      [480, 'W', 'm0:0:0:1', -20],
+      [700, 'L', 'm0:0:0:1', 200],
+      [1450, 'M', 'm0:0:0:2'],
+      // An ornament begun and left unfinished: missed.
+      [1500, 'E', 'm0:0:0:3', -180],
+      [2400, 'M', 'm0:0:0:3'],
+      // Let through, and a key in a rest.
+      [2500, 'x'],
+      [2600, 'W', null],
+    ])
+    const { notes, wrong } = strictVerdicts(events)
+    expect(notes.map((n) => [n.key, n.verdict, n.offset])).toEqual([
+      ['m0:0:0:0', CLASSIFICATION.HIT, 12],
+      ['m0:0:0:1', CLASSIFICATION.OFFTEMPO_LATE, 200],
+      ['m0:0:0:2', 'missed', 0],
+      ['m0:0:0:3', 'missed', 0],
+    ])
+    expect(wrong.map((w) => [w.key, w.offset])).toEqual([['m0:0:0:1', -20], [null, 0]])
+    expect(events.filter(isKeyDown)).toHaveLength(8)
+  })
+
+  it('finds nothing in a log from before strict mode had codes of its own, nor in free play', () => {
+    expect(strictVerdicts(strictLog([[0, 'x'], [10, 'u']]))).toEqual({ notes: [], wrong: [] })
+    expect(strictVerdicts(log(played(500)))).toEqual({ notes: [], wrong: [] })
   })
 })
 

@@ -34,6 +34,7 @@
 import { createSteadiness, isHole, outOfPace, writtenBetween } from './steadiness.js'
 import { TWO_HANDS, handsKey } from './hands.js'
 import { median } from './practiceTime.js'
+import { CLASSIFICATION } from './strictMatching.js'
 
 // How finely positions are told apart, in whole notes: far below any note,
 // far above the error of summing durations.
@@ -47,18 +48,56 @@ export const beatIndex = (position, beat) => Math.floor(position / beat + POSITI
 export const beatStartOf = (position, beat) => roundPosition(beatIndex(position, beat) * beat)
 
 // A session's note log as one list of events in time order: { at (epoch ms),
-// code, pitch, velocity, key, bar }, `bar` the playback index — the columns of a segment
+// code, pitch, velocity, key, bar, offset }, `bar` the playback index and
+// `offset` strict mode's, ms from the note's beat — the columns of a segment
 // as noteLog.js writes them put back together. `startedAt` is anything Date
 // takes.
 export function eventsOf(segments) {
   const events = []
-  for (const { startedAt, keys, t, e, p, v, n, b } of segments) {
+  for (const { startedAt, keys, t, e, p, v, n, b, o } of segments) {
     const origin = new Date(startedAt).getTime()
     for (let i = 0; i < e.length; i++) {
-      events.push({ at: origin + t[i], code: e[i], pitch: p[i], velocity: v?.[i], key: n[i] >= 0 ? keys[n[i]] : null, bar: b[i] })
+      events.push({ at: origin + t[i], code: e[i], pitch: p[i], velocity: v?.[i], key: n[i] >= 0 ? keys[n[i]] : null, bar: b[i], offset: o?.[i] ?? 0 })
     }
   }
   return events.sort((a, b) => a.at - b.at)
+}
+
+// The codes noteLog.js writes strict mode's verdicts in (strictPlaythrough.js),
+// by verdict: a CLASSIFICATION, 'wrong' or 'missed'.
+export const STRICT_CODES = {
+  [CLASSIFICATION.HIT]: 'D',
+  [CLASSIFICATION.OFFTEMPO_EARLY]: 'E',
+  [CLASSIFICATION.OFFTEMPO_LATE]: 'L',
+  wrong: 'W',
+  missed: 'M',
+}
+const VERDICTS = new Map(Object.entries(STRICT_CODES).map(([verdict, code]) => [code, verdict]))
+
+// The events that are a key coming down, free play's and strict mode's.
+export const isKeyDown = ({ code }) => 'dwx'.includes(code) || (VERDICTS.has(code) && code !== STRICT_CODES.missed)
+
+// What a note owed was made instead: a wrong key, free play's or strict
+// mode's, or nothing — a note strict mode saw missed.
+export const isFault = ({ code }) => code === 'w' || code === STRICT_CODES.wrong || code === STRICT_CODES.missed
+
+// What strict mode made of a run to the click: per note it asked for, its
+// event with `verdict` — the CLASSIFICATION its first key earned, or 'missed',
+// which an ornament begun and left unfinished also ends on — in the order the
+// run judged them, and its wrong keys. A session of strict mode is one run
+// (practiceTracker.js); a log from before strict mode had codes of its own
+// has neither.
+export function strictVerdicts(events) {
+  const notes = new Map()
+  const wrong = []
+  for (const event of events) {
+    const verdict = VERDICTS.get(event.code)
+    if (verdict === 'wrong') wrong.push(event)
+    if (!verdict || verdict === 'wrong' || !event.key) continue
+    const id = `${event.bar}@${event.key}`
+    if (verdict === 'missed' || !notes.has(id)) notes.set(id, { ...event, verdict })
+  }
+  return { notes: [...notes.values()], wrong }
 }
 
 // Back by more than this share of a bar, the player has started over; a hand
