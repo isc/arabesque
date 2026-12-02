@@ -16,7 +16,17 @@
 //         d  a key down the score took: the note `n` of playback bar `b`
 //         w  a wrong key: `n` is the note that was owed, in bar `b`
 //         x  a key down nothing took or judged — between two bars, under a
-//            trill, or in strict mode, whose own engine judges it
+//            trill — or that strict mode let through: a grace note, a key
+//            past the run's end, more of an ornament already charged
+//         D  a key down strict mode took in tempo: the note `n` of playback
+//            bar `b`, `o` ms from the note's beat. Every key of an ornament,
+//            with the verdict its first earned
+//         E  the same, off tempo early; L  off tempo late
+//         W  a wrong key in strict mode: `n` the note it was put against, `o`
+//            ms from that note's beat — or with none due, a key in a rest,
+//            `n` -1 and `b` the bar it fell in, if any
+//         M  a note strict mode asked for and was not given, `p` its pitch:
+//            written as its last chance to be played went by
 //         u  a key up
 //         p  the sustain pedal, `p` holding its value
 //         h  the hands ticked, `p` holding 1 for the right, 2 for the left, 3
@@ -30,6 +40,15 @@
 //   n   an index into `keys`, the notes' fingering keys (fingeringKeys.js),
 //       or -1
 //   b   the playback index of the bar (noteExtraction.js), or -1
+//   o   for a D, E, L or W, ms from the beat of the note `n` to the key,
+//       negative ahead of it; 0 for any other event. Only in a segment that
+//       has one of those
+//
+// Strict mode has codes of its own, in capitals, because its keys answer to
+// the click rather than to a cursor that waits: read as free play's `d` and
+// `w`, a run to the click would look as steady as the click itself to
+// whatever reads the log for hesitations (noteLogAnalysis.js), which
+// reinforcement ranks what it offers by.
 //
 // The session itself says the score and the mode. A segment's id is its
 // session's, then its number in it (`<session id>:<n>`), and a session's id
@@ -39,9 +58,10 @@
 // has them, for the analysis of their score (noteLogAnalysis.js): a score
 // keeps its last sessions' at hand (keepScoreNoteLogs), and nothing is kept
 // past RETENTION_DAYS, sent or not — all a player who never signs in has.
-import { recordError } from './errorLog.js?v=6262da38244d'
-import { scopedKey } from './profiles.js?v=6262da38244d'
-import { recentSessions } from './reinforcement.js?v=6262da38244d'
+import { recordError } from './errorLog.js?v=f845adda7bbc'
+import { scopedKey } from './profiles.js?v=f845adda7bbc'
+import { recentSessions } from './reinforcement.js?v=f845adda7bbc'
+import { STRICT_CODES } from './noteLogAnalysis.js?v=f845adda7bbc'
 
 export const SEGMENT_EVENTS = 500
 export const RETENTION_DAYS = 60
@@ -120,13 +140,16 @@ export function initNoteLog({ storage, sessionId }) {
     return opened
   }
 
-  function append(to, t, code, pitch, velocity = 0, index = -1, bar = -1) {
+  function append(to, t, code, pitch, velocity = 0, index = -1, bar = -1, offset = null) {
+    // Opened with the segment's first key strict mode put a time on.
+    if (offset !== null) to.o ??= to.t.map(() => 0)
     to.t.push(t)
     to.e += code
     to.p.push(pitch)
     to.v.push(velocity)
     to.n.push(index)
     to.b.push(bar)
+    to.o?.push(offset ?? 0)
   }
 
   function record(code, pitch, velocity = 0, taken = null) {
@@ -136,12 +159,12 @@ export function initNoteLog({ storage, sessionId }) {
     segment ??= open(id)
 
     let index = -1
-    const key = taken?.noteData.fingeringKey
+    const key = taken?.noteData?.fingeringKey
     if (key) {
       index = segment.keys.indexOf(key)
       if (index < 0) index = segment.keys.push(key) - 1
     }
-    append(segment, Math.round(performance.now() - origin), code, pitch, velocity, index, taken?.measureIndex ?? -1)
+    append(segment, Math.round(performance.now() - origin), code, pitch, velocity, index, taken?.measureIndex ?? -1, taken?.offsetMs ?? null)
     if (segment.e.length >= SEGMENT_EVENTS) flush()
   }
 
@@ -163,7 +186,13 @@ export function initNoteLog({ storage, sessionId }) {
     // `taken` is what the score engine made of the key (activateNote in
     // musicxml.js): null when it took no part in it.
     keyDown: (pitch, velocity, taken = null) => record(!taken ? 'x' : taken.wrong ? 'w' : 'd', pitch, velocity, taken),
+    // The same for strict mode's engine, `judged` its verdict on the key
+    // (handleNoteOn in strictPlaythrough.js), null when it let it through.
+    strictKeyDown: (pitch, velocity, judged) => record(judged ? STRICT_CODES[judged.verdict] : 'x', pitch, velocity, judged),
     keyUp: (pitch) => record('u', pitch),
+    // A note strict mode asked for and was not given (onMissed in
+    // strictPlaythrough.js).
+    missed: (note) => record(STRICT_CODES.missed, note.noteData.midiNumber, 0, note),
     // The hands ticked changed (handsKey's { right, left }).
     hands({ right, left }) {
       const bits = (right ? 1 : 0) | (left ? 2 : 0)
