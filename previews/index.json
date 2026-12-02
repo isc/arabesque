@@ -1,5 +1,10 @@
 [
   {
+    "number": 581,
+    "title": "Log strict mode's verdict on each key in the note log",
+    "slug": "claude-piano-session-analysis-92be5b"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
