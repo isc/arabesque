@@ -218,14 +218,15 @@ class StrictPlaythroughTest < CapybaraTestBase
     strict_run { play_chord(%w[C4 E4 A4]) }
 
     # Both hands ticked; C4 and E4 in tempo; A4 put against G4, the nearest
-    # note due; the three keys up; then G4, missed once its window closed.
+    # note due; the three keys up; then G4, missed once its window closed,
+    # 450 ms after its beat.
     wait_for_records('noteLogs', where: <<~JS.strip)
       record.e === 'hDDWuuuM'
         && record.p.join() === '3,60,64,69,60,64,69,67'
         && record.b.join() === '-1,0,0,0,-1,-1,-1,0'
         && record.keys.length === 3
         && record.n[3] === record.n[7] && record.n[3] !== record.n[1]
-        && record.o.length === 8 && Math.abs(record.o[1]) <= 150 && record.o[7] === 0
+        && record.o.length === 8 && Math.abs(record.o[1]) <= 150 && record.o[7] >= 440
     JS
   end
 
@@ -821,31 +822,8 @@ class StrictPlaythroughTest < CapybaraTestBase
     )
   end
 
-  # What a run takes past its last event: the event's off-tempo window (450ms)
-  # and the engine's 300ms tail, with room to spare.
-  END_OF_RUN_MS = 1000
-
   # steady-quavers.xml's first bar, quavers from C4 up to C5.
   BAR_ONE = %w[C4 D4 E4 F4 G4 A4 B4 C5].freeze
-  QUAVER_MS = 60_000 / STRICT_BPM / 2
-
-  # One run, from ▶ Démarrer to the result modal, on a clock the test drives.
-  # The block is played once the count-in is over and the first note expected
-  # (`expected` narrows that assertion), the clock parked on that instant so
-  # what it plays lands dead centre of the window rather than wherever the
-  # runner happened to schedule it; the end of the run is waited out here.
-  def strict_run(expected: {})
-    with_clock_control do
-      trigger_click_on('Démarrer')
-      advance_clock(COUNT_IN_MS)
-      assert_selector 'svg .vf-notehead.expected-note', wait: 4, **expected
-      yield
-      advance_clock(END_OF_RUN_MS)
-    end
-    # Up once the run is filed with the others, which a parked clock holds
-    # back: the run is over and judged by now.
-    assert_text 'Joué en mode strict', wait: 4
-  end
 
   # One run of mordent-ornament.xml — C5 (mordent), E5 (inverted mordent), G5,
   # a quarter, a quarter and a half — striking `first` and `second` for the two

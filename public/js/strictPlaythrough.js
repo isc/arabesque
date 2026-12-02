@@ -449,13 +449,14 @@ function missEvent(event) {
   addFault('missed', event)
   markNote(event, CLS_MISSED)
   onProgressCb?.({ ...stats })
-  onMissedCb?.(verdictOn(event, 'missed'))
+  onMissedCb?.(verdictOn(event, 'missed', performance.now() - startedAtPerf))
 }
 
 // What the run made of a key, or of a note it asked for, in the shape the
 // note log takes it (noteLog.js): the note, the playback index of its bar,
-// the verdict — a CLASSIFICATION, 'wrong' or 'missed' — and for a key, how
-// far from the note's beat it came, negative ahead of it.
+// the verdict — a CLASSIFICATION, 'wrong' or 'missed' — and how far from the
+// note's beat it came, negative ahead of it: the key, or for a note missed,
+// the moment it was given up on.
 const verdictOn = (event, verdict, now = null) => ({
   noteData: event.noteData,
   measureIndex: measureRuns[event.measureIndex].playbackIndex,

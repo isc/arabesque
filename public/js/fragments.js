@@ -1,11 +1,12 @@
 // What reinforcement drills, read off the note log: the spots where the flow
-// stopped or a wrong key came, each worked as a fragment — the beat it
-// happened in and the beat before. Drilling the whole bar for a stall on its
-// second semiquaver plays fourteen notes already known for each go at the one
-// that is not, and never plays the way in from the bar before, which is where
-// a hand changes shape (feedback 534a800b). Drilling the beat before with it
-// plays exactly that — from further back when a note held there was struck
-// earlier, so that the passage does not come in on half a chord.
+// stopped or a wrong key came — or, in a run to the click, a note came late or
+// not at all — each worked as a fragment, the beat it happened in and the beat
+// before. Drilling the whole bar for a stall on its second semiquaver plays
+// fourteen notes already known for each go at the one that is not, and never
+// plays the way in from the bar before, which is where a hand changes shape
+// (feedback 534a800b). Drilling the beat before with it plays exactly that —
+// from further back when a note held there was struck earlier, so that the
+// passage does not come in on half a chord.
 //
 // Pure: judged traversals in (noteLogAnalysis.js), fragments out. Recomputed
 // from the log whenever asked, by the rule as it stands, so nothing of it is
@@ -75,8 +76,8 @@ function readingOf(traversal, model) {
   let reading = readings.get(traversal)
   if (reading) return reading
   // The spots it stumbled on, with the time their faults held it up
-  // (noteLogAnalysis.js): a hole on the note it came late on, a wrong key on
-  // the note that was owed. An attack counts once however many keys went
+  // (noteLogAnalysis.js): a hole on the note it came late on, a wrong key — or
+  // in a run to the click, a note missed — on the note that was owed. An attack counts once however many keys went
   // astray on it: searching for a note costs the seconds the search took, not
   // the thirty keys tried on the way. Ranking by the time rather than by the
   // count is what tells a three-second stall at a leap from a slip of the
@@ -103,7 +104,7 @@ function readingOf(traversal, model) {
     const note = model.notes.get(key)
     if (note) add(note.bar, note.position)
   }
-  reading = { faults, played: new Set(attacks.keys()) }
+  reading = { faults, played: new Set([...attacks].filter(([, a]) => !a.missed).map(([id]) => id)) }
   readings.set(traversal, reading)
   return reading
 }
@@ -116,7 +117,9 @@ export const faultsOf = (traversal, model) => readingOf(traversal, model).faults
 // spots fumbled in these traversals outside a drill and not played cleanly
 // since, for one hand selection. `traversals` are the window's (REINFORCEMENT_WINDOW_SESSIONS), in
 // the order they were played, each with `training` saying whether it was a
-// drill and `hands` the selection it was played with (handsKey).
+// drill and `hands` the selection it was played with (handsKey). A run to the
+// click is a run like any other, judged by the click (noteLogAnalysis.js): it
+// ranks spots and settles them, and a drill's goes to the click only settle.
 //
 // A drill plays its passages ten times over: what it fumbles would outweigh
 // any run, and would put the passages of one drill back at the top of the

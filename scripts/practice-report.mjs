@@ -26,7 +26,8 @@
 // `trend` sets the score's last runs played in full side by side, bar by bar,
 // from the session records alone. `losses` sets the same runs side by side
 // by the time each beat of the score lost them, read off the note log the way
-// reinforcement ranks what it offers, and ends on what it would offer now.
+// reinforcement ranks what it offers, and ends on what it would offer now,
+// runs to the click counted.
 // `repeats` finds the wrong notes made the same way session after session —
 // the same note owed, the same wrong key — which are learnt rather than slips,
 // and which repetition does not cure — and when each was last made, which tells
@@ -399,8 +400,8 @@ async function showSession(player, id) {
   summary(runs, model)
 }
 
-// A strict run, which traversals() finds nothing in: strict mode writes its
-// own verdicts in the log (noteLog.js). So the verdict, then each bar's —
+// A strict run, by the verdicts strict mode writes in the log (noteLog.js):
+// the verdict, then each bar's —
 // from the log where it has them, from the session record's counts before —
 // then the keys struck after the last bar filed, with their velocity — the
 // keys a loop charged as wrong notes until feedback 9337d522, when the player
@@ -525,7 +526,8 @@ function fragmentLabel({ from, until }, { bars }) {
 function loggedRuns(rows, segments, count) {
   const sessions = rows.map((r) => r.data)
   const bySession = Map.groupBy(segments, (s) => s.sessionId)
-  // A strict run is left out: traversals() finds nothing in its log (showStrictRun).
+  // A strict run is left out: traversals() judges it by the click, and these
+  // set runs side by side by the pace each held (showStrictRun).
   const logged = lastFullRuns(sessions.filter((s) => bySession.has(s.id) && !s.strict), count)
   if (logged.length === 0) die('no run played in full has a note log')
   const model = modelOf(logged[0].scoreId)
