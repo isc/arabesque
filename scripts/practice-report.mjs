@@ -21,7 +21,8 @@
 // `sessions` lists the player's sessions, oldest first, with their ids.
 // `session` takes one apart: every bar of a run, every repetition of a drill,
 // with its holes and its wrong notes, then where in the bar the time went — or
-// for a strict run, its verdict, its bars and the keys struck after them.
+// for a strict run, its verdict, then each bar's: how far from the click its
+// notes came, its wrong keys, its notes missed and off tempo.
 // `trend` sets the score's last runs played in full side by side, bar by bar,
 // from the session records alone. `losses` sets the same runs side by side
 // by the time each beat of the score lost them, read off the note log the way
@@ -29,7 +30,8 @@
 // `repeats` finds the wrong notes made the same way session after session —
 // the same note owed, the same wrong key — which are learnt rather than slips,
 // and which repetition does not cure — and when each was last made, which tells
-// the ones cured from the ones still there.
+// the ones cured from the ones still there. Strict mode's count, and the notes
+// it saw missed.
 //
 // `pace` sets the last runs side by side by the pace they held and what their
 // faults cost them, all weighed at the pace of the slowest, then the faster
@@ -78,9 +80,13 @@ import {
   excess,
   figuresOf,
   halvesOf,
+  isFault,
+  isKeyDown,
   paceOf,
   roundPosition,
   splitByPace,
+  STRICT_CODES,
+  strictVerdicts,
   traversals,
 } from '../public/js/noteLogAnalysis.js'
 import { beatLength, handOfNote, positionsOf } from '../public/js/noteExtraction.js'
@@ -89,6 +95,7 @@ import { judged, reinforcementOffer } from '../public/js/fragmentSuggestions.js'
 import { noteLogWindow } from '../public/js/noteLog.js'
 import { TWO_HANDS } from '../public/js/hands.js'
 import { strictAccuracy } from '../public/js/playthroughHistory.js'
+import { CLASSIFICATION } from '../public/js/strictMatching.js'
 import { scoreFile } from './import-fingerings.mjs'
 import { die, query, quote } from './lib/supabase.mjs'
 import { openScore } from './mxl.mjs'
@@ -392,25 +399,76 @@ async function showSession(player, id) {
   summary(runs, model)
 }
 
-// A strict run, which traversals() finds nothing in: the note log leaves its
-// keys for the strict engine to judge (noteLog.js). So the verdict and each
-// bar's wrong notes, as the session record keeps them, then the keys struck
-// after the last bar filed, with their velocity — the keys a loop charged as
-// wrong notes until feedback 9337d522, when the player went on into the next
-// bar.
+// A strict run, which traversals() finds nothing in: strict mode writes its
+// own verdicts in the log (noteLog.js). So the verdict, then each bar's —
+// from the log where it has them, from the session record's counts before —
+// then the keys struck after the last bar filed, with their velocity — the
+// keys a loop charged as wrong notes until feedback 9337d522, when the player
+// went on into the next bar.
 function showStrictRun(session, segments) {
   const { bpm, hit, total, missed, wrongNotes, offTempoEarly, offTempoLate } = session.strict
   console.log(
     `${bpm} BPM  ${strictAccuracy(session.strict)}% in tempo (${hit}/${total})  ` +
       `${offTempoEarly + offTempoLate} off tempo  ${missed} missed  ${wrongNotes} wrong`,
   )
-  console.log(sessionAttempts(session).map((a) => `bar ${a.sourceMeasureIndex + 1}: ${a.wrongNotes} wrong`).join('  '))
+  const events = eventsOf(segments)
+  const verdicts = strictVerdicts(events)
+  if (verdicts.notes.length) showStrictBars(verdicts, modelOf(session.scoreId))
+  else console.log(sessionAttempts(session).map((a) => `bar ${a.sourceMeasureIndex + 1}: ${a.wrongNotes} wrong`).join('  '))
   const end = getLastMeasureEndTime(session).getTime()
-  const keys = eventsOf(segments).filter((event) => 'dwx'.includes(event.code))
+  const keys = events.filter(isKeyDown)
   const after = keys.filter((key) => key.at >= end)
   console.log(
     `${keys.length} keys` +
       (after.length ? `, after the last bar: ${after.map((k) => `+${Math.round(k.at - end)}ms ${noteName(k.pitch)} v${k.velocity}`).join(', ')}` : ''),
+  )
+}
+
+const signedMs = (ms) => `${ms > 0 ? '+' : ''}${Math.round(ms)}ms`
+const medianOffset = (notes) => signedMs(median(notes.map((n) => n.offset)))
+const OFF_TEMPO = { [CLASSIFICATION.OFFTEMPO_EARLY]: 'early', [CLASSIFICATION.OFFTEMPO_LATE]: 'late' }
+
+// A strict run bar by bar, from its log: how far behind the click the notes it
+// took came, the median, then its wrong keys, by the note each was put
+// against, its notes missed and those off tempo. Then the median for the run
+// and for each hand.
+function showStrictBars(verdicts, model) {
+  // Each event with the note of the score it names, those naming none left out.
+  const withNotes = (events) =>
+    events.flatMap((event) => {
+      const note = model.notes.get(event.key)
+      return note ? [{ ...event, note }] : []
+    })
+  const notes = withNotes(verdicts.notes)
+  const wrong = withNotes(verdicts.wrong)
+  const label = ({ note }) => `#${attackNumber(model, note.bar, note.position)} ${hand(note.staff)} ${noteName(note.midi)}`
+  const wrongKeys = (keys) =>
+    [...Map.groupBy(keys, (w) => w.key).values()].map((played) => `${label(played[0])}→${played.map((w) => noteName(w.pitch)).join(' ')}`)
+  const taken = notes.filter((n) => n.verdict !== 'missed')
+  const wrongByBar = Map.groupBy(wrong, (w) => w.bar)
+  for (const [bar, inBar] of [...Map.groupBy(notes, (n) => n.bar)].sort((a, b) => a[0] - b[0])) {
+    inBar.sort((a, b) => a.note.position - b.note.position)
+    const played = inBar.filter((n) => n.verdict !== 'missed')
+    const missed = inBar.filter((n) => n.verdict === 'missed')
+    const parts = [
+      wrongByBar.has(bar) && `wrong: ${wrongKeys(wrongByBar.get(bar)).join('; ')}`,
+      missed.length && `missed: ${missed.map(label).join(', ')}`,
+      ...Object.entries(OFF_TEMPO).map(([verdict, name]) => {
+        const off = inBar.filter((n) => n.verdict === verdict)
+        return off.length && `${name}: ${off.map((n) => `${label(n)} ${signedMs(n.offset)}`).join(', ')}`
+      }),
+    ].filter(Boolean)
+    console.log(
+      `  bar ${String(inBar[0].note.bar + 1).padStart(3)} ${(played.length ? medianOffset(played) : '').padStart(7)}` +
+        (parts.length ? `  ${parts.join('  ')}` : ''),
+    )
+  }
+  const strays = verdicts.wrong.length - wrong.length
+  const hands = Map.groupBy(taken, (n) => hand(n.note.staff))
+  console.log(
+    `\nfrom the click: median ${medianOffset(taken)}` +
+      [...hands].map(([name, these]) => `, ${name} ${medianOffset(these)}`).join('') +
+      (strays ? `; ${strays} wrong key${strays > 1 ? 's' : ''} with no note due` : ''),
   )
 }
 
@@ -520,9 +578,11 @@ function showRepeats(segments, min) {
   for (const segment of segments) {
     const model = modelOf(segment.scoreId)
     for (const event of eventsOf([segment])) {
-      if (event.code !== 'w' || !model.notes.has(event.key)) continue
-      const id = `${segment.scoreId}>${event.key}>${event.pitch}`
-      const entry = seen.get(id) ?? { event, model, sessions: new Set(), times: 0 }
+      // Strict mode's too, and its notes missed, which are learnt the same way.
+      if (!isFault(event) || !model.notes.has(event.key)) continue
+      const played = event.code === STRICT_CODES.missed ? 'missed' : noteName(event.pitch)
+      const id = `${segment.scoreId}>${event.key}>${played}`
+      const entry = seen.get(id) ?? { event, played, model, sessions: new Set(), times: 0 }
       entry.sessions.add(segment.sessionId)
       entry.times++
       entry.last = event.at
@@ -534,9 +594,9 @@ function showRepeats(segments, min) {
   const repeated = [...seen.values()]
     .filter((e) => e.sessions.size >= min)
     .sort((a, b) => b.sessions.size - a.sessions.size || b.times - a.times)
-  for (const { event, model, sessions, times, last } of repeated) {
+  for (const { event, played, model, sessions, times, last } of repeated) {
     const owed = model.notes.get(event.key)
-    const label = `${hand(owed.staff)}#${attackNumber(model, owed.bar, owed.position)} ${noteName(owed.midi)}→${noteName(event.pitch)}`
+    const label = `${hand(owed.staff)}#${attackNumber(model, owed.bar, owed.position)} ${noteName(owed.midi)}→${played}`
     console.log(
       `  bar ${String(owed.bar + 1).padStart(3)} ${label.padEnd(18)} ${sessions.size} sessions, ${times} times, last ${when(last).slice(5, 10)}`,
     )

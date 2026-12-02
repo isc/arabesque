@@ -207,6 +207,28 @@ class StrictPlaythroughTest < CapybaraTestBase
     end
   end
 
+  # The note log keeps what the run made of each key (noteLog.js), as free
+  # play's does: the note it took and how far from its beat, a wrong key with
+  # the note it was put against, and a note never given.
+  def test_a_run_logs_its_verdict_on_each_key
+    visit '/score.html?url=/test-fixtures/chord.xml'
+    wait_for_score_render(1)
+    start_strict_mode
+
+    strict_run { play_chord(%w[C4 E4 A4]) }
+
+    # Both hands ticked; C4 and E4 in tempo; A4 put against G4, the nearest
+    # note due; the three keys up; then G4, missed once its window closed.
+    wait_for_records('noteLogs', where: <<~JS.strip)
+      record.e === 'hDDWuuuM'
+        && record.p.join() === '3,60,64,69,60,64,69,67'
+        && record.b.join() === '-1,0,0,0,-1,-1,-1,0'
+        && record.keys.length === 3
+        && record.n[3] === record.n[7] && record.n[3] !== record.n[1]
+        && record.o.length === 8 && Math.abs(record.o[1]) <= 150 && record.o[7] === 0
+    JS
+  end
+
   # Regression: when the cursor crosses a repeat barline, free mode wipes the
   # whole upcoming repeat section. Strict mode must do the same — clearing only
   # the entered measure leaves later notes in the section showing first-pass
