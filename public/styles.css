@@ -855,6 +855,9 @@ a:hover { text-decoration: underline; }
   border-top: 1px solid var(--pt-border);
   margin-top: var(--pt-space-8);
 }
+/* A paragraph in the footer spans it, centred under the links, rather than
+   keeping the reading measure of the page around it (.pt-prose p). */
+.pt-footer p { max-width: none; }
 /* Footer links sit on their own line under the tagline, wrapping to one line
    each on a narrow screen rather than crowding it. */
 .pt-footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--pt-space-4); margin-top: var(--pt-space-2); }
