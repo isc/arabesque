@@ -299,6 +299,10 @@ export default {
     midiKeyboard: 'MIDI keyboard',
     connectMidi: 'Connect MIDI keyboard',
     history: 'History',
+    // The About window (about.js).
+    about: 'About',
+    aboutTabs: { piece: 'The piece', composer: 'The composer', practice: 'Practising it' },
+    aboutUnavailable: 'This note could not be loaded.',
     modeGroupAria: 'Practice mode',
     modeFree: 'Free',
     modeTrainingTitle: 'Training mode',

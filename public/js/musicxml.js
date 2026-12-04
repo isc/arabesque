@@ -988,8 +988,17 @@ function fixUpInvisibleNotes() {
 // the page carried on without a score, and only reached its error card
 // through the TypeError that the missing sheet caused further down.
 async function renderMusicXML(xmlContent) {
-  const scoreContainer = document.getElementById('score')
-  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(scoreContainer, {
+  const osmd = await loadSheet(document.getElementById('score'), xmlContent)
+  score.osmdInstance = osmd
+  window.osmdInstance = osmd
+  score.justLoaded = true
+}
+
+// A sheet read into an OSMD of its own the way the page reads its score, into
+// `container`, `options` added to the page's: the score itself, and the
+// extracts of the About window (scoreExcerpt.js).
+export async function loadSheet(container, xml, options = {}) {
+  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, {
     drawPartNames: false,
     // OSMD's autoResize re-renders behind our back, and the fresh SVG carries
     // none of the played/active notehead classes — so any window resize
@@ -997,13 +1006,12 @@ async function renderMusicXML(xmlContent) {
     // pointing at detached nodes). We drive the re-layout ourselves instead,
     // see handleViewportResize() in app.js.
     autoResize: false,
+    ...options,
   })
-  osmd.rules.MetronomeMarkYShift = -2.8;
-  await osmd.load(xmlContent)
+  osmd.rules.MetronomeMarkYShift = -2.8
+  await osmd.load(xml)
   stripPlaybackTempoMarks(osmd.Sheet.SourceMeasures)
-  score.osmdInstance = osmd
-  window.osmdInstance = osmd
-  score.justLoaded = true
+  return osmd
 }
 
 // Rebuilds the note model from the sheet OSMD holds — for a score just loaded,
