@@ -38,7 +38,7 @@
 // again, the icons' masks included. Animations and transitions are put at
 // their end (AT_REST); the fetching is what drawSettled waits out.
 
-import { recordError } from './errorLog.js?v=93f112a4958b'
+import { recordError } from './errorLog.js?v=f3f4191a4f2c'
 
 const XHTML_NS = 'http://www.w3.org/1999/xhtml'
 const SVG_NS = 'http://www.w3.org/2000/svg'

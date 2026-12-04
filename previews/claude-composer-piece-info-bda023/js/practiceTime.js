@@ -4,8 +4,8 @@
 // journal, the calendar, a score's history and its aggregate row all count by
 // these. Pure: sessions in, times and runs out; the tracker records the
 // sessions (practiceTracker.js).
-import { TWO_HANDS, playthroughHands } from './hands.js?v=93f112a4958b'
-import { byStartedAt } from './days.js?v=93f112a4958b'
+import { TWO_HANDS, playthroughHands } from './hands.js?v=f3f4191a4f2c'
+import { byStartedAt } from './days.js?v=f3f4191a4f2c'
 
 // Default knobs for interruption removal. A segment is "aberrant" (an
 // interruption) when it exceeds max(floor, factor × median) of its own kind.

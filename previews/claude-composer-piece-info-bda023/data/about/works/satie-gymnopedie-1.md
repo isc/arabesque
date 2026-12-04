@@ -20,15 +20,15 @@ numéros.
 ## practice
 
 - **Le saut de la main gauche.** Basse puis accord, deux positions éloignées.
-  Travaille-la seule, en préparant le saut dès que la basse est jouée, jusqu'à
+  Travaillez-la seule, en préparant le saut dès que la basse est jouée, jusqu'à
   ce que la main trouve l'accord sans le regarder.
-- **La pédale.** Change-la juste après chaque basse (pédale syncopée) : la
+- **La pédale.** Changez-la juste après chaque basse (pédale syncopée) : la
   basse reste liée à son accord, et deux mesures ne se mélangent pas.
 - **L'équilibre.** La mélodie chante au-dessus ; les accords restent pp, en
   retrait.
-- **Le tempo.** Lent, mais qui avance. Garde la pulsation à trois temps sans
+- **Le tempo.** Lent, mais qui avance. Gardez la pulsation à trois temps sans
   appuyer le premier.
-- **Les phrases.** Pense en phrases de quatre mesures plutôt que note à note.
+- **Les phrases.** Pensez en phrases de quatre mesures plutôt que note à note.
 
 # en
 

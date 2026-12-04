@@ -21,11 +21,11 @@ vont charmant masques et bergamasques ».
 ## practice
 
 - **Le 9/8.** Trois temps de trois croches. Le premier temps vide de la
-  [m. 1](#m1) doit se sentir sans s'entendre : compte-le.
+  [m. 1](#m1) doit se sentir sans s'entendre : comptez-le.
 - **Con sordina.** La pédale douce dès le début, et un vrai pp.
 - **La pédale.** Indispensable, mais changée à chaque harmonie, souvent à
   demi, pour que les accords ne se brouillent pas.
-- **Le son.** Dans les accords, fais ressortir la note du haut ; le reste
+- **Le son.** Dans les accords, faites ressortir la note du haut ; le reste
   accompagne.
 - **Le rubato.** Il respire, mais revient toujours à la pulsation.
 - **Les arpèges** ([m. 27–30](#m27-30)). Main gauche seule d'abord, fluide et

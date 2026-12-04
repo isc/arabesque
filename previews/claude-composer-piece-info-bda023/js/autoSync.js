@@ -11,10 +11,10 @@
 // Every trigger here is best-effort: silent when nobody is signed in or when
 // the network fails. The data page stays the one place that reports a sync's
 // outcome.
-import { lastSyncAt, pullNoteLogs, runSync } from './sync.js?v=93f112a4958b'
-import { signedInOnThisDevice } from './supabaseConfig.js?v=93f112a4958b'
-import { onIdle, onForeground } from './utils.js?v=93f112a4958b'
-import { recordError } from './errorLog.js?v=93f112a4958b'
+import { lastSyncAt, pullNoteLogs, runSync } from './sync.js?v=f3f4191a4f2c'
+import { signedInOnThisDevice } from './supabaseConfig.js?v=f3f4191a4f2c'
+import { onIdle, onForeground } from './utils.js?v=f3f4191a4f2c'
+import { recordError } from './errorLog.js?v=f3f4191a4f2c'
 
 // How long each trigger waits behind the previous sync. A tab coming back or a
 // page opening brings nothing new of our own, so one round-trip a minute is
@@ -52,7 +52,7 @@ export function initAutoSync(
   // Fetching @supabase/supabase-js lazily is what keeps it off pages of signed
   // out users — but paying for the CDN waterfall at the end of a playthrough
   // would put it right on the result screen. Warm it while idle instead.
-  if (signedInOnThisDevice()) onIdle(() => import('./supabaseClient.js?v=93f112a4958b').catch(() => {}))
+  if (signedInOnThisDevice()) onIdle(() => import('./supabaseClient.js?v=f3f4191a4f2c').catch(() => {}))
 }
 
 // Time since the last sync: attempted on this page, or completed on a previous
@@ -67,7 +67,7 @@ function msSinceLastSync() {
 // Imported on demand (see initAutoSync). The user id comes from the local
 // session, so runSync doesn't have to ask the server who we are.
 async function signedInClient() {
-  const { supabase } = await import('./supabaseClient.js?v=93f112a4958b')
+  const { supabase } = await import('./supabaseClient.js?v=f3f4191a4f2c')
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
   return data.session ? { supabase, userId: data.session.user.id } : null
