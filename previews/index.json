@@ -1,5 +1,10 @@
 [
   {
+    "number": 584,
+    "title": "Center the support page's version line under the privacy link",
+    "slug": "claude-center-version-line"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
