@@ -10,7 +10,8 @@
 // and arranger the head of the sheet carries. That name is the one the page
 // shows everywhere, whatever the file itself says: the two disagreed on most
 // of the catalog. Beside it, the bars whose tempo the catalog changes
-// (tempoRatioAt in playbackTiming.js).
+// (tempoRatioAt in playbackTiming.js), and the note the About window shows
+// (about.js): a file's own, since its bar links name that file's bars.
 let catalog = null
 
 // library.html, score.html and practice.html preload the file, the fetch
@@ -43,8 +44,8 @@ export function fileUrl({ baseUrl }, file) {
 function indexByUrl(data) {
   const byUrl = new Map()
   for (const score of data.scores) {
-    partsOf(score).forEach(({ title, file, subtitle = null, arranger = score.arranger ?? null, tempi = [] }, index) => {
-      byUrl.set(fileUrl(data, file), { score, index, name: { title, composer: score.composer, subtitle, arranger }, tempi })
+    partsOf(score).forEach(({ title, file, subtitle = null, arranger = score.arranger ?? null, tempi = [], about = null }, index) => {
+      byUrl.set(fileUrl(data, file), { score, index, name: { title, composer: score.composer, subtitle, arranger }, tempi, about })
     })
   }
   return byUrl

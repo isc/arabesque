@@ -76,6 +76,17 @@
         <span x-text="collection ? collection.title : (scoreTitle || $t('score.titleFallback'))"></span>
         <small x-show="scoreComposer" x-text="scoreComposer"></small>
       </div>
+      <!-- About, for a score the catalog has a note on: beside the name it
+           speaks of, where a phone still has room for it (the actions take a
+           row of their own there, and it is full). -->
+      <button
+        class="pt-chip pt-chip--phone-icon pt-about-button"
+        x-show="!!aboutEntry && osmdInstance"
+        x-cloak
+        @click="openAbout"
+        data-icon="about"
+        :aria-label="$t('score.about')"
+      ><span x-text="$t('score.about')">À propos</span></button>
 
       <!-- Part navigator, shown when the score belongs to a collection -->
       <div class="pt-part-nav" x-show="collection && osmdInstance" x-cloak>
@@ -563,6 +574,27 @@
             x-text="reinforceLabel()"
           ></button>
         </footer>
+      </article>
+    </dialog>
+
+    <!-- About modal: the piece, its composer, how to practise it (about.js).
+         A bar link in the text unfolds its bars under the sentence
+         (scoreExcerpt.js); switching tabs folds them all. -->
+    <dialog id="aboutModal" class="pt-about-dialog" :open="showAboutModal">
+      <article>
+        <header>
+          <p><strong x-text="scoreTitle"></strong></p>
+          <button aria-label="Close" rel="prev" data-icon="x" @click="closeAbout()"></button>
+        </header>
+        <div class="pt-segmented" role="group" :aria-label="$t('score.about')">
+          <template x-for="tab in ['piece', 'composer', 'practice']" :key="tab">
+            <button :data-about-tab="tab" @click="aboutTab = tab" :aria-pressed="aboutTab === tab" x-text="$t(`score.aboutTabs.${tab}`)"></button>
+          </template>
+        </div>
+        <div class="pt-modal-body pt-about" @click="toggleAboutExcerpt($event)">
+          <p class="pt-modal-note" x-show="aboutFailed" x-text="$t('score.aboutUnavailable')"></p>
+          <div x-html="aboutText?.[aboutTab] ?? ''"></div>
+        </div>
       </article>
     </dialog>
 

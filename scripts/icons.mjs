@@ -24,6 +24,7 @@ const STYLES = fileURLToPath(new URL('../public/styles.css', import.meta.url))
 
 // Named for what they say in the app rather than for what Lucide draws.
 export const ICONS = {
+  about: { lucide: 'book-open' },
   calendar: {},
   chart: { lucide: 'chart-column' },
   check: {},

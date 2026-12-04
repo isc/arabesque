@@ -26,6 +26,8 @@ import { scopedKey } from './profiles.js'
 import { t, tn } from './i18n.js'
 import { recordError } from './errorLog.js'
 import { loadCatalog, fileUrl, isCollection } from './catalog.js'
+import { loadAbout } from './about.js'
+import { toggleBarExcerpt } from './scoreExcerpt.js'
 import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js'
 import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js'
 import { firstPassIndexOf, runSize } from './noteExtraction.js'
@@ -95,6 +97,11 @@ export function midiApp() {
   // The name the catalog gives the score under way (lookUpListing): null until
   // it has answered, and for a score it does not list.
   let listedName = null
+  // The score as the page draws it, for the About window's extracts
+  // (toggleAboutExcerpt): read on the first one the window unfolds, so a
+  // fingering entered since it last opened shows on them, and let go as it
+  // closes rather than kept for the session.
+  let excerptXml = null
   // Orders the reinforcement refreshes fired at every measure boundary (see
   // refreshReinforcementSuggestions).
   let reinforcementRefreshSeq = 0
@@ -321,6 +328,15 @@ export function midiApp() {
     get strictTransportWords() {
       return { playing: 'pause', paused: 'resume' }[this.strictTransport] ?? 'start'
     },
+
+    // The About window (about.js): the catalog's note on the piece and its
+    // composer, null for a score it has none for.
+    aboutEntry: null,
+    showAboutModal: false,
+    aboutTab: 'piece',
+    // The three tabs' HTML once read; whether reading them failed.
+    aboutText: null,
+    aboutFailed: false,
 
     showHistoryModal: false,
     scoreHistory: [],
@@ -702,6 +718,7 @@ export function midiApp() {
         this.collectionIndex = listed.index
       }
       listedName = listed.name
+      if (listed.about) this.aboutEntry = { about: listed.about, composer: listed.name.composer }
       musicxml.setTempi(listed.tempi)
       // The catalog usually answers before the sheet is parsed, and this does
       // nothing: afterScoreLoad names it then, ahead of its first draw.
@@ -732,20 +749,21 @@ export function midiApp() {
     },
 
     async renderScoreWithFingerings() {
-      // Independent: IndexedDB, and the score bytes (already in flight since
-      // the head script, so this is where their await belongs).
-      const [fingeringRecord, circleRecord, xml] = await Promise.all([
-        storage.fingerings.get(this.scoreUrl),
-        storage.circles.get(this.scoreUrl),
-        loadMxlAsXml(this.scoreUrl),
-      ])
+      const [{ xml, fingeringRecord }, circleRecord] = await Promise.all([this.fingeredXml(), storage.circles.get(this.scoreUrl)])
       noteCircles.load(circleRecord.circles)
-      const modified = injectFingerings(xml, fingeringRecord.fingerings)
-      await musicxml.renderMusicXML(modified)
+      await musicxml.renderMusicXML(xml)
       await this.afterScoreLoad()
       noteCircles.repaint()
       this.setupFingeringHandlers()
       await this.migrateFingeringKeys(fingeringRecord)
+    },
+
+    // The score as the page draws it: its file, with the player's fingerings
+    // written in. Both reads are independent: IndexedDB, and the score bytes
+    // — on the first call already in flight since the head script.
+    async fingeredXml() {
+      const [fingeringRecord, xml] = await Promise.all([storage.fingerings.get(this.scoreUrl), loadMxlAsXml(this.scoreUrl)])
+      return { xml: injectFingerings(xml, fingeringRecord.fingerings), fingeringRecord }
     },
 
     // A fingering used to be stored under the measure number the file printed,
@@ -1481,6 +1499,7 @@ export function midiApp() {
       if (this.closeMenuLayer()) return
       if (this.showResultModal) return this.closeResultModal()
       if (this.showHistoryModal) return (this.showHistoryModal = false)
+      if (this.showAboutModal) return this.closeAbout()
       if (this.showMidiHelpModal) return (this.showMidiHelpModal = false)
       if (this.showNoMidiModal) this.closeNoMidiModal()
     },
@@ -1533,6 +1552,32 @@ export function midiApp() {
       practiceTracker.setActiveHands(this.activeHands)
       noteLog.hands(this.activeHands)
       playback.setHands(this.activeHands)
+    },
+
+    async openAbout() {
+      this.showAboutModal = true
+      if (this.aboutText) return
+      try {
+        this.aboutText = await loadAbout(this.aboutEntry)
+        this.aboutFailed = false
+      } catch (error) {
+        this.aboutFailed = true
+        recordError(error, 'The About window could not be read')
+      }
+    },
+
+    closeAbout() {
+      this.showAboutModal = false
+      excerptXml = null
+    },
+
+    // A bar link tapped in the About window unfolds its bars, or folds them.
+    toggleAboutExcerpt(event) {
+      const link = event.target.closest('.pt-bar-link')
+      if (!link) return
+      toggleBarExcerpt(link, async () => (await (excerptXml ??= this.fingeredXml())).xml).catch((error) =>
+        recordError(error, 'An extract of the score could not be drawn')
+      )
     },
 
     async openScoreHistory() {

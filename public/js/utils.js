@@ -225,6 +225,11 @@ export function pickPassageMeasure(measureIndex, { start, armed, loop }) {
   return { start: measureIndex, end: null, armed: loop }
 }
 
+// Hand-wrapped prose on one line: runs of spaces, tabs and line breaks made
+// one space. Never \s, which would take the U+00A0 French typography needs
+// (« 94 % », « ⏸ : ») along with them.
+export const collapse = (text) => text.replace(/[ \t\r\n]+/g, ' ').trim()
+
 // The words a text offers the search box: accents folded away, punctuation
 // dropped, so "Burgmüller" is filed under "burgmuller" and found by someone
 // whose keyboard has no umlaut (feedback 928aef27).

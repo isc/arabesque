@@ -12,7 +12,7 @@ import en from './locales/en.js'
 import { KEY_PREFIX } from './legacyKeys.js'
 
 const DICTS = { fr, en }
-const SUPPORTED = ['fr', 'en']
+export const SUPPORTED = ['fr', 'en']
 const FALLBACK = 'en'
 export const LANG_KEY = `${KEY_PREFIX}lang`
 

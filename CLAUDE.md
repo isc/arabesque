@@ -216,6 +216,34 @@ overwrite anybody's work. The one exception: a note where a player *cleared*
 their fingering with the × stores nothing, so a fingering shipped there later
 does appear for them.
 
+### Notes on pieces (the About window)
+
+A score file listed with `"about": "<slug>"` (an entry, or a part of a
+collection) gets an **About** button on its score page: three tabs, the piece, its composer, how to practise it. The text is
+Markdown under `public/data/about/` — `works/<slug>.md`, and
+`composers/<slug>.md` named after the entry's `composer` (`composerSlug` in
+`public/js/about.js`, whose header has the format). A bar link,
+`[m. 28](#m28)` or `[m. 21–27](#m21-27)`, unfolds those bars drawn under its
+sentence (`public/js/scoreExcerpt.js`).
+
+A note is read as fact by a player, so it is written like one:
+
+- **Check every claim** against a source and list the sources in the note's
+  `# sources` section, which the page never shows. Practice advice is the
+  mainstream teaching, not a personal reading.
+- **Check every bar against the file**, not against a recording or another
+  edition: links use the numbers the file gives its bars (a pickup is often
+  0), and what the text says happens there must be what that file has.
+  `test/js/about.test.js` fails on a bar the score does not have or gives the
+  same number to twice (the Gnossienne numbers all its bars 0), on a link one
+  language has and the other lacks, and on a tab past its length cap. The
+  band and the verdicts count bars from 1 by position instead, so on a score
+  with a pickup bar the two are one apart.
+- An arrangement or an easy version does not share the original's note: its
+  bars are not the same bars.
+- The French addresses the player as *vous*, as the rest of the app does:
+  « Jouez chaque mesure plaquée », never « Joue ».
+
 ## Changelog in-app
 
 The "Nouveautés" modal on the library page and the `CHANGELOG` file are two
