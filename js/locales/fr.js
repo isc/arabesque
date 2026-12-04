@@ -293,6 +293,10 @@ export default {
     midiKeyboard: 'Clavier MIDI',
     connectMidi: 'Connecter clavier MIDI',
     history: 'Historique',
+    // The About window (about.js).
+    about: 'À propos',
+    aboutTabs: { piece: 'Le morceau', composer: 'Le compositeur', practice: 'Le travailler' },
+    aboutUnavailable: 'Cette fiche n’a pas pu être chargée.',
     modeGroupAria: 'Mode de pratique',
     modeFree: 'Libre',
     modeTrainingTitle: 'Mode Entraînement',

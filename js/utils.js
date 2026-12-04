@@ -1,7 +1,7 @@
-import { t, tn, locale } from './i18n.js?v=578b457d41cf'
-import { startOfLocalDay, daysBetween } from './days.js?v=578b457d41cf'
-import { TWO_HANDS } from './hands.js?v=578b457d41cf'
-import { partsOf } from './catalog.js?v=578b457d41cf'
+import { t, tn, locale } from './i18n.js?v=cbab5099acac'
+import { startOfLocalDay, daysBetween } from './days.js?v=cbab5099acac'
+import { TWO_HANDS } from './hands.js?v=cbab5099acac'
+import { partsOf } from './catalog.js?v=cbab5099acac'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so the verbose-date formatter needn't rebuild per call.
@@ -224,6 +224,11 @@ export function pickPassageMeasure(measureIndex, { start, armed, loop }) {
   if (armed && measureIndex >= start) return { start, end: measureIndex, armed: false }
   return { start: measureIndex, end: null, armed: loop }
 }
+
+// Hand-wrapped prose on one line: runs of spaces, tabs and line breaks made
+// one space. Never \s, which would take the U+00A0 French typography needs
+// (« 94 % », « ⏸ : ») along with them.
+export const collapse = (text) => text.replace(/[ \t\r\n]+/g, ' ').trim()
 
 // The words a text offers the search box: accents folded away, punctuation
 // dropped, so "Burgmüller" is filed under "burgmuller" and found by someone

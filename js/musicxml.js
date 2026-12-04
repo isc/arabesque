@@ -12,18 +12,18 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=578b457d41cf'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=578b457d41cf'
-import { placeChordFingerings } from './chordFingerings.js?v=578b457d41cf'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=578b457d41cf'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=578b457d41cf'
-import { recordError } from './errorLog.js?v=578b457d41cf'
-import { tempoRatioAt } from './playbackTiming.js?v=578b457d41cf'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=578b457d41cf'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=578b457d41cf'
-import { createSteadiness } from './steadiness.js?v=578b457d41cf'
-import { handsKey, handsOfKey } from './hands.js?v=578b457d41cf'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=578b457d41cf'
+} from './noteExtraction.js?v=cbab5099acac'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=cbab5099acac'
+import { placeChordFingerings } from './chordFingerings.js?v=cbab5099acac'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=cbab5099acac'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=cbab5099acac'
+import { recordError } from './errorLog.js?v=cbab5099acac'
+import { tempoRatioAt } from './playbackTiming.js?v=cbab5099acac'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=cbab5099acac'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=cbab5099acac'
+import { createSteadiness } from './steadiness.js?v=cbab5099acac'
+import { handsKey, handsOfKey } from './hands.js?v=cbab5099acac'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=cbab5099acac'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
@@ -988,8 +988,17 @@ function fixUpInvisibleNotes() {
 // the page carried on without a score, and only reached its error card
 // through the TypeError that the missing sheet caused further down.
 async function renderMusicXML(xmlContent) {
-  const scoreContainer = document.getElementById('score')
-  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(scoreContainer, {
+  const osmd = await loadSheet(document.getElementById('score'), xmlContent)
+  score.osmdInstance = osmd
+  window.osmdInstance = osmd
+  score.justLoaded = true
+}
+
+// A sheet read into an OSMD of its own the way the page reads its score, into
+// `container`, `options` added to the page's: the score itself, and the
+// extracts of the About window (scoreExcerpt.js).
+export async function loadSheet(container, xml, options = {}) {
+  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, {
     drawPartNames: false,
     // OSMD's autoResize re-renders behind our back, and the fresh SVG carries
     // none of the played/active notehead classes — so any window resize
@@ -997,13 +1006,12 @@ async function renderMusicXML(xmlContent) {
     // pointing at detached nodes). We drive the re-layout ourselves instead,
     // see handleViewportResize() in app.js.
     autoResize: false,
+    ...options,
   })
-  osmd.rules.MetronomeMarkYShift = -2.8;
-  await osmd.load(xmlContent)
+  osmd.rules.MetronomeMarkYShift = -2.8
+  await osmd.load(xml)
   stripPlaybackTempoMarks(osmd.Sheet.SourceMeasures)
-  score.osmdInstance = osmd
-  window.osmdInstance = osmd
-  score.justLoaded = true
+  return osmd
 }
 
 // Rebuilds the note model from the sheet OSMD holds — for a score just loaded,

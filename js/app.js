@@ -1,34 +1,36 @@
-import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=578b457d41cf'
-import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=578b457d41cf'
-import { initFingeringEditor } from './fingeringEditor.js?v=578b457d41cf'
-import { fingeringPad } from './fingeringPad.js?v=578b457d41cf'
-import { initNoteCircles } from './noteCircles.js?v=578b457d41cf'
-import { initPracticeTracker } from './practiceTracker.js?v=578b457d41cf'
-import { TWO_HANDS, handsKey } from './hands.js?v=578b457d41cf'
-import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=578b457d41cf'
-import { initStorage } from './storage.js?v=578b457d41cf'
-import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=578b457d41cf'
-import { initFragmentSuggestions } from './fragmentSuggestions.js?v=578b457d41cf'
-import { loadMxlAsXml } from './mxlLoader.js?v=578b457d41cf'
-import { injectFingerings } from './fingeringInjector.js?v=578b457d41cf'
-import { migrateFingeringRecord } from './fingeringKeys.js?v=578b457d41cf'
-import { initPlayback, getBPM } from './playback.js?v=578b457d41cf'
-import { initStrictPlaythrough } from './strictPlaythrough.js?v=578b457d41cf'
-import { initKeyboardHint, C8 } from './keyboardHint.js?v=578b457d41cf'
-import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=578b457d41cf'
-import { attemptVerdict } from './attemptVerdict.js?v=578b457d41cf'
-import { BPM_DEFAULT } from './bpmStepper.js?v=578b457d41cf'
-import { bpmField } from './bpmField.js?v=578b457d41cf'
-import { resultModal } from './resultModal.js?v=578b457d41cf'
-import { headerMenu } from './headerMenu.js?v=578b457d41cf'
-import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=578b457d41cf'
-import { scopedKey } from './profiles.js?v=578b457d41cf'
-import { t, tn } from './i18n.js?v=578b457d41cf'
-import { recordError } from './errorLog.js?v=578b457d41cf'
-import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=578b457d41cf'
-import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=578b457d41cf'
-import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=578b457d41cf'
-import { firstPassIndexOf, runSize } from './noteExtraction.js?v=578b457d41cf'
+import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=cbab5099acac'
+import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=cbab5099acac'
+import { initFingeringEditor } from './fingeringEditor.js?v=cbab5099acac'
+import { fingeringPad } from './fingeringPad.js?v=cbab5099acac'
+import { initNoteCircles } from './noteCircles.js?v=cbab5099acac'
+import { initPracticeTracker } from './practiceTracker.js?v=cbab5099acac'
+import { TWO_HANDS, handsKey } from './hands.js?v=cbab5099acac'
+import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=cbab5099acac'
+import { initStorage } from './storage.js?v=cbab5099acac'
+import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=cbab5099acac'
+import { initFragmentSuggestions } from './fragmentSuggestions.js?v=cbab5099acac'
+import { loadMxlAsXml } from './mxlLoader.js?v=cbab5099acac'
+import { injectFingerings } from './fingeringInjector.js?v=cbab5099acac'
+import { migrateFingeringRecord } from './fingeringKeys.js?v=cbab5099acac'
+import { initPlayback, getBPM } from './playback.js?v=cbab5099acac'
+import { initStrictPlaythrough } from './strictPlaythrough.js?v=cbab5099acac'
+import { initKeyboardHint, C8 } from './keyboardHint.js?v=cbab5099acac'
+import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=cbab5099acac'
+import { attemptVerdict } from './attemptVerdict.js?v=cbab5099acac'
+import { BPM_DEFAULT } from './bpmStepper.js?v=cbab5099acac'
+import { bpmField } from './bpmField.js?v=cbab5099acac'
+import { resultModal } from './resultModal.js?v=cbab5099acac'
+import { headerMenu } from './headerMenu.js?v=cbab5099acac'
+import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=cbab5099acac'
+import { scopedKey } from './profiles.js?v=cbab5099acac'
+import { t, tn } from './i18n.js?v=cbab5099acac'
+import { recordError } from './errorLog.js?v=cbab5099acac'
+import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=cbab5099acac'
+import { loadAbout } from './about.js?v=cbab5099acac'
+import { toggleBarExcerpt } from './scoreExcerpt.js?v=cbab5099acac'
+import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=cbab5099acac'
+import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=cbab5099acac'
+import { firstPassIndexOf, runSize } from './noteExtraction.js?v=cbab5099acac'
 
 // What the strict and training bands say once a passage's first bar is picked
 // and its last is awaited: to click that bar, while a click would reach the
@@ -95,6 +97,11 @@ export function midiApp() {
   // The name the catalog gives the score under way (lookUpListing): null until
   // it has answered, and for a score it does not list.
   let listedName = null
+  // The score as the page draws it, for the About window's extracts
+  // (toggleAboutExcerpt): read on the first one the window unfolds, so a
+  // fingering entered since it last opened shows on them, and let go as it
+  // closes rather than kept for the session.
+  let excerptXml = null
   // Orders the reinforcement refreshes fired at every measure boundary (see
   // refreshReinforcementSuggestions).
   let reinforcementRefreshSeq = 0
@@ -321,6 +328,15 @@ export function midiApp() {
     get strictTransportWords() {
       return { playing: 'pause', paused: 'resume' }[this.strictTransport] ?? 'start'
     },
+
+    // The About window (about.js): the catalog's note on the piece and its
+    // composer, null for a score it has none for.
+    aboutEntry: null,
+    showAboutModal: false,
+    aboutTab: 'piece',
+    // The three tabs' HTML once read; whether reading them failed.
+    aboutText: null,
+    aboutFailed: false,
 
     showHistoryModal: false,
     scoreHistory: [],
@@ -702,6 +718,7 @@ export function midiApp() {
         this.collectionIndex = listed.index
       }
       listedName = listed.name
+      if (listed.about) this.aboutEntry = { about: listed.about, composer: listed.name.composer }
       musicxml.setTempi(listed.tempi)
       // The catalog usually answers before the sheet is parsed, and this does
       // nothing: afterScoreLoad names it then, ahead of its first draw.
@@ -732,20 +749,21 @@ export function midiApp() {
     },
 
     async renderScoreWithFingerings() {
-      // Independent: IndexedDB, and the score bytes (already in flight since
-      // the head script, so this is where their await belongs).
-      const [fingeringRecord, circleRecord, xml] = await Promise.all([
-        storage.fingerings.get(this.scoreUrl),
-        storage.circles.get(this.scoreUrl),
-        loadMxlAsXml(this.scoreUrl),
-      ])
+      const [{ xml, fingeringRecord }, circleRecord] = await Promise.all([this.fingeredXml(), storage.circles.get(this.scoreUrl)])
       noteCircles.load(circleRecord.circles)
-      const modified = injectFingerings(xml, fingeringRecord.fingerings)
-      await musicxml.renderMusicXML(modified)
+      await musicxml.renderMusicXML(xml)
       await this.afterScoreLoad()
       noteCircles.repaint()
       this.setupFingeringHandlers()
       await this.migrateFingeringKeys(fingeringRecord)
+    },
+
+    // The score as the page draws it: its file, with the player's fingerings
+    // written in. Both reads are independent: IndexedDB, and the score bytes
+    // — on the first call already in flight since the head script.
+    async fingeredXml() {
+      const [fingeringRecord, xml] = await Promise.all([storage.fingerings.get(this.scoreUrl), loadMxlAsXml(this.scoreUrl)])
+      return { xml: injectFingerings(xml, fingeringRecord.fingerings), fingeringRecord }
     },
 
     // A fingering used to be stored under the measure number the file printed,
@@ -1481,6 +1499,7 @@ export function midiApp() {
       if (this.closeMenuLayer()) return
       if (this.showResultModal) return this.closeResultModal()
       if (this.showHistoryModal) return (this.showHistoryModal = false)
+      if (this.showAboutModal) return this.closeAbout()
       if (this.showMidiHelpModal) return (this.showMidiHelpModal = false)
       if (this.showNoMidiModal) this.closeNoMidiModal()
     },
@@ -1533,6 +1552,32 @@ export function midiApp() {
       practiceTracker.setActiveHands(this.activeHands)
       noteLog.hands(this.activeHands)
       playback.setHands(this.activeHands)
+    },
+
+    async openAbout() {
+      this.showAboutModal = true
+      if (this.aboutText) return
+      try {
+        this.aboutText = await loadAbout(this.aboutEntry)
+        this.aboutFailed = false
+      } catch (error) {
+        this.aboutFailed = true
+        recordError(error, 'The About window could not be read')
+      }
+    },
+
+    closeAbout() {
+      this.showAboutModal = false
+      excerptXml = null
+    },
+
+    // A bar link tapped in the About window unfolds its bars, or folds them.
+    toggleAboutExcerpt(event) {
+      const link = event.target.closest('.pt-bar-link')
+      if (!link) return
+      toggleBarExcerpt(link, async () => (await (excerptXml ??= this.fingeredXml())).xml).catch((error) =>
+        recordError(error, 'An extract of the score could not be drawn')
+      )
     },
 
     async openScoreHistory() {
