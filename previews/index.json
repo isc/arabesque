@@ -1,5 +1,10 @@
 [
   {
+    "number": 585,
+    "title": "Add an About window with notes on pieces and composers",
+    "slug": "claude-composer-piece-info-bda023"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
