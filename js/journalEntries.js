@@ -14,9 +14,9 @@
 //
 // The component behind it spreads journalEntryHelpers, below: every helper the
 // markup calls.
-import { playthroughGroups } from './hands.js?v=876cb1a43452'
-import { withRunKind, scorePageUrl, formatDuration } from './utils.js?v=876cb1a43452'
-import { t, tn } from './i18n.js?v=876cb1a43452'
+import { playthroughGroups } from './hands.js?v=578b457d41cf'
+import { withRunKind, scorePageUrl, formatDuration } from './utils.js?v=578b457d41cf'
+import { t, tn } from './i18n.js?v=578b457d41cf'
 
 // Alpine expressions read the component's scope, not this module's, so the
 // helpers the markup calls are spread into both pages' data.
