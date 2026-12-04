@@ -47,6 +47,7 @@
     { "title": "Sonata No. 16 - 1st Movement K.545", "composer": "Mozart", "file": "Sonata_No._16_1st_Movement_K._545.mxl" },
     { "title": "Moonlight Sonata - 1st Movement", "composer": "Beethoven", "file": "moonlight-sonata-i.mxl", "subtitle": "Sonata No. 14, Op. 27 No. 2" },
     { "title": "Moonlight Sonata - 3rd Movement", "composer": "Beethoven", "file": "Sonate_No._14_Moonlight_3rd_Movement.mxl", "subtitle": "Sonata No. 14, Op. 27 No. 2" },
+    { "title": "Pathetique Sonata - 1st Movement", "composer": "Beethoven", "file": "Sonate_No._8_Pathetique_1st_Movement.mxl", "subtitle": "Sonata No. 8, Op. 13", "tempi": [{ "bar": 1, "ratio": 0.125 }, { "bar": 11, "ratio": 1 }, { "bar": 135, "ratio": 0.125 }, { "bar": 139, "ratio": 1 }, { "bar": 297, "ratio": 0.125 }, { "bar": 301, "ratio": 1 }] },
     { "title": "Pathetique Sonata - 2nd Movement", "composer": "Beethoven", "file": "Sonate_No._8_Pathetique_2nd_Movement.mxl", "subtitle": "Sonata No. 8, Op. 13" },
     { "title": "Pathetique Sonata - 3rd Movement", "composer": "Beethoven", "file": "Sonate_No._8_Pathetique_3rd_Movement.mxl", "subtitle": "Sonata No. 8, Op. 13" },
     { "title": "Mariage d'Amour", "composer": "Paul de Senneville", "file": "mariage-damour-paul-de-senneville.mxl" },

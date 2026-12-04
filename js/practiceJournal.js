@@ -3,9 +3,9 @@
 // (its history), and the calendar's squares, with what a year of them adds up
 // to and the streaks they make. Pure: sessions in, rows out; the tracker reads
 // the sessions and the names of their scores (practiceTracker.js).
-import { localDayKey, shiftDayKey, sessionDay } from './days.js?v=38669e2ea431'
-import { computeSessionDuration, getFullPlaythroughs, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=38669e2ea431'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=38669e2ea431'
+import { localDayKey, shiftDayKey, sessionDay } from './days.js?v=876cb1a43452'
+import { computeSessionDuration, getFullPlaythroughs, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=876cb1a43452'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=876cb1a43452'
 
 // One day of the journal, its scores named by `names` (scoreId →
 // { title, composer }).
