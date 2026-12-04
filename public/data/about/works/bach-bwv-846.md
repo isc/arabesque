@@ -24,7 +24,7 @@ dite « de Schwencke », qui n'est pas de Bach.
 
 ## practice
 
-- **En accords.** Chaque mesure est un accord de cinq notes : joue-les
+- **En accords.** Chaque mesure est un accord de cinq notes : jouez-les
   plaqués, mesure après mesure, pour entendre la progression et l'apprendre
   par cœur.
 - **Les notes tenues.** La main gauche tient ses deux notes pendant que la
@@ -33,12 +33,12 @@ dite « de Schwencke », qui n'est pas de Bach.
 - **Le relief.** La régularité d'abord, sans accent en haut de l'arpège.
   L'expression vient de l'harmonie : un peu plus de poids sur les accords
   tendus ([m. 21–24](#m21-24)), plus de douceur quand ils se résolvent.
-- **La pédale.** Facultative. Si tu en mets, change-la à chaque mesure, au
+- **La pédale.** Facultative. Si vous en mettez, changez-la à chaque mesure, au
   changement d'accord.
 - **Le tempo.** Bach n'a écrit ni tempo ni nuances : l'*Adagio* en tête de
-  cette partition vient d'un éditeur. Choisis un tempo où chaque accord a le
+  cette partition vient d'un éditeur. Choisissez un tempo où chaque accord a le
   temps de sonner.
-- **La fin.** Sur la pédale de sol ([m. 24–30](#m24-30)), garde la pulsation :
+- **La fin.** Sur la pédale de sol ([m. 24–30](#m24-30)), gardez la pulsation :
   on ne ralentit qu'aux toutes dernières mesures.
 - **À écouter :** Edwin Fischer, Sviatoslav Richter, Glenn Gould, András
   Schiff.

@@ -30,7 +30,7 @@ moitié n'existe que dans la version de 1722.
   l'impose : Bach n'a écrit aucun tempo au début. Un départ posé laisse de la
   marge au [Presto](#m28) ; certains professeurs le prennent deux fois plus
   vite que le début.
-- **En accords.** Joue chaque mesure plaquée, les notes de chaque main
+- **En accords.** Jouez chaque mesure plaquée, les notes de chaque main
   ensemble, pour entendre la marche harmonique et la mémoriser.
 - **Le geste.** La main bascule entre la note portée et la broderie : une
   rotation de l'avant-bras plutôt que la force des doigts. Broderie légère,

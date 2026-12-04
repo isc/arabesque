@@ -241,6 +241,8 @@ A note is read as fact by a player, so it is written like one:
   with a pickup bar the two are one apart.
 - An arrangement or an easy version does not share the original's note: its
   bars are not the same bars.
+- The French addresses the player as *vous*, as the rest of the app does:
+  « Jouez chaque mesure plaquée », never « Joue ».
 
 ## Changelog in-app
 
