@@ -1,5 +1,10 @@
 [
   {
+    "number": 589,
+    "title": "Draw a theme's extract from its upbeat",
+    "slug": "claude-excerpt-pickup"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
