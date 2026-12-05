@@ -20,8 +20,8 @@
 // elapsed time to wait for — which a timer armed for midnight would sleep
 // through. One day-key comparison a minute costs nothing next to the handler it
 // guards.
-import { localDayKey } from './days.js?v=4f6773513c22'
-import { onForeground } from './utils.js?v=4f6773513c22'
+import { localDayKey } from './days.js?v=f04276ddfb39'
+import { onForeground } from './utils.js?v=f04276ddfb39'
 
 const POLL_MS = 60000
 

@@ -1,11 +1,11 @@
 // How the score page tells a piece's runs through: the ranking at the end of a
 // piece, and the history modal's charts, day lines and troubled bars. Pure —
 // runs in, words and SVG out; the page holds what is on screen (app.js).
-import { formatDuration, withRunKind } from './utils.js?v=4f6773513c22'
-import { playthroughGroups } from './hands.js?v=4f6773513c22'
-import { byStartedAt } from './days.js?v=4f6773513c22'
-import { t, tn, locale } from './i18n.js?v=4f6773513c22'
-import { isCleanRun } from './tempoTrainer.js?v=4f6773513c22'
+import { formatDuration, withRunKind } from './utils.js?v=f04276ddfb39'
+import { playthroughGroups } from './hands.js?v=f04276ddfb39'
+import { byStartedAt } from './days.js?v=f04276ddfb39'
+import { t, tn, locale } from './i18n.js?v=f04276ddfb39'
+import { isCleanRun } from './tempoTrainer.js?v=f04276ddfb39'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so these don't need rebuilding per call/point.
