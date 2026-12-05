@@ -12,18 +12,18 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=dbafbf645037'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=dbafbf645037'
-import { placeChordFingerings } from './chordFingerings.js?v=dbafbf645037'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=dbafbf645037'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=dbafbf645037'
-import { recordError } from './errorLog.js?v=dbafbf645037'
-import { tempoRatioAt } from './playbackTiming.js?v=dbafbf645037'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=dbafbf645037'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=dbafbf645037'
-import { createSteadiness } from './steadiness.js?v=dbafbf645037'
-import { handsKey, handsOfKey } from './hands.js?v=dbafbf645037'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=dbafbf645037'
+} from './noteExtraction.js?v=4f6773513c22'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=4f6773513c22'
+import { placeChordFingerings } from './chordFingerings.js?v=4f6773513c22'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=4f6773513c22'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=4f6773513c22'
+import { recordError } from './errorLog.js?v=4f6773513c22'
+import { tempoRatioAt } from './playbackTiming.js?v=4f6773513c22'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=4f6773513c22'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=4f6773513c22'
+import { createSteadiness } from './steadiness.js?v=4f6773513c22'
+import { handsKey, handsOfKey } from './hands.js?v=4f6773513c22'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=4f6773513c22'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
