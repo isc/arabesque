@@ -233,7 +233,10 @@ A note is read as fact by a player, so it is written like one:
   mainstream teaching, not a personal reading.
 - **Check every bar against the file**, not against a recording or another
   edition: links use the numbers the file gives its bars (a pickup is often
-  0), and what the text says happens there must be what that file has.
+  0), and what the text says happens there must be what that file has. A
+  link from the first full bar is drawn from the pickup before it, so a
+  theme is heard from its upbeat without naming bar 0 (`drawExcerpt` in
+  `public/js/scoreExcerpt.js`).
   `test/js/about.test.js` fails on a bar the score does not have or gives the
   same number to twice (the Gnossienne numbers all its bars 0), on a link one
   language has and the other lacks, and on a tab past its length cap. The

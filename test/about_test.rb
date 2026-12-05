@@ -67,6 +67,19 @@ class AboutTest < CapybaraTestBase
     end
   end
 
+  # A theme starts on its upbeat: a link from the first full bar draws the
+  # pickup before it too, the Nocturne's B♭ ahead of bar 1.
+  def test_a_link_from_the_first_full_bar_draws_its_pickup
+    visit '/score.html?url=scores/Chopin_-_Nocturne_Op_9_No_2_E_Flat_Major.mxl'
+    wait_for_score_render
+
+    find('button.pt-about-button').click
+    within('#aboutModal') do
+      click_button 'm. 1–4'
+      assert_selector '.pt-bar-excerpt svg .vf-measure', count: 10
+    end
+  end
+
   def test_a_score_without_a_note_has_no_about_button
     visit '/score.html?url=scores/Swan_Lake.mxl'
     wait_for_score_render

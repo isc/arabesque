@@ -13,7 +13,8 @@
 // carries on over indented lines), **bold**, *italic*, and bar links.
 // A bar link — [m. 21–27](#m21-27) — names bars as the score's file numbers
 // them, which is what the sheet prints. Tapped, it unfolds those bars drawn
-// under its sentence (scoreExcerpt.js).
+// under its sentence (scoreExcerpt.js), from the pickup when they start at the
+// first full bar.
 //
 // test/js/about.test.js holds every note to the files naming it: both
 // languages, the same bars linked in each, only bars the score has.
