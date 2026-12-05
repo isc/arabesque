@@ -40,10 +40,14 @@ export async function toggleBarExcerpt(link, xml) {
 // than through OSMD's drawFromMeasureNumber, which guesses at a pickup bar
 // from durations; a bar split in two (barCounter in fingeringKeys.js) carries
 // its number on both halves, and both are drawn.
+//
+// A passage from the first full bar starts on the pickup before it, which
+// is where its tune starts: "the theme, bars 1–4" is heard from its upbeat.
 async function drawExcerpt(container, xml, { from, to }) {
   const osmd = await loadSheet(container, xml, { drawCredits: false })
   const bars = osmd.Sheet.SourceMeasures
-  osmd.rules.MinMeasureToDrawIndex = bars.findIndex((bar) => bar.MeasureNumberXML === from)
+  const first = bars.findIndex((bar) => bar.MeasureNumberXML === from)
+  osmd.rules.MinMeasureToDrawIndex = first === 1 && bars[0].ImplicitMeasure ? 0 : first
   osmd.rules.MaxMeasureToDrawIndex = bars.findLastIndex((bar) => bar.MeasureNumberXML === to)
   osmd.zoom = EXCERPT_ZOOM
   placeChordFingerings(bars)
