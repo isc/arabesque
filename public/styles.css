@@ -2184,6 +2184,10 @@ dialog > article > footer {
 /* About: the catalog's note on a piece (about.js), under its three tabs. A bar
    link reads as a link and unfolds its bars as an extract under the sentence
    (scoreExcerpt.js), on the white of the sheet. */
+/* One height whatever the tab shows or the extracts unfolded: the dialog
+   centres its card, so a card that grew or shrank would move its header and
+   tabs under the pointer. */
+.pt-about-dialog > article { height: min(100vh - 64px, 900px); }
 .pt-about-dialog .pt-segmented { align-self: flex-start; margin-bottom: var(--pt-space-4); }
 .pt-about { line-height: 1.55; }
 .pt-about p { margin: 0 0 var(--pt-space-3); }

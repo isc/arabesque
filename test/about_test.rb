@@ -33,6 +33,27 @@ class AboutTest < CapybaraTestBase
     assert_no_selector '#aboutModal[open]'
   end
 
+  # The dialog centres its card: one that changed height with the tab would
+  # move its tabs out from under the pointer.
+  def test_the_window_keeps_its_place_from_tab_to_tab
+    visit '/score.html?url=scores/Prelude_No._2_BWV_847_in_C_Minor.mxl'
+    wait_for_score_render
+
+    find('button.pt-about-button').click
+    card_box = -> { evaluate_script("(({ top, bottom }) => [top, bottom])(document.querySelector('#aboutModal article').getBoundingClientRect())") }
+    within('#aboutModal') do
+      assert_text 'Clavier bien tempéré'
+      opened = card_box.call
+      click_button 'Le compositeur'
+      assert_text 'Jean-Sébastien Bach'
+      assert_equal opened, card_box.call
+      click_button 'Le travailler'
+      click_button 'Presto'
+      assert_selector '.pt-bar-excerpt svg .vf-measure', count: 2
+      assert_equal opened, card_box.call
+    end
+  end
+
   # A pickup bar is numbered 0 in its file, and a link names bars by those
   # numbers: Für Elise's theme starts on it.
   def test_a_link_from_the_pickup_bar_draws_it

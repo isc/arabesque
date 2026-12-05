@@ -588,10 +588,10 @@
         </header>
         <div class="pt-segmented" role="group" :aria-label="$t('score.about')">
           <template x-for="tab in ['piece', 'composer', 'practice']" :key="tab">
-            <button :data-about-tab="tab" @click="aboutTab = tab" :aria-pressed="aboutTab === tab" x-text="$t(`score.aboutTabs.${tab}`)"></button>
+            <button :data-about-tab="tab" @click="aboutTab = tab; $refs.aboutBody.scrollTop = 0" :aria-pressed="aboutTab === tab" x-text="$t(`score.aboutTabs.${tab}`)"></button>
           </template>
         </div>
-        <div class="pt-modal-body pt-about" @click="toggleAboutExcerpt($event)">
+        <div class="pt-modal-body pt-about" x-ref="aboutBody" @click="toggleAboutExcerpt($event)">
           <p class="pt-modal-note" x-show="aboutFailed" x-text="$t('score.aboutUnavailable')"></p>
           <div x-html="aboutText?.[aboutTab] ?? ''"></div>
         </div>
