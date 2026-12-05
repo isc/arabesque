@@ -2,9 +2,9 @@
 // library says it under a filtered list, a score's history against the piece
 // (pieceGoals.js). A module of its own so that the library, the page the app
 // opens on, does not load what the history needs.
-import { STATUS_THRESHOLDS } from './aggregates.js?v=06c165c91697'
-import { t, tn } from './i18n.js?v=06c165c91697'
-import { statusLabel } from './utils.js?v=06c165c91697'
+import { STATUS_THRESHOLDS } from './aggregates.js?v=a7873178986e'
+import { t, tn } from './i18n.js?v=a7873178986e'
+import { statusLabel } from './utils.js?v=a7873178986e'
 
 export function statusCriteria(status) {
   const { cleanAttempts, measureRatio, practiceDays, timesCompleted } = STATUS_THRESHOLDS[status]
