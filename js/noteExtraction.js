@@ -1,8 +1,8 @@
-import { barCounter, fingeringKey, legacyFingeringKey, nextNoteIndex } from './fingeringKeys.js?v=f04276ddfb39'
-import { t } from './i18n.js?v=f04276ddfb39'
-import { withHands } from './utils.js?v=f04276ddfb39'
-import { GRACE_NOTE_OFFSET_WN } from './playbackTiming.js?v=f04276ddfb39'
-import { POSITION_EPSILON, roundPosition } from './noteLogAnalysis.js?v=f04276ddfb39'
+import { barCounter, fingeringKey, legacyFingeringKey, nextNoteIndex } from './fingeringKeys.js?v=06c165c91697'
+import { t } from './i18n.js?v=06c165c91697'
+import { withHands } from './utils.js?v=06c165c91697'
+import { GRACE_NOTE_OFFSET_WN } from './playbackTiming.js?v=06c165c91697'
+import { POSITION_EPSILON, roundPosition } from './noteLogAnalysis.js?v=06c165c91697'
 
 // Ornament types from OSMD
 const OrnamentEnum = {

@@ -5,8 +5,8 @@
 // the page's: nothing the sheet carries — notes played, the cursor, click
 // areas, the hands left out — belongs on an extract, and everything that walks
 // the page's sheet looks in #score only.
-import { loadSheet } from './musicxml.js?v=f04276ddfb39'
-import { placeChordFingerings } from './chordFingerings.js?v=f04276ddfb39'
+import { loadSheet } from './musicxml.js?v=06c165c91697'
+import { placeChordFingerings } from './chordFingerings.js?v=06c165c91697'
 
 // Fit for a window at most 700px wide, two or three bars to a line.
 const EXCERPT_ZOOM = 0.6
@@ -40,10 +40,14 @@ export async function toggleBarExcerpt(link, xml) {
 // than through OSMD's drawFromMeasureNumber, which guesses at a pickup bar
 // from durations; a bar split in two (barCounter in fingeringKeys.js) carries
 // its number on both halves, and both are drawn.
+//
+// A passage from the first full bar starts on the pickup before it, which
+// is where its tune starts: "the theme, bars 1–4" is heard from its upbeat.
 async function drawExcerpt(container, xml, { from, to }) {
   const osmd = await loadSheet(container, xml, { drawCredits: false })
   const bars = osmd.Sheet.SourceMeasures
-  osmd.rules.MinMeasureToDrawIndex = bars.findIndex((bar) => bar.MeasureNumberXML === from)
+  const first = bars.findIndex((bar) => bar.MeasureNumberXML === from)
+  osmd.rules.MinMeasureToDrawIndex = first === 1 && bars[0].ImplicitMeasure ? 0 : first
   osmd.rules.MaxMeasureToDrawIndex = bars.findLastIndex((bar) => bar.MeasureNumberXML === to)
   osmd.zoom = EXCERPT_ZOOM
   placeChordFingerings(bars)
