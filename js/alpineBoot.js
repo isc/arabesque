@@ -12,9 +12,9 @@
 //   Alpine evaluates `x-data`, however slow the page's import graph is to
 //   resolve. Otherwise Alpine can win the race and every expression throws
 //   "<name> is not defined".
-import { initI18n, t, tn } from './i18n.js?v=a7873178986e'
-import { mountHeaderMenu } from './headerMenu.js?v=a7873178986e'
-import { mountPreviewStrip } from './previews.js?v=a7873178986e'
+import { initI18n, t, tn } from './i18n.js?v=e72773b490fe'
+import { mountHeaderMenu } from './headerMenu.js?v=e72773b490fe'
+import { mountPreviewStrip } from './previews.js?v=e72773b490fe'
 
 const ALPINE = 'vendor/alpinejs.3.14.9.min.js'
 

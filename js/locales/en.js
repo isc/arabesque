@@ -55,6 +55,33 @@ export default {
     right: 'right hand',
     left: 'left hand',
   },
+  // The coach's sitting (coach.js): its steps as the board names them, what
+  // each asks for, and what the sitting came to.
+  coach: {
+    stepOf: 'Session · step {n} of {of}',
+    step: {
+      cold: 'Cold',
+      drills: 'Drills',
+      control: 'Check',
+    },
+    ask: {
+      cold: 'Play the piece through, from the top, without stopping: it is the day’s measure, and it picks the drills.',
+      control: 'Play the piece through again: it is compared with the cold run.',
+    },
+    skip: 'Skip',
+    skipTitle: 'Go on to the session’s next step',
+    done: 'Session finished',
+    control: 'After the drills',
+    axis: {
+      time: 'Time',
+      wrongNotes: 'Wrong notes',
+      holes: 'Holes',
+    },
+    better: 'better',
+    worse: 'not as good',
+    drills: 'Drills: {clean} of {played} rounds right the first time.',
+    noDrill: 'No drill seen through.',
+  },
   // The band's board, between two goes at a passage (app.js): what its tiles
   // are labelled, what the strict loop does with the tempo after a run, and
   // what the band says of a loop ready to start.
@@ -305,9 +332,11 @@ export default {
     aboutUnavailable: 'This note could not be loaded.',
     modeGroupAria: 'Practice mode',
     modeFree: 'Free',
-    modeTrainingTitle: 'Training mode',
-    modeTraining: 'Training',
-    modeStrict: 'Strict',
+    switchesAria: 'Free play settings',
+    metronome: 'Metronome',
+    metronomeTitle: 'Play to the click: each note judged against the beat, after a count-in',
+    modeCoach: 'Coach',
+    modeCoachTitle: 'A guided session: cold run, drills, check',
     pause: 'Pause',
     start: 'Start',
     resume: 'Resume',
@@ -331,7 +360,7 @@ export default {
     strictHint: 'Click a bar to start playback from that point.',
     startAt: 'Starting at bar {n}.',
     loopBtn: 'Loop',
-    loopTitle: 'Replay the passage in a loop, the tempo moving from run to run',
+    loopTitle: 'Work a passage in a loop: click its first bar, then its last',
     trainerModeAria: 'Tempo progression',
     trainerGraduated: 'Graduated',
     trainerRandom: 'Varied tempi',
@@ -379,7 +408,6 @@ export default {
     blockChordsTitle: 'Play each beat as one chord',
     blockChordsAdvice: 'This passage stalls after the bar line: block chords first ({button}).',
     blockChordsHint: 'Block chords: each beat as one chord. Dots are earned as written.',
-    trainingLoopTitle: 'Work a whole passage: click its first bar, then its last',
     trainingPassage: 'Bars {from} to {to}: the whole passage must be played {times}× without a mistake or a hesitation.',
     trainingPassageOne: 'Bar {from} on its own: it must be played {times}× without a mistake or a hesitation.',
     onboardingTitle: 'Load a MusicXML file',
@@ -538,7 +566,7 @@ export default {
       'Practice time, reworked bars and full run-throughs are all logged in a daily journal.',
     f4Title: 'Practice modes',
     f4Body:
-      'Free sight-reading, training on a passage, or strict mode to the metronome, looped, the tempo rising with every clean run.',
+      'Free play, to the metronome or looping a passage, or a session the coach leads: the piece played cold, the passages that catch, then the piece again.',
     f5Title: 'Built-in fingerings',
     f5Body:
       'Show and edit fingerings right on the score, stacked in pitch order for chords.',

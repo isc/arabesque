@@ -10,11 +10,11 @@
 // A past session is read and judged once per note model, and kept: only the
 // session under way changes from one bar to the next, and it is read from the
 // page's own log (noteLog.liveSegments), not from storage.
-import { analysisModel } from './noteExtraction.js?v=a7873178986e'
-import { eventsOf, traversals } from './noteLogAnalysis.js?v=a7873178986e'
-import { fragmentsToReinforce, paceToHold } from './fragments.js?v=a7873178986e'
-import { measuresToReinforce } from './reinforcement.js?v=a7873178986e'
-import { noteLogWindow } from './noteLog.js?v=a7873178986e'
+import { analysisModel } from './noteExtraction.js?v=e72773b490fe'
+import { eventsOf, traversals } from './noteLogAnalysis.js?v=e72773b490fe'
+import { fragmentsToReinforce, paceToHold } from './fragments.js?v=e72773b490fe'
+import { measuresToReinforce } from './reinforcement.js?v=e72773b490fe'
+import { noteLogWindow } from './noteLog.js?v=e72773b490fe'
 
 export function initFragmentSuggestions({ storage, practiceTracker, noteLog, getAllNotes }) {
   let model = { of: null, value: null }
