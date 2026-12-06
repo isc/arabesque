@@ -1,10 +1,5 @@
 [
   {
-    "number": 591,
-    "title": "Add Coach mode and bring the mode bar down to Libre and Coach",
-    "slug": "claude-coach-mode"
-  },
-  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
