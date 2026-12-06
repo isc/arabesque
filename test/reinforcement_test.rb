@@ -89,7 +89,7 @@ class ReinforcementTest < CapybaraTestBase
   # strict run played there was filed as training.
   def test_a_reinforcement_started_from_the_strict_tab_leaves_it
     open_with_the_second_bar_fumbled
-    click_on 'Strict'
+    click_on 'Métronome'
     click_on 'Renforcer 1 passage'
 
     assert_training_mode_on

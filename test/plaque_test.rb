@@ -51,7 +51,7 @@ class PlaqueTest < CapybaraTestBase
   def test_a_line_is_offered_no_block_chords
     open_score('steady-quavers', 16)
     enter_training_mode
-    assert_text 'Chaque mesure doit être jouée'
+    assert_text 'Cliquez sur la première puis la dernière mesure'
     assert_no_button 'Plaqué'
   end
 
@@ -73,10 +73,10 @@ class PlaqueTest < CapybaraTestBase
     wait_until('the button to leave the accent') { !in_the_accent?(toggle) }
   end
 
-  # Boucle says which bars to click with block chords on, as it does with them off,
-  # or pressing it shows nothing. Once the passage is picked the band goes back
-  # to the chords, and to the passage once they are off.
-  def test_the_loop_asks_for_its_bars_while_block_chords_are_on
+  # A passage is picked with block chords on as with them off, the band saying
+  # where it starts while the end is awaited. Once it is picked the band goes
+  # back to the chords, and to the passage once they are off.
+  def test_a_passage_is_picked_while_block_chords_are_on
     open_score('broken-chords', 32)
     enter_training_mode
     click_on 'Plaqué'

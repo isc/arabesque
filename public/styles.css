@@ -955,8 +955,9 @@ a:hover { text-decoration: underline; }
 .pt-modebar .pt-segmented button,
 .pt-modebar .pt-hands__option { height: 28px; padding-block: 0; line-height: 28px; }
 
-/* Two segmented controls on one track: the modes (buttons, one pressed) and
-   the hands (checkboxes, one ticked or both). */
+/* Segmented controls on one track each: the modes and free play's switches
+   (buttons, one pressed, or for the switches either or both) and the hands
+   (checkboxes, one ticked or both). */
 .pt-segmented,
 .pt-hands {
   display: inline-flex;
@@ -988,8 +989,8 @@ a:hover { text-decoration: underline; }
   flex: 0 0 auto;
   white-space: nowrap;
 }
-.pt-segmented button[data-mode="training"][aria-pressed="true"]::before { color: var(--pt-mode-training); }
-.pt-segmented button[data-mode="strict"][aria-pressed="true"]::before { color: var(--pt-mode-strict); }
+.pt-segmented button[data-switch="loop"][aria-pressed="true"]::before { color: var(--pt-mode-training); }
+.pt-segmented button[data-switch="metronome"][aria-pressed="true"]::before { color: var(--pt-mode-strict); }
 
 .pt-hands__option {
   position: relative;

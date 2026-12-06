@@ -138,30 +138,16 @@
 
     <!-- Modebar: segmented mode selector + reinforcement badge + listen -->
     <nav class="pt-modebar" x-show="!!osmdInstance" x-cloak>
+      <!-- Free play, or a sitting the coach leads (coach.js), which plays
+           its runs in free play and its drills as a reinforcement: only this
+           tab says it is on. Libre is free play plain, both switches off. -->
       <div class="pt-segmented" role="group" :aria-label="$t('score.modeGroupAria')">
         <button
           data-mode="free"
           @click="setMode('free')"
-          :aria-pressed="!coach && currentMode === 'free'"
+          :aria-pressed="!coach"
           x-text="$t('score.modeFree')"
         >Libre</button>
-        <button
-          data-mode="training"
-          @click="setMode('training')"
-          :aria-pressed="!coach && currentMode === 'training'"
-          :title="$t('score.modeTrainingTitle')"
-          data-icon="target"
-          x-text="$t('score.modeTraining')"
-        >Entraînement</button>
-        <button
-          data-mode="strict"
-          @click="setMode('strict')"
-          :aria-pressed="!coach && currentMode === 'strict'"
-          data-icon="metronome"
-          x-text="$t('score.modeStrict')"
-        >Strict</button>
-        <!-- A sitting the coach leads (coach.js): it plays its runs in free
-             play and its drills as a reinforcement, so only this tab says so. -->
         <button
           data-mode="coach"
           @click="startCoach()"
@@ -170,6 +156,29 @@
           data-icon="sparkles"
           x-text="$t('score.modeCoach')"
         >Coach</button>
+      </div>
+
+      <!-- Free play's two switches (metronomeOn, loopOn): the click, and a
+           passage worked over and over — to the click, or as the notes come.
+           Set aside while a strict run or loop is on, whose set-up holds until
+           it ends, and through a coached sitting, which sets its own. -->
+      <div class="pt-segmented" role="group" :aria-label="$t('score.switchesAria')" x-show="!coach && !strictSessionOn">
+        <button
+          data-switch="metronome"
+          @click="toggleMetronome()"
+          :aria-pressed="metronomeOn"
+          :title="$t('score.metronomeTitle')"
+          data-icon="metronome"
+          x-text="$t('score.metronome')"
+        >Métronome</button>
+        <button
+          data-switch="loop"
+          @click="toggleBoucle()"
+          :aria-pressed="loopOn"
+          :title="$t('score.loopTitle')"
+          data-icon="loop"
+          x-text="$t('score.loopBtn')"
+        >Boucle</button>
       </div>
 
       <!-- Disabled for the length of a run rather than aborting it, like the
@@ -260,15 +269,6 @@
           data-icon="stop"
           x-text="$t('score.endLoopBtn')"
         >Terminer</button>
-        <button
-          class="pt-band-button"
-          x-show="strictSetup"
-          :aria-pressed="strictPassage.loop"
-          :title="$t('score.loopTitle')"
-          @click="toggleLoop"
-          data-icon="loop"
-          x-text="$t('score.loopBtn')"
-        >Boucle</button>
         <select
           x-show="strictPassage.loop && strictSetup"
           class="pt-band-select"
@@ -292,23 +292,12 @@
           x-text="$t('coach.skip')"
         >Passer</button>
       </div>
-      <!-- Empty, the cluster would still draw its border: a sliver in the band.
-           A reinforcement brings its own passages. -->
-      <div class="pt-band-controls" x-show="currentMode === 'training' && (mode === 'training' || blockChordsOffered)">
-        <button
-          class="pt-band-button"
-          x-show="mode === 'training'"
-          :aria-pressed="trainingPassage.loop"
-          :title="$t('score.trainingLoopTitle')"
-          @click="toggleTrainingLoop"
-          data-icon="loop"
-          x-text="$t('score.loopBtn')"
-        >Boucle</button>
+      <!-- Empty, the cluster would still draw its border: a sliver in the band. -->
+      <div class="pt-band-controls" x-show="currentMode === 'training' && blockChordsOffered">
         <!-- Offered on a passage that suits it, advised where the runs
              stalled at the bar line (sayBlockChords in musicxml.js). -->
         <button
           class="pt-band-button"
-          x-show="blockChordsOffered"
           :class="{ 'is-advised': blockChordsAdvised }"
           :aria-pressed="blockChords"
           :title="$t('score.blockChordsTitle')"

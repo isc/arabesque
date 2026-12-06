@@ -223,7 +223,8 @@ export function midiApp() {
     // or 'strict', moved by setMode alone. It was three booleans, written from
     // four places, which could disagree: the strict tab over a reinforcement,
     // or a training band gone for good after a reinforcement left by hand.
-    // Strict mode is armed by its tab; the ▶/⏸ in its band runs the engine.
+    // Free play's switches set it (metronomeOn, loopOn); strict mode's ▶/⏸,
+    // in its band, runs the engine.
     mode: 'free',
     // The passage strict runs play: where a run starts — null while nobody
     // has picked a measure, which tells the marker on the score apart from a
@@ -239,8 +240,8 @@ export function midiApp() {
     trainerStatus: null,
     // Training mode works a passage: one measure by default — the measure
     // clicked, the work moving on down the score once its three dots are
-    // filled (`end` null) — or a range picked with 🔁, whose measures are then
-    // drilled as one, joins and slurs between them included.
+    // filled (`end` null) — or a range picked by its two ends, whose measures
+    // are then drilled as one, joins and slurs between them included.
     trainingPassage: passage(0),
     // 🎹 in the training band: each beat played as one chord (setBlockChords
     // in musicxml.js). For the stint of training it is switched on in, and
@@ -315,13 +316,13 @@ export function midiApp() {
     get strictSessionOn() {
       return this.strictTransport !== 'stopped'
     },
-    // What sets a strict run up — the tempo, the loop — under strict mode's
-    // tab, and until it starts.
+    // What sets a strict run up — the tempo, the loop's progression — with the
+    // metronome on, until a run starts.
     get strictSetup() {
       return this.mode === 'strict' && !this.strictSessionOn
     },
-    // The keys go to strict mode's engine: under its tab, and on a drill's
-    // step to the click (ladder.js).
+    // The keys go to strict mode's engine: with the metronome on, and on a
+    // drill's step to the click (ladder.js).
     get keysToStrict() {
       return this.mode === 'strict' || Boolean(this.ladder?.click)
     },
@@ -1158,13 +1159,6 @@ export function midiApp() {
       else strictPlaythrough.stop()
     },
 
-    toggleLoop() {
-      this.endStrictSession()
-      this.strictPassage.loop = !this.strictPassage.loop
-      // The end of the passage is the loop's: a single run goes to the end.
-      this.selectStrictPassage(this.strictPassage.start, null)
-    },
-
     // A click sets where a run starts. With the loop on, the next click
     // further along sets where the passage ends; the one after starts over.
     pickStrictMeasure(measureIndex) {
@@ -1225,22 +1219,48 @@ export function midiApp() {
       this.attempt = null
     },
 
-    // 🔁 in the training band, strict mode's loop button in its own: it arms
-    // the second click that closes a passage. Either way round, toggling it
-    // puts the work back on a single measure at the top of what was selected —
-    // the passage's first bar, or the one the work has walked to on its own.
-    toggleTrainingLoop() {
-      this.trainingPassage.loop = !this.trainingPassage.loop
-      const start = this.trainingPassage.end == null
-        ? musicxml.getTrainingState().currentMeasureIndex
-        : this.trainingPassage.start
-      this.setTrainingRange(start, null)
+    // Free play's two switches, in the modebar: the click — strict mode's
+    // engine — and a passage worked over and over, to the click (strict
+    // mode's loop) or as the notes come (training, a bar at a time until a
+    // passage is picked by its two ends). Which engine judges the notes is
+    // what the two say.
+    get metronomeOn() {
+      return this.mode === 'strict'
+    },
+    get loopOn() {
+      return this.metronomeOn ? this.strictPassage.loop : this.currentMode === 'training'
+    },
+
+    toggleMetronome() {
+      return this.switchTo({ metronome: !this.metronomeOn, loop: this.loopOn })
+    },
+
+    // With the metronome on, the loop is strict mode's own, and its end the
+    // loop's: a single run goes to the end.
+    toggleBoucle() {
+      if (!this.metronomeOn) return this.switchTo({ metronome: false, loop: !this.loopOn })
+      this.strictPassage.loop = !this.strictPassage.loop
+      this.selectStrictPassage(this.strictPassage.start, null)
+    },
+
+    // Into the engine the switches say. A passage picked is carried over where
+    // the loop stays on: the same bars, to the click or not.
+    async switchTo({ metronome, loop }) {
+      const { start, end } = this.metronomeOn ? this.strictPassage : this.trainingPassage
+      const kept = loop && this.loopOn && end != null
+      await this.setMode(metronome ? 'strict' : loop ? 'training' : 'free')
+      if (metronome) {
+        this.strictPassage.loop = loop
+        if (loop) this.selectStrictPassage(kept ? start : null, kept ? end : null)
+      } else if (kept) {
+        this.setTrainingRange(start, end)
+      }
     },
 
     // A click says which measure to work. With 🔁 on, the next click at or
     // after it closes the passage; the one after that starts the pick over.
     pickTrainingMeasure(measureIndex) {
-      const { start, end, armed } = pickPassageMeasure(measureIndex, this.trainingPassage)
+      const { start, end, armed } = pickPassageMeasure(measureIndex, { ...this.trainingPassage, loop: true })
       this.setTrainingRange(start, end, armed)
     },
 
@@ -1260,9 +1280,8 @@ export function midiApp() {
     // it is handed a mode — entering training, or being given a reinforcement
     // list — so pushing this one back at it would only jump the cursor around.
     //
-    // 🔁 goes off with it, where leaving strict mode keeps strict's armed: there
-    // it switches single runs for the tempo trainer, a way of playing kept
-    // across modes, while here it only says the next click closes a passage.
+    // Strict mode's loop is kept across modes (switchTo sets it), where
+    // training's is training itself.
     resetTrainingRange() {
       Object.assign(this.trainingPassage, passage(0))
     },
@@ -1277,9 +1296,10 @@ export function midiApp() {
       // listening takes it over (see barClickOwner).
       const clickIsTraining = this.barClickOwner === 'training'
       if (this.trainingPassage.armed) return armedRangeText(from, clickIsTraining)
-      // Ahead of block chords: with them on, pressing 🔁 would show nothing.
-      if (this.trainingPassage.loop && this.trainingPassage.end == null && clickIsTraining) return t('score.loopHint')
       if (this.blockChords) return t('score.blockChordsHint')
+      // Training is the Boucle switch on: until a passage is picked, the band
+      // says how, as the work goes a bar at a time meanwhile.
+      if (this.mode === 'training' && this.trainingPassage.end == null && clickIsTraining) return t('score.loopHint')
       // What the last repetitions of a drill call for, ahead of what its
       // passage does: that is said for as long as it is up.
       const called = this.ladderCall()
@@ -1479,21 +1499,21 @@ export function midiApp() {
     },
 
     // Reinforcement is a flavor of training, so currentMode reports
-    // 'training' for it — the segmented control stays on the training tab.
+    // 'training' for it — the Boucle switch stays on through it.
     get currentMode() {
       return this.mode === 'reinforcement' ? 'training' : this.mode
     },
 
-    // The one way the page changes mode: its tabs, the reinforcement badge and
-    // the end of a reinforcement all come through here. What the mode being
-    // left had running or lit is put away, and the session follows.
+    // The one way the page changes mode: Libre, free play's switches, the
+    // reinforcement badge and the end of a reinforcement all come through
+    // here. What the mode being left had running or lit is put away, and the
+    // session follows.
     async setMode(name, measuresToReinforce = []) {
-      // A tab pressed leaves a coached sitting, its own step's included. Out of
-      // one, the tab already pressed changes nothing — the training one
-      // included, which a reinforcement keeps pressed.
+      // Libre or a switch pressed leaves a coached sitting, its own step's
+      // included. Out of one, the mode already on changes nothing.
       const coached = this.coach != null
       this.coach = null
-      if (!coached && (name === this.mode || name === this.currentMode)) return
+      if (!coached && name === this.mode) return
       return this.enterMode(name, measuresToReinforce)
     },
 
@@ -1561,7 +1581,7 @@ export function midiApp() {
       if (this.mode === 'strict') this.resetStrictRange()
       if (this.blockChords) this.setBlockChords(false)
       // A mode is entered on the whole piece: a passage picked in a previous
-      // stint of training is not what the player asked for by tapping a tab.
+      // stint of training is not what the player asked for by switching.
       this.resetTrainingRange()
       // A mode switch starts on a clean score: whatever is lit on it — a
       // strict run's verdict, the notes a free or training run played —
@@ -1626,7 +1646,7 @@ export function midiApp() {
       return withHands(t('score.reinforce', { what: tn('score.passagesCount', items.length) }), items[0]?.hands ?? TWO_HANDS, words)
     },
 
-    // From free play or from the strict tab, mid-piece or not: setMode puts
+    // From free play, metronome on or not, mid-piece or not: setMode puts
     // away what was under way, the strict run included.
     startReinforcementMode() {
       return this.setMode('reinforcement', this.measuresToReinforce)
@@ -1709,11 +1729,12 @@ export function midiApp() {
     },
 
     // A bar short of the next status, from the history: drilled on its own, in
-    // training, where a clean pass of it counts. Out of a reinforcement too,
-    // which keeps the training tab pressed for setMode. Unlike a bar clicked on
+    // training, where a clean pass of it counts — out of a reinforcement or a
+    // coached sitting too. Unlike a bar clicked on
     // the score, it can be anywhere in the piece, so the page goes there.
     async workOnBar(bar) {
       this.showHistoryModal = false
+      this.coach = null
       if (this.mode !== 'training') await this.enterMode('training')
       const index = firstPassIndexOf(musicxml.getAllNotes(), bar)
       this.setTrainingRange(index, index)

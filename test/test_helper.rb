@@ -722,15 +722,20 @@ class CapybaraTestBase < Minitest::Test
     load_score('two-measures.xml', 2)
   end
 
+  # Training: free play's Boucle switch on, with no metronome.
   def enter_training_mode
-    click_on 'Entraînement'
+    click_on 'Boucle'
     assert_training_mode_on
     assert_selector 'svg rect.measure-click-area.selected'
   end
 
-  # The training tab pressed: entered by hand, or by a reinforcement.
+  # The Boucle switch pressed: training entered by hand, or a reinforcement.
   def assert_training_mode_on
-    assert_selector 'button[data-mode="training"][aria-pressed="true"]'
+    assert_selector 'button[data-switch="loop"][aria-pressed="true"]'
+  end
+
+  def loop_on?
+    page.has_selector?('button[data-switch="loop"][aria-pressed="true"]', wait: 0)
   end
 
   # 120 BPM → 2s count-in, ±150ms strict window, ±450ms off-tempo. The window
@@ -744,8 +749,9 @@ class CapybaraTestBase < Minitest::Test
   # and the engine's 300ms tail, with room to spare.
   END_OF_RUN_MS = 1000
 
+  # Strict mode: free play's Métronome switch on.
   def start_strict_mode(bpm: STRICT_BPM)
-    click_on 'Strict'
+    click_on 'Métronome'
     fill_in 'Tempo en BPM', with: bpm.to_s
   end
 
@@ -767,16 +773,19 @@ class CapybaraTestBase < Minitest::Test
     assert_text 'Joué en mode strict', wait: 4
   end
 
-  # The gesture: Boucle, then the first bar of the passage and its last.
+  # The gesture: Boucle on, then the first bar of the passage and its last.
   def pick_passage(first, last)
     arm_passage(first)
     click_measure(last)
   end
 
-  # Its first half: Boucle and the first bar, the band waiting for the last.
+  # Its first half: Boucle on — it is already in training — and the first bar,
+  # the band waiting for the last.
   def arm_passage(first)
-    click_on 'Boucle'
-    assert_text 'Cliquez sur la première puis la dernière mesure du passage à travailler.'
+    unless loop_on?
+      click_on 'Boucle'
+      assert_text 'Cliquez sur la première puis la dernière mesure du passage à travailler.'
+    end
     click_measure(first)
     assert_text "Départ à la mesure #{first} — cliquez sur la dernière mesure du passage."
   end
