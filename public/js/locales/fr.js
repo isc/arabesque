@@ -52,6 +52,33 @@ export default {
     right: 'main droite',
     left: 'main gauche',
   },
+  // The coach's sitting (coach.js): its steps as the board names them, what
+  // each asks for, and what the sitting came to.
+  coach: {
+    stepOf: 'Séance · étape {n} sur {of}',
+    step: {
+      cold: 'À froid',
+      drills: 'Chantiers',
+      control: 'Contrôle',
+    },
+    ask: {
+      cold: 'Jouez le morceau en entier, du début, sans vous arrêter : c’est la mesure du jour, et elle choisit les chantiers.',
+      control: 'Rejouez le morceau en entier : on le compare au passage à froid.',
+    },
+    skip: 'Passer',
+    skipTitle: 'Passer à l’étape suivante de la séance',
+    done: 'Séance terminée',
+    control: 'Après les chantiers',
+    axis: {
+      time: 'Temps',
+      wrongNotes: 'Fausses notes',
+      holes: 'Trous',
+    },
+    better: 'mieux',
+    worse: 'moins bien',
+    drills: 'Chantiers : {clean} tours sur {played} réussis du premier coup.',
+    noDrill: 'Pas de chantier mené à son terme.',
+  },
   // The band's board, between two goes at a passage (see en.js).
   board: {
     loop: 'Boucle',
@@ -299,9 +326,11 @@ export default {
     aboutUnavailable: 'Cette fiche n’a pas pu être chargée.',
     modeGroupAria: 'Mode de pratique',
     modeFree: 'Libre',
-    modeTrainingTitle: 'Mode Entraînement',
-    modeTraining: 'Entraînement',
-    modeStrict: 'Strict',
+    switchesAria: 'Réglages du jeu libre',
+    metronome: 'Métronome',
+    metronomeTitle: 'Jouer au clic : chaque note jugée sur le temps, après un décompte',
+    modeCoach: 'Coach',
+    modeCoachTitle: 'Une séance guidée : à froid, chantiers, contrôle',
     pause: 'Pause',
     start: 'Démarrer',
     resume: 'Reprendre',
@@ -325,7 +354,7 @@ export default {
     strictHint: 'Cliquez sur une mesure pour démarrer la lecture à partir de ce point.',
     startAt: 'Départ à la mesure {n}.',
     loopBtn: 'Boucle',
-    loopTitle: 'Rejouer le passage en boucle, le tempo évoluant à chaque passage',
+    loopTitle: 'Travailler un passage en boucle : cliquez sur sa première puis sa dernière mesure',
     trainerModeAria: 'Progression du tempo',
     trainerGraduated: 'Progressif',
     trainerRandom: 'Tempos variés',
@@ -369,7 +398,6 @@ export default {
     blockChordsTitle: 'Jouer chaque temps en un seul accord',
     blockChordsAdvice: 'Ce passage cale après la barre de mesure : plaquez-le d’abord ({button}).',
     blockChordsHint: 'Plaqué : chaque temps en un accord. Les ronds se gagnent tel qu’écrit.',
-    trainingLoopTitle: 'Travailler un passage entier : cliquez sur sa première puis sa dernière mesure',
     trainingPassage: 'Mesures {from} à {to} : le passage entier doit être joué {times}× sans erreur ni hésitation.',
     trainingPassageOne: 'Mesure {from} seule : elle doit être jouée {times}× sans erreur ni hésitation.',
     onboardingTitle: 'Charger un fichier MusicXML',
@@ -528,7 +556,7 @@ export default {
       'Temps de travail, mesures retravaillées et passages joués en entier sont consignés dans un journal quotidien.',
     f4Title: 'Modes de travail',
     f4Body:
-      'Déchiffrage libre, entraînement sur un passage, ou mode strict au métronome, en boucle, le tempo montant à chaque passage propre.',
+      'Jeu libre, au métronome ou en boucle sur un passage, ou une séance menée par le coach : le morceau à froid, les passages qui accrochent, puis le morceau à nouveau.',
     f5Title: 'Doigtés intégrés',
     f5Body:
       'Affichez et éditez les doigtés directement sur la partition, empilés dans l’ordre des notes pour les accords.',

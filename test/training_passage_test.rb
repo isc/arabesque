@@ -146,18 +146,18 @@ class TrainingPassageTest < CapybaraTestBase
     assert_no_selector 'svg [id^="osmd-m0-"] .vf-notehead.played-note'
   end
 
-  def test_turning_the_passage_off_puts_the_work_back_on_one_measure
+  # Boucle off is free play again: nothing worked over, nothing shaded.
+  def test_turning_the_loop_off_goes_back_to_free_play
     upload_two_measures
     enter_training_mode
     pick_passage(1, 2)
     assert_selector 'svg rect.measure-click-area.training-range', count: 2
 
     click_on 'Boucle'
-    assert_text 'Chaque mesure doit être jouée 3× sans erreur ni hésitation.'
-    # Nothing is shaded once the passage is off: the work is back on the single
-    # measure under the cursor, and `selected` is what says where that is.
+    assert_selector 'button[data-switch="loop"][aria-pressed="false"]'
     assert_no_selector 'svg rect.measure-click-area.training-range'
-    assert_selector 'svg rect.measure-click-area.selected', count: 1
+    assert_no_selector 'svg rect.measure-click-area.selected'
+    assert_no_text 'Cliquez sur la première puis la dernière mesure'
   end
 
   # While the piece is being listened to, a bar clicked moves the listening

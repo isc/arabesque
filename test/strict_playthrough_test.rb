@@ -10,7 +10,7 @@ class StrictPlaythroughTest < CapybaraTestBase
   # was filed as a free run.
   def test_the_strict_tab_takes_no_notes_before_a_run
     load_score('two-measures.xml', 2)
-    click_on 'Strict'
+    click_on 'Métronome'
 
     play_notes(%w[C4 D4])
 
@@ -21,7 +21,7 @@ class StrictPlaythroughTest < CapybaraTestBase
   def test_strict_mode_button_starts_and_stops_engine
     load_score('chord.xml', 1)
 
-    click_on 'Strict'
+    click_on 'Métronome'
     click_on 'Démarrer'
     assert_text 'Pause'
     # Frozen for the length of a run, like the tempo beside them: the hands a
@@ -267,7 +267,7 @@ class StrictPlaythroughTest < CapybaraTestBase
     play_note('C4')
     assert_selector 'svg .vf-notehead.played-note', count: 1
 
-    click_on 'Strict'
+    click_on 'Métronome'
     assert_no_selector 'svg .vf-notehead.played-note'
   end
 
@@ -301,7 +301,7 @@ class StrictPlaythroughTest < CapybaraTestBase
   # (feedback 91bf14f9).
   def test_the_progression_picker_sits_on_the_band_controls_midline
     load_score('two-measures.xml', 2)
-    click_on 'Strict'
+    click_on 'Métronome'
     click_on 'Boucle'
     # evaluate_script does not wait, so this is what makes the measurement
     # below stable: the picker is revealed by x-show, not present from the
@@ -535,6 +535,30 @@ class StrictPlaythroughTest < CapybaraTestBase
     assert_operator band - controls, :<, 24, "The band (#{band}px) should be no taller than its controls (#{controls}px) and their padding"
   end
 
+  # Free play's two switches choose the engine: Métronome alone is a strict
+  # run, Boucle alone training, both a strict loop — a passage picked carried
+  # from one to the other. Libre is both off.
+  def test_the_switches_carry_a_passage_to_the_click_and_back
+    load_score('two-measures.xml', 2)
+    enter_training_mode
+    pick_passage(1, 2)
+    assert_selector 'svg rect.measure-click-area.training-range', count: 2
+
+    click_on 'Métronome'
+    assert_selector 'button[data-switch="metronome"][aria-pressed="true"]'
+    assert_selector 'button[data-switch="loop"][aria-pressed="true"]'
+    assert_selector '[data-testid=board-passage]', text: /Boucle\s+1–2/i
+    assert_selector 'svg rect.measure-click-area.strict-range', count: 2
+
+    click_on 'Métronome'
+    assert_selector 'button[data-switch="metronome"][aria-pressed="false"]'
+    assert_selector 'svg rect.measure-click-area.training-range', count: 2
+
+    click_on 'Libre'
+    assert_selector 'button[data-switch="loop"][aria-pressed="false"]'
+    assert_no_selector 'svg rect.measure-click-area.training-range'
+  end
+
   # The square marking where a run starts used to stay on the score for the
   # whole run, still sitting on a measure the player had passed bars ago —
   # feedback 945d80b4. It marks where the *next* run begins, so it comes off
@@ -766,7 +790,7 @@ class StrictPlaythroughTest < CapybaraTestBase
   def test_the_tempo_is_set_by_the_buttons_beside_the_field
     open_two_measures
 
-    click_on 'Strict'
+    click_on 'Métronome'
     fill_in 'strict-bpm', with: '120'
     click_on 'Augmenter le tempo'
     assert_field 'strict-bpm', with: '125'

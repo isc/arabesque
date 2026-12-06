@@ -69,7 +69,7 @@ class SteadinessTest < CapybaraTestBase
 
     # Strict mode marks its off-tempo notes in the same colour: the mark goes.
     find('dialog[open] button[aria-label="Close"]').click
-    click_on 'Strict'
+    click_on 'Métronome'
     assert_no_selector 'svg .vf-notehead.late-note'
   end
 
