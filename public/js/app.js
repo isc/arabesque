@@ -17,6 +17,7 @@ import { initStrictPlaythrough } from './strictPlaythrough.js'
 import { initKeyboardHint, C8 } from './keyboardHint.js'
 import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js'
 import { attemptVerdict } from './attemptVerdict.js'
+import { STEPS, nextStep, coldRunToday, coachSummary } from './coach.js'
 import { BPM_DEFAULT } from './bpmStepper.js'
 import { bpmField } from './bpmField.js'
 import { resultModal } from './resultModal.js'
@@ -251,6 +252,10 @@ export function midiApp() {
     // Where a reinforcement stands on the ladder of the passage under way
     // (sayLadder in musicxml.js): null outside one.
     ladder: null,
+    // The coach's sitting under way (coach.js): the step it is on, the runs
+    // it is measured by, how its drills went first time. Null outside one —
+    // and left by any tab pressed, as a mode is.
+    coach: null,
     // What the last go at the passage came to, in the band until the one after
     // it is under way, when it fades (attemptStarted): { seq, clean,
     // headline, detail, call, stale }, or null before the first. `call` is
@@ -485,9 +490,11 @@ export function midiApp() {
           await rollSession(this.currentMode)
 
           window.scrollTo({ top: 0, behavior: 'smooth' })
-          await this.showPieceComplete()
+          if (this.coachRun) await this.coachRunDone()
+          else await this.showPieceComplete()
 
-          await this.refreshReinforcementSuggestions()
+          // Not into a coached drill, which has just read them.
+          if (this.mode !== 'reinforcement') await this.refreshReinforcementSuggestions()
         },
         onTrainingComplete: async () => {
           this.showTrainingDone(this.trainingPassage, musicxml.getTrainingState().targetRepeatCount)
@@ -522,8 +529,14 @@ export function midiApp() {
           this.blockChords = on
           noteLog.blockChords(on)
         },
+        // A coached sitting's drills lead on to its control run.
         onReinforcementComplete: async (firstTries) => {
-          await this.setMode('free')
+          if (this.coach) {
+            this.coach.firstTries = firstTries
+            await this.coachTo(nextStep(this.coach.step))
+          } else {
+            await this.setMode('free')
+          }
           this.showReinforcementDone(firstTries)
         },
         // Null once the drill is over, finished or left: what is worth
@@ -1063,8 +1076,16 @@ export function midiApp() {
     // A piece played through, freely or to the click: its result, with the
     // runs filed before it and what it did for the piece's goals.
     async showPieceComplete(strictRun) {
-      const allPlaythroughs = this.scoreUrl ? await practiceTracker.getAllPlaythroughs(this.scoreUrl) : []
-      this.showScoreComplete(allPlaythroughs, goalNews(allPlaythroughs, runSize(musicxml.getAllNotes())), strictRun)
+      this.showPieceResult(await this.pieceRuns(), strictRun)
+    },
+
+    // The piece's runs played through, most recent first.
+    async pieceRuns() {
+      return this.scoreUrl ? practiceTracker.getAllPlaythroughs(this.scoreUrl) : []
+    },
+
+    showPieceResult(runs, options) {
+      this.showScoreComplete(runs, goalNews(runs, runSize(musicxml.getAllNotes())), options)
     },
 
     // Runs the passage in a loop until the session ends (endStrictSession),
@@ -1327,7 +1348,32 @@ export function midiApp() {
     // next under it — or, before a go, what to do. A part is null where there
     // is nothing to show.
     get board() {
+      if (this.coachRun) return this.coachBoard()
       return this.mode === 'strict' ? this.strictBoard() : this.trainingBoardParts()
+    },
+
+    // A run of the piece the coach has asked for, cold or control: played in
+    // free play, as its drills are in a reinforcement.
+    get coachRun() {
+      return Boolean(this.coach) && this.mode === 'free'
+    },
+
+    // Which step of the coached sitting is under way, as the band says it.
+    get coachStepLabel() {
+      const step = this.coach?.step
+      return step ? t('coach.stepOf', { n: STEPS.indexOf(step) + 1, of: STEPS.length }) : ''
+    },
+
+    // A coached run's: which step of the sitting, and what it asks for. Its
+    // drills keep the drill's own board.
+    coachBoard() {
+      const { step } = this.coach
+      return {
+        passage: { label: this.coachStepLabel, value: t(`coach.step.${step}`) },
+        goal: null,
+        call: null,
+        hint: t(`coach.ask.${step}`),
+      }
     },
     // A board with nothing on it but its hint — a strict run with no loop —
     // which then takes no more height than it needs (styles.css).
@@ -1442,10 +1488,64 @@ export function midiApp() {
     // the end of a reinforcement all come through here. What the mode being
     // left had running or lit is put away, and the session follows.
     async setMode(name, measuresToReinforce = []) {
-      // The tab already pressed changes nothing — the training one included,
-      // which a reinforcement keeps pressed.
-      if (name === this.mode || name === this.currentMode) return
+      // A tab pressed leaves a coached sitting, its own step's included. Out of
+      // one, the tab already pressed changes nothing — the training one
+      // included, which a reinforcement keeps pressed.
+      const coached = this.coach != null
+      this.coach = null
+      if (!coached && (name === this.mode || name === this.currentMode)) return
       return this.enterMode(name, measuresToReinforce)
+    },
+
+    // The coach's sitting starts (coach.js): on the cold run, or on the drills
+    // where today's run was played already — that one was the cold one.
+    async startCoach() {
+      if (this.coach) return
+      const cold = coldRunToday(await this.pieceRuns())
+      this.coach = { step: null, cold, firstTries: null }
+      await this.coachTo(cold ? 'drills' : 'cold')
+    },
+
+    // The sitting goes on to `step`, set up in the mode that plays it: free
+    // play for a run, a reinforcement of what the runs call for — none, and
+    // the drills are passed.
+    async coachTo(step) {
+      this.coach.step = step
+      if (step !== 'drills') return this.enterMode('free')
+      await this.refreshReinforcementSuggestions()
+      if (this.measuresToReinforce.length === 0) return this.coachTo(nextStep(step))
+      return this.enterMode('reinforcement', this.measuresToReinforce)
+    },
+
+    // ⏭ in the band: on to the next step, or, from the last — a run in free
+    // play, which goes on as it is — the sitting's end with what it came to.
+    async skipCoachStep() {
+      const next = nextStep(this.coach.step)
+      if (next) return this.coachTo(next)
+      this.showCoachSummary(this.finishCoach())
+    },
+
+    // The sitting is over, with its control run if it was played: what it
+    // came to, and no sitting any more.
+    finishCoach(control = null) {
+      const summary = coachSummary({ ...this.coach, control })
+      this.coach = null
+      return summary
+    },
+
+    // A coached run reached the end of the piece: the cold one leads on to
+    // the drills, its result shown as any run's is; the control one ends the
+    // sitting, its result under what the sitting came to.
+    async coachRunDone() {
+      const runs = await this.pieceRuns()
+      const [run = null] = runs
+      if (this.coach.step === 'cold') {
+        this.coach.cold = run
+        this.showPieceResult(runs)
+        await this.coachTo('drills')
+        return
+      }
+      this.showPieceResult(runs, { coach: this.finishCoach(run) })
     },
 
     async enterMode(name, measuresToReinforce = []) {

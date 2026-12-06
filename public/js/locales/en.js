@@ -55,6 +55,33 @@ export default {
     right: 'right hand',
     left: 'left hand',
   },
+  // The coach's sitting (coach.js): its steps as the board names them, what
+  // each asks for, and what the sitting came to.
+  coach: {
+    stepOf: 'Session · step {n} of {of}',
+    step: {
+      cold: 'Cold',
+      drills: 'Drills',
+      control: 'Check',
+    },
+    ask: {
+      cold: 'Play the piece through, from the top, without stopping: it is the day’s measure, and it picks the drills.',
+      control: 'Play the piece through again: it is compared with the cold run.',
+    },
+    skip: 'Skip',
+    skipTitle: 'Go on to the session’s next step',
+    done: 'Session finished',
+    control: 'After the drills',
+    axis: {
+      time: 'Time',
+      wrongNotes: 'Wrong notes',
+      holes: 'Holes',
+    },
+    better: 'better',
+    worse: 'not as good',
+    drills: 'Drills: {clean} of {played} rounds right the first time.',
+    noDrill: 'No drill seen through.',
+  },
   // The band's board, between two goes at a passage (app.js): what its tiles
   // are labelled, what the strict loop does with the tempo after a run, and
   // what the band says of a loop ready to start.
@@ -308,6 +335,8 @@ export default {
     modeTrainingTitle: 'Training mode',
     modeTraining: 'Training',
     modeStrict: 'Strict',
+    modeCoach: 'Coach',
+    modeCoachTitle: 'A guided session: cold run, drills, check',
     pause: 'Pause',
     start: 'Start',
     resume: 'Resume',

@@ -142,13 +142,13 @@
         <button
           data-mode="free"
           @click="setMode('free')"
-          :aria-pressed="currentMode === 'free'"
+          :aria-pressed="!coach && currentMode === 'free'"
           x-text="$t('score.modeFree')"
         >Libre</button>
         <button
           data-mode="training"
           @click="setMode('training')"
-          :aria-pressed="currentMode === 'training'"
+          :aria-pressed="!coach && currentMode === 'training'"
           :title="$t('score.modeTrainingTitle')"
           data-icon="target"
           x-text="$t('score.modeTraining')"
@@ -156,10 +156,20 @@
         <button
           data-mode="strict"
           @click="setMode('strict')"
-          :aria-pressed="currentMode === 'strict'"
+          :aria-pressed="!coach && currentMode === 'strict'"
           data-icon="metronome"
           x-text="$t('score.modeStrict')"
         >Strict</button>
+        <!-- A sitting the coach leads (coach.js): it plays its runs in free
+             play and its drills as a reinforcement, so only this tab says so. -->
+        <button
+          data-mode="coach"
+          @click="startCoach()"
+          :aria-pressed="!!coach"
+          :title="$t('score.modeCoachTitle')"
+          data-icon="sparkles"
+          x-text="$t('score.modeCoach')"
+        >Coach</button>
       </div>
 
       <!-- Disabled for the length of a run rather than aborting it, like the
@@ -184,7 +194,7 @@
       <a
         href="#"
         class="pt-chip pt-reinforce-badge"
-        x-show="measuresToReinforce.length > 0 && currentMode !== 'training' && !strictSessionOn"
+        x-show="measuresToReinforce.length > 0 && currentMode !== 'training' && !strictSessionOn && !coach"
         @click.prevent="startReinforcementMode()"
         :aria-label="reinforceLabel('handsFull')"
         data-icon="target"
@@ -210,7 +220,7 @@
     <div
       class="pt-context"
       :class="mode === 'strict' ? 'pt-context--strict' : 'pt-context--training'"
-      x-show="(mode === 'strict' || currentMode === 'training') && !!osmdInstance"
+      x-show="(mode === 'strict' || currentMode === 'training' || coach) && !!osmdInstance"
       x-cloak
     >
       <!-- Everything strict mode is driven with lives here, next to what it
@@ -269,6 +279,18 @@
           <option value="graduated" x-text="$t('score.trainerGraduated')"></option>
           <option value="random" x-text="$t('score.trainerRandom')"></option>
         </select>
+      </div>
+      <!-- A coached sitting: which step, in a drill whose board is the drill's
+           own, and passing it. -->
+      <div class="pt-band-controls" x-show="coach">
+        <span class="pt-coach-step" x-show="!coachRun" x-text="coachStepLabel"></span>
+        <button
+          class="pt-band-button"
+          @click="skipCoachStep"
+          :title="$t('coach.skipTitle')"
+          data-icon="skip"
+          x-text="$t('coach.skip')"
+        >Passer</button>
       </div>
       <!-- Empty, the cluster would still draw its border: a sliver in the band.
            A reinforcement brings its own passages. -->
@@ -429,6 +451,29 @@
         </header>
 
         <div class="pt-modal-body">
+          <!-- A coached sitting's end (coach.js): the control run against the
+               cold one, axis by axis, and how its drills went first time —
+               over the control run's result, or alone when it was passed. -->
+          <template x-if="resultCoach && (resultMode === 'run' || resultMode === 'coach')">
+            <section class="pt-coach-summary" data-testid="coach-summary">
+              <table class="pt-coach-table" x-show="resultCoach.rows.length > 0">
+                <thead>
+                  <tr><td></td><th scope="col" x-text="$t('coach.step.cold')"></th><th scope="col" x-text="$t('coach.control')"></th></tr>
+                </thead>
+                <tbody>
+                  <template x-for="row in resultCoach.rows" :key="row.key">
+                    <tr :class="{ 'is-better': row.better === true, 'is-worse': row.better === false }">
+                      <th scope="row" x-text="row.label"></th>
+                      <td x-text="row.cold"></td>
+                      <td><span x-text="row.control"></span> <small x-show="row.better != null" x-text="$t(row.better ? 'coach.better' : 'coach.worse')"></small></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+              <p class="pt-modal-note" x-text="resultCoach.firstTries ? $t('coach.drills', resultCoach.firstTries) : $t('coach.noDrill')"></p>
+            </section>
+          </template>
+
           <!-- A piece played through, freely or to the click: a run to the
                click's headline figure, the records the run set and the stars
                it earned, where it went wrong, what the next star asks, then

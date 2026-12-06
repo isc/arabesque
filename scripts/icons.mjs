@@ -48,6 +48,7 @@ export const ICONS = {
   preview: { lucide: 'flask-conical' },
   search: {},
   settings: {},
+  skip: { lucide: 'skip-forward' },
   smartphone: {},
   sparkles: {},
   star: {},

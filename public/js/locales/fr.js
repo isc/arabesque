@@ -52,6 +52,33 @@ export default {
     right: 'main droite',
     left: 'main gauche',
   },
+  // The coach's sitting (coach.js): its steps as the board names them, what
+  // each asks for, and what the sitting came to.
+  coach: {
+    stepOf: 'Séance · étape {n} sur {of}',
+    step: {
+      cold: 'À froid',
+      drills: 'Chantiers',
+      control: 'Contrôle',
+    },
+    ask: {
+      cold: 'Jouez le morceau en entier, du début, sans vous arrêter : c’est la mesure du jour, et elle choisit les chantiers.',
+      control: 'Rejouez le morceau en entier : on le compare au passage à froid.',
+    },
+    skip: 'Passer',
+    skipTitle: 'Passer à l’étape suivante de la séance',
+    done: 'Séance terminée',
+    control: 'Après les chantiers',
+    axis: {
+      time: 'Temps',
+      wrongNotes: 'Fausses notes',
+      holes: 'Trous',
+    },
+    better: 'mieux',
+    worse: 'moins bien',
+    drills: 'Chantiers : {clean} tours sur {played} réussis du premier coup.',
+    noDrill: 'Pas de chantier mené à son terme.',
+  },
   // The band's board, between two goes at a passage (see en.js).
   board: {
     loop: 'Boucle',
@@ -302,6 +329,8 @@ export default {
     modeTrainingTitle: 'Mode Entraînement',
     modeTraining: 'Entraînement',
     modeStrict: 'Strict',
+    modeCoach: 'Coach',
+    modeCoachTitle: 'Une séance guidée : à froid, chantiers, contrôle',
     pause: 'Pause',
     start: 'Démarrer',
     resume: 'Reprendre',
