@@ -1,4 +1,4 @@
-import { scheduleCursorAdvances, cancelCursorAdvances } from './playback.js?v=a79eb2c4041f'
+import { scheduleCursorAdvances, cancelCursorAdvances } from './playback.js?v=54c252e5e8dc'
 import {
   tsToSeconds,
   barTimeline,
@@ -7,16 +7,16 @@ import {
   buildCursorTimeline,
   cursorStepsBeforeMeasure,
   measureIndexAt,
-} from './playbackTiming.js?v=a79eb2c4041f'
-import { handsKey } from './hands.js?v=a79eb2c4041f'
-import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=a79eb2c4041f'
+} from './playbackTiming.js?v=54c252e5e8dc'
+import { handsKey } from './hands.js?v=54c252e5e8dc'
+import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=54c252e5e8dc'
 import {
   requiredSequence,
   isNoteActiveForHands,
   sourceMeasuresToResetOnEntry,
   svgNoteheadFor,
   handOfNote,
-} from './noteExtraction.js?v=a79eb2c4041f'
+} from './noteExtraction.js?v=54c252e5e8dc'
 import {
   findMatchingEvent,
   nearestOwedEvent,
@@ -26,7 +26,7 @@ import {
   isGraceStrike,
   EVENT_STATUS,
   CLASSIFICATION,
-} from './strictMatching.js?v=a79eb2c4041f'
+} from './strictMatching.js?v=54c252e5e8dc'
 
 const DEFAULT_TOLERANCE_MS = 150
 // Notes played beyond the strict tolerance but within this wider window are

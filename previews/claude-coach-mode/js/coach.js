@@ -16,11 +16,11 @@
 // passed: the coach proposes, the player decides.
 //
 // Pure: runs in, steps and words out.
-import { TWO_HANDS } from './hands.js?v=a79eb2c4041f'
-import { localDayKey } from './days.js?v=a79eb2c4041f'
-import { formatDuration } from './utils.js?v=a79eb2c4041f'
-import { wrongNotesText, holesText } from './playthroughHistory.js?v=a79eb2c4041f'
-import { t } from './i18n.js?v=a79eb2c4041f'
+import { TWO_HANDS } from './hands.js?v=54c252e5e8dc'
+import { localDayKey } from './days.js?v=54c252e5e8dc'
+import { formatDuration } from './utils.js?v=54c252e5e8dc'
+import { wrongNotesText, holesText } from './playthroughHistory.js?v=54c252e5e8dc'
+import { t } from './i18n.js?v=54c252e5e8dc'
 
 export const STEPS = ['cold', 'drills', 'control']
 
