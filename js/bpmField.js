@@ -6,8 +6,8 @@
 // spreads, as headerMenu.js does for the menu. The component provides the
 // tempi the fields move (strictBpm, playbackBpm), strictSetup, and
 // commitBpm(field), which keeps a tempo once a press is over (app.js).
-import { stepBpm, holdToRepeat, BPM_MIN, BPM_MAX } from './bpmStepper.js?v=e72773b490fe'
-import { BPM_STEP } from './tempoTrainer.js?v=e72773b490fe'
+import { stepBpm, holdToRepeat, BPM_MIN, BPM_MAX } from './bpmStepper.js?v=6c4919d975a0'
+import { BPM_STEP } from './tempoTrainer.js?v=6c4919d975a0'
 
 export function bpmField() {
   return {
