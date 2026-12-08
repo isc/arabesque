@@ -24,6 +24,9 @@
 // and "Papa est en bas" climbs E F G like the lines around it. "Sur le pont
 // d'Avignon" steps up to D on "comme" in each line of its verse, which the book
 // keeps on C (French Wikipedia's score, Weckerlin's 1870 arrangement).
+// "J'ai du bon tabac" is the tune as it is sung too: "tabatière" falls F F E E,
+// "tu n'en auras pas" closes D E F G C, and each line of the refrain's second
+// half ends open on D.
 //
 // IMPORTANT: the order of this list is the file numbering — song 13 is
 // written to Chansons_13_…, and practice aggregates and fingerings are keyed
@@ -167,8 +170,8 @@ export const SONGS = [
     title: "J'ai du bon tabac",
     time: '4/4',
     showTime: true,
-    rh: 'C4q D4q E4q C4q | D4h D4q E4q | G4h G4h | F4h F4h | C4q D4q E4q C4q | D4h E4q F4q | G4h A4h | C4w | G4h G4q F4q | E4h D4q E4q | F4h G4h | C4w | G4h G4q F4q | E4h D4q E4q | F4h G4h | C4w',
-    lh: 'C3q D3q E3q C3q | D3h D3q E3q | G3h G3h | F3h F3h | C3q D3q E3q C3q | D3h E3q F3q | G3h A3h | C3w | G3h G3q F3q | E3h D3q E3q | F3h G3h | C3w | G3h G3q F3q | E3h D3q E3q | F3h G3h | C3w',
+    rh: 'C4q D4q E4q C4q | D4h D4q E4q | F4h F4h | E4h E4h | C4q D4q E4q C4q | D4h D4q E4q | F4h G4h | C4w | G4h G4q F4q | E4h D4q E4q | F4h G4h | D4w | G4h G4q F4q | E4h D4q E4q | F4h G4h | D4w',
+    lh: 'C3q D3q E3q C3q | D3h D3q E3q | F3h F3h | E3h E3h | C3q D3q E3q C3q | D3h D3q E3q | F3h G3h | C3w | G3h G3q F3q | E3h D3q E3q | F3h G3h | D3w | G3h G3q F3q | E3h D3q E3q | F3h G3h | D3w',
     fine: 8,
     repeatStart: 9,
     repeatEnd: 16,
