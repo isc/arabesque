@@ -11,8 +11,8 @@
 // and the bar an attempt is filed under is the one the join leads into. Pure:
 // sessions in, candidates out; the tracker hands over the score's sessions
 // (practiceTracker.js).
-import { NO_HANDS, attemptHands } from './hands.js?v=6c4919d975a0'
-import { byStartedAt } from './days.js?v=6c4919d975a0'
+import { NO_HANDS, attemptHands } from './hands.js?v=20c58ef8e6da'
+import { byStartedAt } from './days.js?v=20c58ef8e6da'
 
 // Reinforcement suggestions look at this many of a score's most recent
 // sessions. What was fumbled months ago says nothing about what needs work
