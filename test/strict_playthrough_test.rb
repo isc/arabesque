@@ -631,8 +631,8 @@ class StrictPlaythroughTest < CapybaraTestBase
 
   # Feedback 50fbd84d: at ♩ = 30 the Adagio bar of the C minor prelude asked
   # for its sixty-fourths every 117ms, four times quicker than any note before
-  # it. The catalog has it played at a quarter of the tempo set (`tempi` in
-  # scores.json), and a passage of it is counted in at that tempo: at ♩ = 120,
+  # it. The catalog has it played at half the tempo set (`tempi` in
+  # scores.json), and a passage of it is counted in at that tempo: at ♩ = 60,
   # a beat every two seconds, clicked every second.
   def test_a_bar_the_catalog_slows_is_counted_in_at_its_own_tempo
     # Under the address the catalog files it at, as the library opens it.
@@ -641,7 +641,7 @@ class StrictPlaythroughTest < CapybaraTestBase
     # The catalog's name for it, not the file's "Prélude No. 2 in C Minor":
     # the catalog has answered, its tempi with it.
     assert_text 'Prelude No. 2 BWV 847 in C Minor'
-    start_strict_mode(bpm: 120)
+    start_strict_mode(bpm: 60)
     pick_passage(34, 34)
     record_clicks
 

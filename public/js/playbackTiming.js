@@ -31,7 +31,7 @@ export function tempoRatioAt(tempi, barIndex) {
 
 // The tempo a bar is played at when the player sets ♩ = bpm: theirs, at the
 // share of it the catalog gives the bar (`tempoRatio`, tempoRatioAt) — the
-// Adagio bar of the C minor prelude at a quarter of it.
+// Adagio bar of the C minor prelude at half of it.
 export const barBpm = (bar, bpm) => bpm * (bar.tempoRatio ?? 1)
 
 // Where each bar of `bars`, in playback order, starts on the clock at ♩ = bpm —

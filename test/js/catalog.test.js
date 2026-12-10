@@ -43,11 +43,11 @@ describe('the score catalog', () => {
 
 describe('tempoRatioAt', () => {
   // The C minor prelude's Adagio, bar 34, back to the tempo at bar 35.
-  const adagio = [{ bar: 34, ratio: 0.25 }, { bar: 35, ratio: 1 }]
+  const adagio = [{ bar: 34, ratio: 0.5 }, { bar: 35, ratio: 1 }]
 
   it('plays a bar at the share of the last change to have begun by then', () => {
     expect(tempoRatioAt(adagio, 32)).toBe(1)
-    expect(tempoRatioAt(adagio, 33)).toBe(0.25)
+    expect(tempoRatioAt(adagio, 33)).toBe(0.5)
     expect(tempoRatioAt(adagio, 34)).toBe(1)
     expect(tempoRatioAt(adagio, 37)).toBe(1)
   })

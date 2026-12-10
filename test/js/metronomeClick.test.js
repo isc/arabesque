@@ -257,8 +257,8 @@ describe('clickTrack', () => {
     ])
   })
 
-  // The Adagio bar of the C minor prelude, which the catalog has played at a
-  // quarter of the tempo set: at ♩ = 120, its beat at 30 is split in eighths.
+  // A bar the catalog plays at a quarter of the tempo set: at ♩ = 120, its
+  // beat at 30 is split in eighths.
   it('clicks a bar the catalog slows at its own tempo, split as slow beats are', () => {
     const [before, adagio, allegro] = bars('4/4', [1, 1, 1], { later: true })
     const track = clickTrack([before, { ...adagio, tempoRatio: 0.25 }, allegro], 120)
