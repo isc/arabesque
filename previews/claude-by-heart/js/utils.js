@@ -1,7 +1,7 @@
-import { t, tn, locale } from './i18n.js?v=3d1f19bd91db'
-import { startOfLocalDay, daysBetween } from './days.js?v=3d1f19bd91db'
-import { TWO_HANDS } from './hands.js?v=3d1f19bd91db'
-import { partsOf } from './catalog.js?v=3d1f19bd91db'
+import { t, tn, locale } from './i18n.js?v=d58da6608e25'
+import { startOfLocalDay, daysBetween } from './days.js?v=d58da6608e25'
+import { TWO_HANDS } from './hands.js?v=d58da6608e25'
+import { partsOf } from './catalog.js?v=d58da6608e25'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so the verbose-date formatter needn't rebuild per call.

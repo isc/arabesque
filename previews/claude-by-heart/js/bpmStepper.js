@@ -6,7 +6,7 @@
 //
 // Pure: the arithmetic and the repeat timer, nothing about the DOM. app.js
 // wires them to both fields (the strict tempo and the playback one).
-import { BPM_STEP } from './tempoTrainer.js?v=3d1f19bd91db'
+import { BPM_STEP } from './tempoTrainer.js?v=d58da6608e25'
 
 // What the fields accept. app.js exposes them to the markup, which binds them
 // as the inputs' min/max, so a typed tempo and a pressed one have one range.
