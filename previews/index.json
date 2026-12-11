@@ -1,5 +1,10 @@
 [
   {
+    "number": 595,
+    "title": "Add a by-heart switch: notes masked, a peek where memory fails",
+    "slug": "claude-by-heart"
+  },
+  {
     "number": 594,
     "title": "Remove Coach mode and the Libre tab: the bar is the two switches",
     "slug": "claude-remove-coach"
