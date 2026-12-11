@@ -18,8 +18,8 @@
 //
 // test/js/about.test.js holds every note to the files naming it: both
 // languages, the same bars linked in each, only bars the score has.
-import { getLang } from './i18n.js?v=20c58ef8e6da'
-import { collapse, searchWords } from './utils.js?v=20c58ef8e6da'
+import { getLang } from './i18n.js?v=816e7369ed1e'
+import { collapse, searchWords } from './utils.js?v=816e7369ed1e'
 
 // Where a section's text before any `##` heading is filed: all of a
 // composer's note.

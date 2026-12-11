@@ -12,10 +12,10 @@
 // from the log whenever asked, by the rule as it stands, so nothing of it is
 // filed with a session. The bar-and-join suggestions (reinforcement.js) are
 // for sessions with no log.
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=20c58ef8e6da'
-import { POSITION_EPSILON, attackNumber, beatIndex, beatStartOf, paceOf, roundPosition } from './noteLogAnalysis.js?v=20c58ef8e6da'
-import { TWO_HANDS } from './hands.js?v=20c58ef8e6da'
-import { median } from './practiceTime.js?v=20c58ef8e6da'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=816e7369ed1e'
+import { POSITION_EPSILON, attackNumber, beatIndex, beatStartOf, paceOf, roundPosition } from './noteLogAnalysis.js?v=816e7369ed1e'
+import { TWO_HANDS } from './hands.js?v=816e7369ed1e'
+import { median } from './practiceTime.js?v=816e7369ed1e'
 
 // Fragments are compared and merged as (bar, position) pairs, source bars
 // and whole notes.
