@@ -1,5 +1,5 @@
-import { scopedKey, listProfiles, pruneRemovedProfileKeys, SCOPE_SEPARATOR } from './profiles.js?v=816e7369ed1e'
-import { recordError, watchStall } from './errorLog.js?v=816e7369ed1e'
+import { scopedKey, listProfiles, pruneRemovedProfileKeys, SCOPE_SEPARATOR } from './profiles.js?v=906a67156bf8'
+import { recordError, watchStall } from './errorLog.js?v=906a67156bf8'
 
 // Each profile has a database of its own, named from this (profiles.js). The
 // main profile's is the bare name — the one this device had before profiles.

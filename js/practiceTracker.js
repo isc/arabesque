@@ -1,10 +1,10 @@
-import { initStorage } from './storage.js?v=816e7369ed1e'
-import { TWO_HANDS, handsKey } from './hands.js?v=816e7369ed1e'
-import { scopedKey } from './profiles.js?v=816e7369ed1e'
-import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js?v=816e7369ed1e'
-import { fileUrl, isCollection, loadCatalog, partsOf } from './catalog.js?v=816e7369ed1e'
-import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js?v=816e7369ed1e'
-import { measuresToReinforce } from './reinforcement.js?v=816e7369ed1e'
+import { initStorage } from './storage.js?v=906a67156bf8'
+import { TWO_HANDS, handsKey } from './hands.js?v=906a67156bf8'
+import { scopedKey } from './profiles.js?v=906a67156bf8'
+import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js?v=906a67156bf8'
+import { fileUrl, isCollection, loadCatalog, partsOf } from './catalog.js?v=906a67156bf8'
+import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js?v=906a67156bf8'
+import { measuresToReinforce } from './reinforcement.js?v=906a67156bf8'
 import {
   AGGREGATES_VERSION,
   applyName,
@@ -12,8 +12,8 @@ import {
   foldSession,
   knownNames,
   titleOf,
-} from './aggregates.js?v=816e7369ed1e'
-import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js?v=816e7369ed1e'
+} from './aggregates.js?v=906a67156bf8'
+import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js?v=906a67156bf8'
 
 // Where a session interrupted by a page teardown waits to be closed properly
 // (see stashPendingSession). The profile's own: the snapshot must be replayed
@@ -34,6 +34,9 @@ export function initPracticeTracker(storageInstance = null) {
 
   let currentSession = null
   let currentMeasureAttempt = null
+  // By heart, the notes masked (musicxml.js): every attempt filed meanwhile
+  // says so, whichever engine played it.
+  let byHeart = false
   // Set once ensureAggregateTitle() has written title/composer for the
   // current session, so later measures skip the IndexedDB round-trip.
   let aggregateTitleEnsured = false
@@ -57,6 +60,7 @@ export function initPracticeTracker(storageInstance = null) {
     toggleMode,
     startMeasureAttempt,
     recordWrongNote,
+    setByHeart: (on) => { byHeart = on },
     recordSteadiness,
     endMeasureAttempt,
     recordStrictRun,
@@ -389,14 +393,16 @@ export function initPracticeTracker(storageInstance = null) {
   // called since it opened. An attempt is one measure's, not the passage's: a
   // fumble in the third bar of a passage spoils the repetition, but the first
   // two were played clean, and the journal — and the measures it suggests
-  // reinforcing — go on saying so.
-  async function endMeasureAttempt() {
+  // reinforcing — go on saying so. `peeked`, by heart, when the bar had to be
+  // shown again (musicxml.js): not played from memory, which leaves `clean`
+  // alone, as a hole does.
+  async function endMeasureAttempt({ peeked = false } = {}) {
     if (!currentSession || !currentMeasureAttempt) return null
 
     const startTime = new Date(currentMeasureAttempt.startedAt).getTime()
     currentMeasureAttempt.durationMs = Date.now() - startTime
 
-    const completedAttempt = { ...currentMeasureAttempt }
+    const completedAttempt = { ...currentMeasureAttempt, ...(peeked && { peeked }) }
     currentMeasureAttempt = null
     recordMeasureAttempt(completedAttempt)
     return completedAttempt
@@ -413,7 +419,7 @@ export function initPracticeTracker(storageInstance = null) {
   // itself right after: filing a whole run would otherwise write the session,
   // growing as it goes, once per measure.
   function recordMeasureAttempt(
-    { sourceMeasureIndex, startedAt, durationMs, wrongNotes = 0, clean = true, hands = TWO_HANDS, hesitations, joined, entryRatio, entryHole, entryWrongNotes, partial },
+    { sourceMeasureIndex, startedAt, durationMs, wrongNotes = 0, clean = true, hands = TWO_HANDS, hesitations, joined, entryRatio, entryHole, entryWrongNotes, partial, peeked },
     { persist = true } = {}
   ) {
     if (!currentSession) return
@@ -436,6 +442,8 @@ export function initPracticeTracker(storageInstance = null) {
       ...(entryHole && { entryHole }),
       ...(entryWrongNotes && { entryWrongNotes }),
       ...(partial && { partial }),
+      ...(byHeart && { byHeart }),
+      ...(peeked && { peeked }),
     })
 
     // Save session incrementally (don't await - fire and forget)

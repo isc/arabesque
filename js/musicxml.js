@@ -12,18 +12,18 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=816e7369ed1e'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=816e7369ed1e'
-import { placeChordFingerings } from './chordFingerings.js?v=816e7369ed1e'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=816e7369ed1e'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=816e7369ed1e'
-import { recordError } from './errorLog.js?v=816e7369ed1e'
-import { tempoRatioAt } from './playbackTiming.js?v=816e7369ed1e'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=816e7369ed1e'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=816e7369ed1e'
-import { createSteadiness } from './steadiness.js?v=816e7369ed1e'
-import { handsKey, handsOfKey } from './hands.js?v=816e7369ed1e'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=816e7369ed1e'
+} from './noteExtraction.js?v=906a67156bf8'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=906a67156bf8'
+import { placeChordFingerings } from './chordFingerings.js?v=906a67156bf8'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=906a67156bf8'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=906a67156bf8'
+import { recordError } from './errorLog.js?v=906a67156bf8'
+import { tempoRatioAt } from './playbackTiming.js?v=906a67156bf8'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=906a67156bf8'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=906a67156bf8'
+import { createSteadiness } from './steadiness.js?v=906a67156bf8'
+import { handsKey, handsOfKey } from './hands.js?v=906a67156bf8'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=906a67156bf8'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
@@ -170,6 +170,29 @@ const repetition = {
   faults: [],
 }
 
+// By heart: the notes masked (#score.is-by-heart, styles.css) for the piece
+// to be played from memory — a run, a passage, a drill. Where memory fails,
+// the bar under the cursor is shown again, a peek: after a blank — BLANK_MS
+// with no right note, past when the next one was due at the pace held — after
+// PEEK_WRONG_KEYS wrong keys tried for one note, or when asked for (peek). It
+// stays up until the cursor leaves the bar or its repetition is over, spoils
+// the repetition as a wrong note does, is told to the page (onPeek) and filed
+// with the bar's attempt (onMeasureCompleted): masking the score is the only
+// way the app has to witness what was played without it.
+const BLANK_MS = 4000
+const PEEK_WRONG_KEYS = 2
+const BY_HEART = 'is-by-heart'
+const PEEKED = 'is-peeked'
+const byHeart = {
+  on: false,
+  // The bar shown again, as a playback index, or null.
+  peeked: null,
+  // The wrong keys tried for the note owed since a right one.
+  wrongs: 0,
+  // The timer of the blank under way.
+  blank: null,
+}
+
 // The notes each hand got wrong in a go, or missed — a strict run's notes the
 // click went past — as the ladder weighs them.
 function wrongByHand(faults) {
@@ -287,6 +310,11 @@ let callbacks = {
   // (sourceMeasureIndex), { banked, clean, target } as repeatIndicatorClass
   // reads them. Null outside training.
   onPassage: null,
+  // By heart, a bar shown again (peek): its playback index.
+  onPeek: null,
+  // Whether the page is asking for notes, which a blank by heart is only a
+  // blank in: not while the piece is listened to, nor in the background.
+  askingForNotes: null,
 }
 
 // The hands played: those ticked, or in a drill those its step asks for
@@ -303,6 +331,8 @@ export function initMusicXML() {
     deactivateNote,
     setCallbacks,
     clearVerdictMarks,
+    setByHeart,
+    peek,
     setActiveHands: (hands) => {
       activeHands = { ...activeHands, ...hands }
       fadeHandsLeftOut()
@@ -318,7 +348,7 @@ export function initMusicXML() {
       // (feedback 65538ec6).
       const landing = nextPlayable(cursor.measureIndex)
       if (landing !== cursor.measureIndex && landing < score.allNotes.length) {
-        cursor.measureIndex = landing
+        moveCursor(landing)
         updateMeasureCursor()
       }
       // What the hands left play may not suit block chords: off, and the
@@ -865,7 +895,7 @@ function resetPlaybackState() {
   // gives back the hands it was started with, and its fragment with them.
   endReinforcement()
   resetTrainingRange()
-  cursor.measureIndex = cursorMeasureFor(0)
+  moveCursor(cursorMeasureFor(0))
   attempt.open = false
 }
 
@@ -1267,7 +1297,7 @@ function getBoundingBoxesForNotes(noteElements) {
 // right hand sits out can still be clicked on its treble staff.
 function staffLineBoxes(sourceMeasure) {
   const boxes = []
-  for (const graphicalMeasure of score.osmdInstance.graphic.MeasureList[sourceMeasure.measureListIndex] || []) {
+  for (const graphicalMeasure of graphicalMeasuresOf(sourceMeasure)) {
     const stave = graphicalMeasure?.stave
     if (!stave) continue
     for (const line of [0, stave.getNumLines() - 1]) {
@@ -1275,6 +1305,17 @@ function staffLineBoxes(sourceMeasure) {
     }
   }
   return boxes
+}
+
+// One of OSMD's SourceMeasures as drawn, a GraphicalMeasure per staff.
+function graphicalMeasuresOf(sourceMeasure) {
+  return score.osmdInstance.graphic.MeasureList[sourceMeasure.measureListIndex] ?? []
+}
+
+// The SourceMeasures these notes lie in: two for a bar split across a system
+// break (barCounter in fingeringKeys.js).
+function sourceMeasuresOf(notes) {
+  return [...new Set(notes.map((n) => n.note?.SourceMeasure).filter(Boolean))]
 }
 
 function calculateCombinedBounds(boxes) {
@@ -1429,8 +1470,7 @@ function setupMeasureClickHandlers() {
       // low ledger-line notes below the bass staff) and the outer staff
       // lines of every staff of the measure.
       const hBounds = calculateCombinedBounds(noteBoxes)
-      const sourceMeasures = new Set(notes.map((n) => n.note.SourceMeasure))
-      const staffLines = [...sourceMeasures].flatMap(staffLineBoxes)
+      const staffLines = sourceMeasuresOf(notes).flatMap(staffLineBoxes)
       const vBounds = calculateCombinedBounds([...noteBoxes, ...staffLines])
       const bounds = { minX: hBounds.minX, maxX: hBounds.maxX, minY: vBounds.minY, maxY: vBounds.maxY }
       parts.push({ measureData, measureIndex, system, svg, bounds })
@@ -1468,7 +1508,7 @@ function removeMeasureClickHandlers() {
 function jumpToMeasure(measureIndex, clearTo) {
   if (measureIndex < 0 || measureIndex >= score.allNotes.length) return
   dropPendingBeat()
-  cursor.measureIndex = cursorMeasureFor(measureIndex)
+  moveCursor(cursorMeasureFor(measureIndex))
   resetNotesFromIndex(measureIndex, clearTo)
   resetMeasureProgress()
   updateMeasureCursor()
@@ -1710,6 +1750,75 @@ function handleWrongNote(measureData, expectedNote, midiNote) {
   if (!attempt.open && runUnderway()) startAttempt(measureData)
   callbacks.onWrongNote?.(midiNote)
   flashWrongNote(expectedNote)
+  if (byHeart.on && ++byHeart.wrongs >= PEEK_WRONG_KEYS) peek()
+}
+
+// By heart on or off: the notes masked or not, nothing peeked at.
+function setByHeart(on) {
+  byHeart.on = on
+  document.getElementById('score')?.classList.toggle(BY_HEART, on)
+  forgetBlank()
+  forgetBar()
+}
+
+// The bar under the cursor shown again (byHeart).
+function peek() {
+  const measureData = measureUnderCursor()
+  if (!byHeart.on || !measureData || byHeart.peeked === cursor.measureIndex) return
+  byHeart.peeked = cursor.measureIndex
+  byHeart.wrongs = 0
+  paintPeek()
+  spoilRepetition()
+  repetition.faults.push({ kind: 'peek', bar: measureData.sourceMeasureIndex })
+  callbacks.onPeek?.(cursor.measureIndex)
+}
+
+// Shows the bar peeked at: its group on every staff, of both halves of a bar
+// split across a system break. Again after a redraw, which makes new ones
+// (repaintNoteMarks).
+function paintPeek() {
+  const measureData = score.allNotes[byHeart.peeked]
+  if (!measureData) return
+  for (const graphicalMeasure of sourceMeasuresOf(measureData.notes).flatMap(graphicalMeasuresOf)) {
+    graphicalMeasure?.getSVGGElement?.()?.classList.add(PEEKED)
+  }
+}
+
+// The blank that follows the attack just played at `position` in its bar, by
+// heart: the bar the cursor is then on is peeked at once BLANK_MS have gone by
+// past when the next note was due — the rest of this note's value at the pace
+// held, which is not known before the second attack.
+function watchForBlank(measureData, position) {
+  forgetBlank()
+  byHeart.wrongs = 0
+  if (!byHeart.on) return
+  const next = firstGroupOf(pendingNotes())?.timestamp ?? measureData.measureIndex + measureData.duration
+  const due = Math.max(0, next - measureData.measureIndex - position)
+  byHeart.blank = setTimeout(() => {
+    if (callbacks.askingForNotes?.() ?? true) peek()
+  }, BLANK_MS + due * (steadiness.meanPace ?? 0))
+}
+
+function forgetBlank() {
+  clearTimeout(byHeart.blank)
+  byHeart.blank = null
+}
+
+// What by heart made of the bar under the cursor — its wrong keys, its peek
+// — let go, the cursor leaving it or the repetition starting over. Not the
+// blank under way, which runs from the last note played to the next one due,
+// in this bar or the one after.
+function forgetBar() {
+  byHeart.wrongs = 0
+  if (byHeart.peeked === null) return
+  byHeart.peeked = null
+  for (const group of document.querySelectorAll(`#score .${PEEKED}`)) group.classList.remove(PEEKED)
+}
+
+// The cursor onto bar `to`, leaving behind what by heart made of the last.
+function moveCursor(to) {
+  if (to !== cursor.measureIndex) forgetBar()
+  cursor.measureIndex = to
 }
 
 // A repetition about to be played, or a run: its dot unspoiled.
@@ -1718,6 +1827,8 @@ function startRepetition() {
   steadiness.discard()
   fumbled.clear()
   repetition.faults = []
+  forgetBlank()
+  forgetBar()
 }
 
 // In training, the repetition under way can no longer fill its dot. Only the
@@ -1847,7 +1958,7 @@ function moveTrainingCursorTo(to, { keepRepeats = false, clearFrom = null } = {}
   if (cleared) resetNotesFromIndex(clearFrom, Math.max(cursor.measureIndex, to))
   scrollToNextMeasureIfNeeded(to)
   const moved = to !== cursor.measureIndex
-  cursor.measureIndex = to
+  moveCursor(to)
   // Wiping the passage and starting the traversal's verdict over are the same
   // decision: what clears the sheet clears the verdict with it.
   resetMeasureProgress({ keepRepeats, keepRepetition: !cleared, notesCleared: cleared })
@@ -1918,7 +2029,7 @@ function advanceFreePlay(measureData, next, goesOn, pace) {
     for (const sourceMeasureIndex of toReset) resetSourceMeasureVisualState(sourceMeasureIndex)
     // Scroll to the next measure before moving onto it
     scrollToNextMeasureIfNeeded(next)
-    cursor.measureIndex = next
+    moveCursor(next)
     // The next measure's attempt opens with the first thing played in it.
     attempt.open = false
     return
@@ -1960,8 +2071,12 @@ function handleNoteValidated(measureData, group, { struck = true } = {}) {
   // the measure and the mode reads the verdict to bank its dot.
   // Its pace is read first: closing it starts the count over.
   const pace = steadiness.meanPace
-  if (!goesOn) applySteadiness(steadiness.close())
-  callbacks.onMeasureCompleted?.()
+  if (!goesOn) {
+    applySteadiness(steadiness.close())
+    forgetBlank()
+  }
+  // By heart, whether it had to be shown, which the cursor is still on.
+  callbacks.onMeasureCompleted?.({ peeked: byHeart.peeked === cursor.measureIndex })
 
   if (!training.on) advanceFreePlay(measureData, next, goesOn, pace)
   else advanceTraining(next, goesOn)
@@ -2002,6 +2117,7 @@ function registerAttack(measureData, group) {
     },
   })
   applySteadiness(verdicts)
+  watchForBlank(measureData, position)
 }
 
 // A hole marks the notes that came late — the ones struck, not a tie held
@@ -2076,6 +2192,7 @@ function repaintNoteMarks() {
     const noteData = score.noteDataByKey.get(key)
     if (noteData) svgNotehead(noteData)?.classList.add(...marks)
   }
+  paintPeek()
 }
 
 // Navigate up the OSMD hierarchy: note → parentVoiceEntry → parentStaffEntry → parentMeasure.

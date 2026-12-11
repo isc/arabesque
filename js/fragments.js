@@ -12,10 +12,10 @@
 // from the log whenever asked, by the rule as it stands, so nothing of it is
 // filed with a session. The bar-and-join suggestions (reinforcement.js) are
 // for sessions with no log.
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=816e7369ed1e'
-import { POSITION_EPSILON, attackNumber, beatIndex, beatStartOf, paceOf, roundPosition } from './noteLogAnalysis.js?v=816e7369ed1e'
-import { TWO_HANDS } from './hands.js?v=816e7369ed1e'
-import { median } from './practiceTime.js?v=816e7369ed1e'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=906a67156bf8'
+import { POSITION_EPSILON, attackNumber, beatIndex, beatStartOf, paceOf, roundPosition } from './noteLogAnalysis.js?v=906a67156bf8'
+import { TWO_HANDS } from './hands.js?v=906a67156bf8'
+import { median } from './practiceTime.js?v=906a67156bf8'
 
 // Fragments are compared and merged as (bar, position) pairs, source bars
 // and whole notes.
@@ -113,6 +113,10 @@ function readingOf(traversal, model) {
 // reinforcement ranks them — for scripts/practice-report.mjs to print.
 export const faultsOf = (traversal, model) => readingOf(traversal, model).faults
 
+// Block chords are no traversal of the passage as written, and one by heart
+// stalls where memory does: neither ranks nor settles anything.
+const asWritten = (traversal) => !traversal.blockChords && !traversal.byHeart
+
 // What reinforcement offers, in the order of the score: the fragments of the
 // spots fumbled in these traversals outside a drill and not played cleanly
 // since, for one hand selection. `traversals` are the window's (REINFORCEMENT_WINDOW_SESSIONS), in
@@ -135,9 +139,7 @@ export const faultsOf = (traversal, model) => readingOf(traversal, model).faults
 export function fragmentsToReinforce(traversals, model, { hands, limit = 5 } = {}) {
   const spots = new Map()
   traversals.forEach((traversal, order) => {
-    // Block chords are no traversal of the passage as written: they neither
-    // rank nor settle anything.
-    if (traversal.hands !== hands || traversal.blockChords) return
+    if (traversal.hands !== hands || !asWritten(traversal)) return
     const { faults, played } = readingOf(traversal, model)
     for (const [id, entry] of spots) {
       if (!faults.has(id) && entry.ends?.every((end) => played.has(end))) entry.clean++
@@ -196,7 +198,7 @@ const PACE_MIN_INTERVALS = 16
 
 export function paceToHold(traversals, hands) {
   const runs = traversals
-    .filter((t) => !t.training && !t.blockChords && t.hands === hands)
+    .filter((t) => !t.training && asWritten(t) && t.hands === hands)
     .map((t) => t.attacks.filter((a) => a.pace))
     .filter((judged) => judged.length >= PACE_MIN_INTERVALS)
   return ({ from, until }) => {

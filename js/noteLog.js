@@ -36,7 +36,11 @@
 //         c  block chords, plaqué (musicxml.js), `p` 1 on and 0 off:
 //            whenever they change, and after the `h` at the head of a segment
 //            while they are on
-//   p   the MIDI note (or the pedal's value, the hands ticked, block chords)
+//         y  by heart, the notes masked (musicxml.js), `p` 1 on and 0 off:
+//            written as block chords are
+//         k  a peek: by heart, the playback bar `b` shown again
+//   p   the MIDI note (or the pedal's value, the hands ticked, block chords,
+//       by heart)
 //   v   the velocity, 0 for a key up and the pedal
 //   n   an index into `keys`, the notes' fingering keys (fingeringKeys.js),
 //       or -1
@@ -61,10 +65,10 @@
 // has them, for the analysis of their score (noteLogAnalysis.js): a score
 // keeps its last sessions' at hand (keepScoreNoteLogs), and nothing is kept
 // past RETENTION_DAYS, sent or not — all a player who never signs in has.
-import { recordError } from './errorLog.js?v=816e7369ed1e'
-import { scopedKey } from './profiles.js?v=816e7369ed1e'
-import { recentSessions } from './reinforcement.js?v=816e7369ed1e'
-import { STRICT_CODES } from './noteLogAnalysis.js?v=816e7369ed1e'
+import { recordError } from './errorLog.js?v=906a67156bf8'
+import { scopedKey } from './profiles.js?v=906a67156bf8'
+import { recentSessions } from './reinforcement.js?v=906a67156bf8'
+import { STRICT_CODES } from './noteLogAnalysis.js?v=906a67156bf8'
 
 export const SEGMENT_EVENTS = 500
 export const RETENTION_DAYS = 60
@@ -127,19 +131,20 @@ export function initNoteLog({ storage, sessionId }) {
   let written = []
   // The hands ticked, as an `h` event writes them: both until told otherwise.
   let handsBits = 3
-  // Block chords, as a `c` event writes them.
-  let blockChordsOn = false
+  // The switches a segment says at its head while they are on: block chords
+  // (`c`) and by heart (`y`).
+  const switches = { c: false, y: false }
   let pedalBand = null
 
   function open(id) {
     if (last.sessionId !== id) written = []
     last = { sessionId: id, seq: last.sessionId === id ? last.seq + 1 : 0 }
     origin = performance.now()
-    // Opening on the hands ticked, and block chords when on: a segment read
-    // on its own still says them.
+    // Opening on the hands ticked, and the switches on: a segment read on its
+    // own still says them.
     const opened = { id: `${id}:${last.seq}`, sessionId: id, startedAt: new Date().toISOString(), keys: [], t: [], e: '', p: [], v: [], n: [], b: [] }
     append(opened, 0, 'h', handsBits)
-    if (blockChordsOn) append(opened, 0, 'c', 1)
+    for (const [code, on] of Object.entries(switches)) if (on) append(opened, 0, code, 1)
     return opened
   }
 
@@ -169,6 +174,12 @@ export function initNoteLog({ storage, sessionId }) {
     }
     append(segment, Math.round(performance.now() - origin), code, pitch, velocity, index, taken?.measureIndex ?? -1, taken?.offsetMs ?? null)
     if (segment.e.length >= SEGMENT_EVENTS) flush()
+  }
+
+  function toggle(code, on) {
+    if (on === switches[code]) return
+    switches[code] = on
+    if (segment) record(code, on ? 1 : 0)
   }
 
   // Writes the segment under way, if anything is in it. Not awaited by
@@ -203,11 +214,10 @@ export function initNoteLog({ storage, sessionId }) {
       handsBits = bits
       if (segment) record('h', bits)
     },
-    blockChords(on) {
-      if (on === blockChordsOn) return
-      blockChordsOn = on
-      if (segment) record('c', on ? 1 : 0)
-    },
+    blockChords: (on) => toggle('c', on),
+    byHeart: (on) => toggle('y', on),
+    // By heart, the playback bar `measureIndex` shown again.
+    peek: (measureIndex) => record('k', 0, 0, { measureIndex }),
     pedal(value) {
       const band = Math.floor(value / PEDAL_BAND)
       if (band === pedalBand && value !== 0 && value !== 127) return

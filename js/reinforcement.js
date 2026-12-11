@@ -11,8 +11,8 @@
 // and the bar an attempt is filed under is the one the join leads into. Pure:
 // sessions in, candidates out; the tracker hands over the score's sessions
 // (practiceTracker.js).
-import { NO_HANDS, attemptHands } from './hands.js?v=816e7369ed1e'
-import { byStartedAt } from './days.js?v=816e7369ed1e'
+import { NO_HANDS, attemptHands } from './hands.js?v=906a67156bf8'
+import { byStartedAt } from './days.js?v=906a67156bf8'
 
 // Reinforcement suggestions look at this many of a score's most recent
 // sessions. What was fumbled months ago says nothing about what needs work
@@ -132,8 +132,9 @@ function measureHistories(sessions, hands) {
     for (const measure of session.measures || []) {
       for (const attempt of measure.attempts || []) {
         const selection = attemptHands(attempt)
-        // A fragment drilled over part of the bar says nothing of the whole.
-        if (attempt.partial || selection === NO_HANDS || (hands && selection !== hands)) continue
+        // A fragment drilled over part of the bar says nothing of the whole,
+        // and a bar played by heart is a test of memory, not of the hands.
+        if (attempt.partial || attempt.byHeart || selection === NO_HANDS || (hands && selection !== hands)) continue
 
         let histories = bySelection.get(selection)
         if (!histories) bySelection.set(selection, (histories = new Map()))

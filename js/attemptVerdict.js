@@ -19,18 +19,19 @@
 // read from the bench (feedback b758ae14).
 //
 // Pure: faults in, words out.
-import { locale, t, tn } from './i18n.js?v=816e7369ed1e'
-import { capitalized } from './utils.js?v=816e7369ed1e'
+import { locale, t, tn } from './i18n.js?v=906a67156bf8'
+import { capitalized } from './utils.js?v=906a67156bf8'
 
 // The order faults are told in, the one to fix first ahead: a wrong note is
 // learnt if it is not stopped, a hole is the hand looking for the next one,
 // and the click is the last thing worth chasing while the notes are not there.
-const FAULT_ORDER = ['wrong', 'missed', 'hole', 'late', 'early', 'released']
+const FAULT_ORDER = ['peek', 'wrong', 'missed', 'hole', 'late', 'early', 'released']
 
 // Bars named in a line before it gives up and counts the rest.
 const BARS_LISTED = 3
 
 const COUNT_KEYS = {
+  peek: 'verdict.peek',
   wrong: 'score.wrongNotes',
   missed: 'score.missedNotes',
   hole: 'score.holes',

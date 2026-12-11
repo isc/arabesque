@@ -1,11 +1,11 @@
 // How the score page tells a piece's runs through: the ranking at the end of a
 // piece, and the history modal's charts, day lines and troubled bars. Pure —
 // runs in, words and SVG out; the page holds what is on screen (app.js).
-import { formatDuration, withRunKind } from './utils.js?v=816e7369ed1e'
-import { playthroughGroups } from './hands.js?v=816e7369ed1e'
-import { byStartedAt } from './days.js?v=816e7369ed1e'
-import { t, tn, locale } from './i18n.js?v=816e7369ed1e'
-import { isCleanRun } from './tempoTrainer.js?v=816e7369ed1e'
+import { formatDuration, withRunKind } from './utils.js?v=906a67156bf8'
+import { playthroughGroups } from './hands.js?v=906a67156bf8'
+import { byStartedAt } from './days.js?v=906a67156bf8'
+import { t, tn, locale } from './i18n.js?v=906a67156bf8'
+import { isCleanRun } from './tempoTrainer.js?v=906a67156bf8'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so these don't need rebuilding per call/point.
@@ -33,11 +33,15 @@ export function holesText(n) {
   return n ? tn('score.holes', n) : t('score.noHole')
 }
 
-// How clean a free run was: its wrong notes, and its holes when it has a
-// count (playthroughHoles in practiceTime.js).
+// How clean a free run was: its wrong notes, its holes when it has a count
+// (playthroughHoles in practiceTime.js), and for a run by heart, that it was
+// and its peeks (playthroughByHeart).
 export function faultsText(pt) {
-  const wrongNotes = wrongNotesText(pt.wrongNotes)
-  return pt.holes == null ? wrongNotes : `${wrongNotes}, ${holesText(pt.holes)}`
+  return [
+    wrongNotesText(pt.wrongNotes),
+    pt.holes != null && holesText(pt.holes),
+    pt.byHeart && `${t('score.byHeart')}, ${pt.byHeart.peeked.length ? tn('verdict.peek', pt.byHeart.peeked.length) : t('score.noPeek')}`,
+  ].filter(Boolean).join(', ')
 }
 
 // The stretch of a chart's vertical axis: a tenth of the spread of headroom
@@ -228,6 +232,7 @@ const WHERE = [
   { key: 'missed', kinds: ['missed'], label: 'score.whereMissed' },
   { key: 'offClick', kinds: ['late', 'early'], label: 'score.whereOffClick' },
   { key: 'released', kinds: ['released'], label: 'score.whereReleased' },
+  { key: 'peek', kinds: ['peek'], label: 'score.wherePeek' },
 ]
 
 export function faultBars(faults) {
@@ -264,9 +269,15 @@ export function faultChips({ run = null, verdict = null, faults = [] }) {
     ].filter(Boolean)
   }
   if (!run) return []
+  // By heart, how many of the bars played came from memory, the rest having
+  // been shown again.
+  const { bars: played = 0, peeked = [] } = run.byHeart ?? {}
   return [
     chip('wrong', run.wrongNotes ? 'wrong' : 'clean', wrongNotesText(run.wrongNotes)),
     run.holes != null && chip('holes', run.holes ? 'offtempo' : 'clean', holesText(run.holes)),
+    run.byHeart && chip('peek', peeked.length ? 'offtempo' : 'clean', peeked.length
+      ? tn('score.fromMemory', played - peeked.length, { total: played })
+      : t('score.noPeek')),
   ].filter(Boolean)
 }
 

@@ -31,10 +31,10 @@
 //
 // Positions are compared exactly: whoever builds the model rounds them with
 // roundPosition, so that both hands on a beat share one.
-import { createSteadiness, isHole, outOfPace, writtenBetween } from './steadiness.js?v=816e7369ed1e'
-import { TWO_HANDS, handsKey } from './hands.js?v=816e7369ed1e'
-import { median } from './practiceTime.js?v=816e7369ed1e'
-import { CLASSIFICATION } from './strictMatching.js?v=816e7369ed1e'
+import { createSteadiness, isHole, outOfPace, writtenBetween } from './steadiness.js?v=906a67156bf8'
+import { TWO_HANDS, handsKey } from './hands.js?v=906a67156bf8'
+import { median } from './practiceTime.js?v=906a67156bf8'
+import { CLASSIFICATION } from './strictMatching.js?v=906a67156bf8'
 
 // How finely positions are told apart, in whole notes: far below any note,
 // far above the error of summing durations.
@@ -112,7 +112,7 @@ export const handsOfBits = (bits) => handsKey({ right: Boolean(bits & 1), left: 
 // hole, entry, joined, faulted, written, lost } — the wrong keys played during
 // it, { at, bar, key, pitch }, `key` the note that was owed, the hands ticked
 // as it began (handsKey), `blockChords` when it was played in block chords,
-// and `meanPace`, the pace it held over all of it (steadiness.js).
+// `byHeart` when with the notes masked, and `meanPace`, the pace it held over all of it (steadiness.js).
 //
 // A run to the click is cut the same way, read in the order the click asked
 // for its notes — a note missed is written once its chance has gone by, after
@@ -126,9 +126,11 @@ export function traversals(events, model) {
   let lastBar = -Infinity
   let hands = TWO_HANDS
   let blockChords = false
+  let byHeart = false
   for (const event of events.toSorted((a, b) => dueOf(a) - dueOf(b))) {
     if (event.code === 'h') hands = handsOfBits(event.pitch)
     if (event.code === 'c') blockChords = event.pitch === 1
+    if (event.code === 'y') byHeart = event.pitch === 1
     const note = event.key && model.notes.get(event.key)
     if (!note || event.bar < 0) continue
     const verdict = VERDICTS.get(event.code)
@@ -142,8 +144,8 @@ export function traversals(events, model) {
     // In block chords, a note is struck with its beat.
     const position = blockChords ? beatStartOf(note.position, beat) : note.position
     const where = event.bar + position / (duration || 1)
-    if (!run || where < last - RESTART || event.bar > lastBar + 1 || run.blockChords !== blockChords || run.strict !== strict) {
-      runs.push((run = { attacks: new Map(), wrong: [], hands, blockChords, strict, struck: new Set() }))
+    if (!run || where < last - RESTART || event.bar > lastBar + 1 || run.blockChords !== blockChords || run.byHeart !== byHeart || run.strict !== strict) {
+      runs.push((run = { attacks: new Map(), wrong: [], hands, blockChords, byHeart, strict, struck: new Set() }))
     }
     last = where
     lastBar = event.bar
@@ -197,7 +199,7 @@ const inScoreOrder = (attacks) =>
 // play's: a note of it missed or a wrong key put against one, the interval the
 // click gave it — what stopping there would have cost, and what a stall
 // through several notes adds up to; come in late, how late.
-function judgeStrict({ attacks, wrong, hands, blockChords }) {
+function judgeStrict({ attacks, wrong, hands, blockChords, byHeart }) {
   const ordered = inScoreOrder(attacks)
   // The interval ending on the attack — the one after it, for the first.
   const interval = (i) => {
@@ -208,10 +210,10 @@ function judgeStrict({ attacks, wrong, hands, blockChords }) {
     attack.hole = attack.late > 0
     attack.lost = Math.max(attack.faulted ? interval(i) : 0, attack.late)
   })
-  return { attacks: ordered, wrong, hands, blockChords, meanPace: null, strict: true }
+  return { attacks: ordered, wrong, hands, blockChords, byHeart, meanPace: null, strict: true }
 }
 
-function judge({ attacks, wrong, hands, blockChords }, model) {
+function judge({ attacks, wrong, hands, blockChords, byHeart }, model) {
   const ordered = inScoreOrder(attacks)
   const steadiness = createSteadiness()
   const apply = (verdicts) => {
@@ -256,7 +258,7 @@ function judge({ attacks, wrong, hands, blockChords }, model) {
   const { meanPace } = steadiness
   apply(steadiness.close())
   weighLosses(ordered)
-  return { attacks: ordered, wrong, hands, blockChords, meanPace }
+  return { attacks: ordered, wrong, hands, blockChords, byHeart, meanPace }
 }
 
 // What each fault held the traversal up, in ms, as `lost`: a hole, its excess

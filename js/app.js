@@ -1,36 +1,36 @@
-import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=816e7369ed1e'
-import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=816e7369ed1e'
-import { initFingeringEditor } from './fingeringEditor.js?v=816e7369ed1e'
-import { fingeringPad } from './fingeringPad.js?v=816e7369ed1e'
-import { initNoteCircles } from './noteCircles.js?v=816e7369ed1e'
-import { initPracticeTracker } from './practiceTracker.js?v=816e7369ed1e'
-import { TWO_HANDS, handsKey } from './hands.js?v=816e7369ed1e'
-import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=816e7369ed1e'
-import { initStorage } from './storage.js?v=816e7369ed1e'
-import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=816e7369ed1e'
-import { initFragmentSuggestions } from './fragmentSuggestions.js?v=816e7369ed1e'
-import { loadMxlAsXml } from './mxlLoader.js?v=816e7369ed1e'
-import { injectFingerings } from './fingeringInjector.js?v=816e7369ed1e'
-import { migrateFingeringRecord } from './fingeringKeys.js?v=816e7369ed1e'
-import { initPlayback, getBPM } from './playback.js?v=816e7369ed1e'
-import { initStrictPlaythrough } from './strictPlaythrough.js?v=816e7369ed1e'
-import { initKeyboardHint, C8 } from './keyboardHint.js?v=816e7369ed1e'
-import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=816e7369ed1e'
-import { attemptVerdict } from './attemptVerdict.js?v=816e7369ed1e'
-import { BPM_DEFAULT } from './bpmStepper.js?v=816e7369ed1e'
-import { bpmField } from './bpmField.js?v=816e7369ed1e'
-import { resultModal } from './resultModal.js?v=816e7369ed1e'
-import { headerMenu } from './headerMenu.js?v=816e7369ed1e'
-import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=816e7369ed1e'
-import { scopedKey } from './profiles.js?v=816e7369ed1e'
-import { t, tn } from './i18n.js?v=816e7369ed1e'
-import { recordError } from './errorLog.js?v=816e7369ed1e'
-import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=816e7369ed1e'
-import { loadAbout } from './about.js?v=816e7369ed1e'
-import { toggleBarExcerpt } from './scoreExcerpt.js?v=816e7369ed1e'
-import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=816e7369ed1e'
-import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=816e7369ed1e'
-import { firstPassIndexOf, runSize } from './noteExtraction.js?v=816e7369ed1e'
+import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=906a67156bf8'
+import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=906a67156bf8'
+import { initFingeringEditor } from './fingeringEditor.js?v=906a67156bf8'
+import { fingeringPad } from './fingeringPad.js?v=906a67156bf8'
+import { initNoteCircles } from './noteCircles.js?v=906a67156bf8'
+import { initPracticeTracker } from './practiceTracker.js?v=906a67156bf8'
+import { TWO_HANDS, handsKey } from './hands.js?v=906a67156bf8'
+import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=906a67156bf8'
+import { initStorage } from './storage.js?v=906a67156bf8'
+import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=906a67156bf8'
+import { initFragmentSuggestions } from './fragmentSuggestions.js?v=906a67156bf8'
+import { loadMxlAsXml } from './mxlLoader.js?v=906a67156bf8'
+import { injectFingerings } from './fingeringInjector.js?v=906a67156bf8'
+import { migrateFingeringRecord } from './fingeringKeys.js?v=906a67156bf8'
+import { initPlayback, getBPM } from './playback.js?v=906a67156bf8'
+import { initStrictPlaythrough } from './strictPlaythrough.js?v=906a67156bf8'
+import { initKeyboardHint, C8 } from './keyboardHint.js?v=906a67156bf8'
+import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=906a67156bf8'
+import { attemptVerdict } from './attemptVerdict.js?v=906a67156bf8'
+import { BPM_DEFAULT } from './bpmStepper.js?v=906a67156bf8'
+import { bpmField } from './bpmField.js?v=906a67156bf8'
+import { resultModal } from './resultModal.js?v=906a67156bf8'
+import { headerMenu } from './headerMenu.js?v=906a67156bf8'
+import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=906a67156bf8'
+import { scopedKey } from './profiles.js?v=906a67156bf8'
+import { t, tn } from './i18n.js?v=906a67156bf8'
+import { recordError } from './errorLog.js?v=906a67156bf8'
+import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=906a67156bf8'
+import { loadAbout } from './about.js?v=906a67156bf8'
+import { toggleBarExcerpt } from './scoreExcerpt.js?v=906a67156bf8'
+import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=906a67156bf8'
+import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=906a67156bf8'
+import { firstPassIndexOf, runSize } from './noteExtraction.js?v=906a67156bf8'
 
 // What the strict and training bands say once a passage's first bar is picked
 // and its last is awaited: to click that bar, while a click would reach the
@@ -252,6 +252,10 @@ export function midiApp() {
     // Where a reinforcement stands on the ladder of the passage under way
     // (sayLadder in musicxml.js): null outside one.
     ladder: null,
+    // By heart: the notes masked (toggleByHeart), and the bars the run under
+    // way had to be shown again.
+    byHeart: false,
+    peeks: 0,
     // What the last go at the passage came to, in the band until the one after
     // it is under way, when it fades (attemptStarted): { seq, clean,
     // headline, detail, call, stale }, or null before the first. `call` is
@@ -364,16 +368,17 @@ export function midiApp() {
     keyHintVisible: false,
     keyHintCaption: [],
     // Where the player is asked for notes at their own pace — the only place
-    // the keyboard has a use. Not under a run's results, where keys do not
-    // count: training opens them from inside its last note, before the
-    // keyboard has had that key, which would otherwise start the next wait.
+    // the keyboard has a use, or a blank by heart means anything. Not under a
+    // run's results, where keys do not count: training opens them from inside
+    // its last note, before the keyboard has had that key, which would
+    // otherwise start the next wait.
+    get askingForNotes() {
+      return !!this.osmdInstance && this.mode !== 'strict' && !this.isListening && !this.showResultModal
+    },
+    // Not by heart, where the keyboard would name the notes the score is
+    // hiding: the peek is the help there.
     get keyHintContext() {
-      return (
-        !!this.osmdInstance &&
-        this.mode !== 'strict' &&
-        !this.isListening &&
-        !this.showResultModal
-      )
+      return this.askingForNotes && !this.byHeart
     },
     get keyHintShown() {
       return this.keyHintVisible && this.keyHintContext
@@ -497,8 +502,8 @@ export function midiApp() {
         onMeasureStarted: (sourceMeasureIndex, startsPlaythrough, options) => {
           practiceTracker.startMeasureAttempt(sourceMeasureIndex, startsPlaythrough, this.activeHands, options)
         },
-        onMeasureCompleted: () => {
-          practiceTracker.endMeasureAttempt()
+        onMeasureCompleted: (outcome) => {
+          practiceTracker.endMeasureAttempt(outcome)
           // Not through a drill, which offers nothing while it lasts and says
           // when it is over (onLadder).
           if (this.mode !== 'reinforcement') this.refreshReinforcementSuggestions()
@@ -510,10 +515,21 @@ export function midiApp() {
         },
         onPlaythroughRestart: () => {
           practiceTracker.restartPlaythrough()
+          this.peeks = 0
         },
+        // By heart, a bar had to be shown again: in the note log, and counted
+        // in the band (its attempt says it when it is filed).
+        onPeek: (measureIndex) => {
+          noteLog.peek(measureIndex)
+          this.peeks++
+        },
+        askingForNotes: () => this.askingForNotes && document.visibilityState === 'visible',
         // A run that reached the end is over, results or not (one started from
         // a bar further on has none): the next starts as the piece did.
-        onBackToTop: () => keyHint.restart(),
+        onBackToTop: () => {
+          keyHint.restart()
+          this.peeks = 0
+        },
         // Whether block chords are on is the engine's to say — it turns them
         // off itself on a passage they do not suit — and the note log hears
         // it from here, once per change.
@@ -1198,6 +1214,22 @@ export function midiApp() {
       this.attempt = null
     },
 
+    // Free play's third switch: the notes masked, for the piece to be played
+    // from memory in whichever engine the other two say (byHeart in
+    // musicxml.js). The count of the bars shown again starts over with it.
+    toggleByHeart() {
+      this.byHeart = !this.byHeart
+      this.peeks = 0
+      musicxml.setByHeart(this.byHeart)
+      practiceTracker.setByHeart(this.byHeart)
+      noteLog.byHeart(this.byHeart)
+    },
+
+    // The band's button: the bar under the cursor shown again.
+    peekAtBar() {
+      musicxml.peek()
+    },
+
     // Free play's two switches, in the modebar: the click — strict mode's
     // engine — and a passage worked over and over, to the click (strict
     // mode's loop) or as the notes come (training, a bar at a time until a
@@ -1347,7 +1379,19 @@ export function midiApp() {
     // next under it — or, before a go, what to do. A part is null where there
     // is nothing to show.
     get board() {
+      if (this.mode === 'free') return this.byHeartBoard()
       return this.mode === 'strict' ? this.strictBoard() : this.trainingBoardParts()
+    },
+
+    // Free play has a band by heart only: what the switch does, and how many
+    // bars the run under way had to be shown.
+    byHeartBoard() {
+      return {
+        passage: this.peeks > 0 && { label: t('board.peeks'), value: String(this.peeks) },
+        goal: null,
+        call: null,
+        hint: t('board.byHeart'),
+      }
     },
 
     // A board with nothing on it but its hint — a strict run with no loop —

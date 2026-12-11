@@ -4,11 +4,11 @@
 // component spreads (app.js), as it does headerMenu(). It reads nothing of the
 // component's: each end hands over what the modal reports, through the show…
 // method made for it.
-import { t } from './i18n.js?v=816e7369ed1e'
-import { TWO_HANDS } from './hands.js?v=816e7369ed1e'
-import { withHands, passageText } from './utils.js?v=816e7369ed1e'
-import { CLEAN_RATE } from './tempoTrainer.js?v=816e7369ed1e'
-import { crotchetsPerMinute } from './noteLogAnalysis.js?v=816e7369ed1e'
+import { t } from './i18n.js?v=906a67156bf8'
+import { TWO_HANDS } from './hands.js?v=906a67156bf8'
+import { withHands, passageText } from './utils.js?v=906a67156bf8'
+import { CLEAN_RATE } from './tempoTrainer.js?v=906a67156bf8'
+import { crotchetsPerMinute } from './noteLogAnalysis.js?v=906a67156bf8'
 import {
   strictAccuracy,
   strictRunLabel,
@@ -20,7 +20,7 @@ import {
   runRecords,
   faultChips,
   resultCharts,
-} from './playthroughHistory.js?v=816e7369ed1e'
+} from './playthroughHistory.js?v=906a67156bf8'
 
 // `onOpen` runs as the modal opens.
 export function resultModal({ onOpen }) {
@@ -48,6 +48,8 @@ export function resultModal({ onOpen }) {
     // in the BPM strict mode counts in.
     resultFigureCaption: '',
     resultFaults: [],
+    // Whether the run was played by heart, which its title says.
+    resultByHeart: false,
     // What the run did for the piece's goals (goalNews in pieceGoals.js).
     resultGoalNews: null,
     resultHands: TWO_HANDS,
@@ -73,11 +75,15 @@ export function resultModal({ onOpen }) {
       this.resultFigureCaption = latest?.pace
         ? t('score.runTimeAtBpm', { bpm: crotchetsPerMinute(latest.pace) })
         : t('score.runTime')
+      // A free run's faults are where its wrong notes fell and, by heart,
+      // the bars it had to be shown again.
+      const where = (kind, bars = []) => bars.map((bar) => ({ kind, bar }))
       this.resultFaults = faultChips({
         run: latest,
         verdict,
-        faults: faults ?? (latest?.wrongMeasures ?? []).map((bar) => ({ kind: 'wrong', bar })),
+        faults: faults ?? [...where('wrong', latest?.wrongMeasures), ...where('peek', latest?.byHeart?.peeked)],
       })
+      this.resultByHeart = Boolean(latest?.byHeart)
       this.resultGoalNews = goalNews
       this.strictResult = verdict
       this.resultHands = latest?.hands ?? TWO_HANDS
@@ -135,8 +141,13 @@ export function resultModal({ onOpen }) {
         case 'trainer':        return t('score.resultTitleTrainer')
         case 'training':       return t('score.resultTitleTraining')
         case 'reinforcement':  return t('score.resultTitleReinforcement')
-        default:               return withHands(t(this.strictResult ? 'score.resultTitleStrict' : 'score.resultTitleScore'), this.resultHands)
+        default:               return withHands(t(this.runTitleKey()), this.resultHands)
       }
+    },
+
+    runTitleKey() {
+      if (this.strictResult) return 'score.resultTitleStrict'
+      return this.resultByHeart ? 'score.resultTitleByHeart' : 'score.resultTitleScore'
     },
 
     // A run in the ranking: its time or its hit rate, and what it got wrong.
