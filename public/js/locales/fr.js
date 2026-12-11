@@ -52,33 +52,6 @@ export default {
     right: 'main droite',
     left: 'main gauche',
   },
-  // The coach's sitting (coach.js): its steps as the board names them, what
-  // each asks for, and what the sitting came to.
-  coach: {
-    stepOf: 'Séance · étape {n} sur {of}',
-    step: {
-      cold: 'À froid',
-      drills: 'Chantiers',
-      control: 'Contrôle',
-    },
-    ask: {
-      cold: 'Jouez le morceau en entier, du début, sans vous arrêter : c’est la mesure du jour, et elle choisit les chantiers.',
-      control: 'Rejouez le morceau en entier : on le compare au passage à froid.',
-    },
-    skip: 'Passer',
-    skipTitle: 'Passer à l’étape suivante de la séance',
-    done: 'Séance terminée',
-    control: 'Après les chantiers',
-    axis: {
-      time: 'Temps',
-      wrongNotes: 'Fausses notes',
-      holes: 'Trous',
-    },
-    better: 'mieux',
-    worse: 'moins bien',
-    drills: 'Chantiers : {clean} tours sur {played} réussis du premier coup.',
-    noDrill: 'Pas de chantier mené à son terme.',
-  },
   // The band's board, between two goes at a passage (see en.js).
   board: {
     loop: 'Boucle',
@@ -324,13 +297,9 @@ export default {
     about: 'À propos',
     aboutTabs: { piece: 'Le morceau', composer: 'Le compositeur', practice: 'Le travailler' },
     aboutUnavailable: 'Cette fiche n’a pas pu être chargée.',
-    modeGroupAria: 'Mode de pratique',
-    modeFree: 'Libre',
     switchesAria: 'Réglages du jeu libre',
     metronome: 'Métronome',
     metronomeTitle: 'Jouer au clic : chaque note jugée sur le temps, après un décompte',
-    modeCoach: 'Coach',
-    modeCoachTitle: 'Une séance guidée : à froid, chantiers, contrôle',
     pause: 'Pause',
     start: 'Démarrer',
     resume: 'Reprendre',
@@ -556,7 +525,7 @@ export default {
       'Temps de travail, mesures retravaillées et passages joués en entier sont consignés dans un journal quotidien.',
     f4Title: 'Modes de travail',
     f4Body:
-      'Jeu libre, au métronome ou en boucle sur un passage, ou une séance menée par le coach : le morceau à froid, les passages qui accrochent, puis le morceau à nouveau.',
+      'Jeu libre, au métronome, en boucle sur un passage, ou les deux. Et les passages qui accrochent, repris main par main jusqu’au clic.',
     f5Title: 'Doigtés intégrés',
     f5Body:
       'Affichez et éditez les doigtés directement sur la partition, empilés dans l’ordre des notes pour les accords.',

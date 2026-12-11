@@ -48,10 +48,6 @@ export function resultModal({ onOpen }) {
     // in the BPM strict mode counts in.
     resultFigureCaption: '',
     resultFaults: [],
-    // A coached sitting's end (coachSummary in coach.js): its control run
-    // against its cold one, and its drills — over the control run's result,
-    // or alone when that run was passed.
-    resultCoach: null,
     // What the run did for the piece's goals (goalNews in pieceGoals.js).
     resultGoalNews: null,
     resultHands: TWO_HANDS,
@@ -66,7 +62,7 @@ export function resultModal({ onOpen }) {
     // `allPlaythroughs` comes most recent first (getAllPlaythroughs). A run to
     // the click comes with its verdict and the faults its engine noted, which
     // say where it went wrong better than its wrong measures do.
-    showScoreComplete(allPlaythroughs, goalNews = { earned: [], next: '' }, { verdict = null, faults = null, coach = null } = {}) {
+    showScoreComplete(allPlaythroughs, goalNews = { earned: [], next: '' }, { verdict = null, faults = null } = {}) {
       const [latest] = allPlaythroughs
       this.previousPlaythroughs = rankingOf(allPlaythroughs)
       this.resultCharts = resultCharts(this.previousPlaythroughs)
@@ -84,14 +80,8 @@ export function resultModal({ onOpen }) {
       })
       this.resultGoalNews = goalNews
       this.strictResult = verdict
-      this.resultCoach = coach
       this.resultHands = latest?.hands ?? TWO_HANDS
       this.openResultModal('run')
-    },
-
-    showCoachSummary(coach) {
-      this.resultCoach = coach
-      this.openResultModal('coach')
     },
 
     // A strict run started partway into the score.
@@ -125,7 +115,7 @@ export function resultModal({ onOpen }) {
       // The ranking is fastest-first and scrolls in its own column, so the run
       // that just ended can sit well below the fold. Bring it into view in
       // that column alone: scrolled into view, it took the modal down with it,
-      // past what sits over the ranking — a coached sitting's summary.
+      // past the run's figure and records over the ranking.
       this.$nextTick(() => {
         const row = document.querySelector('.pt-playthrough-table tr.is-current')
         const column = row?.closest('.pt-playthrough-scroll')
@@ -138,11 +128,9 @@ export function resultModal({ onOpen }) {
     closeResultModal() {
       this.showResultModal = false
       this.resultMode = null
-      this.resultCoach = null
     },
 
     resultTitle() {
-      if (this.resultCoach) return t('coach.done')
       switch (this.resultMode) {
         case 'trainer':        return t('score.resultTitleTrainer')
         case 'training':       return t('score.resultTitleTraining')

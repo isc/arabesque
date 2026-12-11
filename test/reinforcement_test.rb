@@ -17,8 +17,8 @@ class ReinforcementTest < CapybaraTestBase
     click_on 'Renforcer 1 passage'
     assert_training_mode_on
     assert_selector 'svg rect.fragment-range', count: 2
-    # No Boucle in a drill, and no Plaqué on a line: no sliver of an empty cluster.
-    assert_no_selector '.pt-context--training .pt-band-controls'
+    # The drill's way out, and no Plaqué on a line: no sliver of an empty cluster.
+    assert_selector '.pt-context--training .pt-band-controls', count: 1, text: 'Terminer'
 
     # The free session interrupted mid-piece is closed rather than stranded
     # with a null endedAt.
@@ -106,7 +106,8 @@ class ReinforcementTest < CapybaraTestBase
     click_on 'Renforcer 1 passage'
     assert_training_mode_on
 
-    click_on 'Libre'
+    click_on 'Terminer'
+    assert_selector 'button[data-switch="loop"][aria-pressed="false"]'
     enter_training_mode
 
     assert_selector '.pt-context--training', visible: true
