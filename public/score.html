@@ -159,6 +159,16 @@
           data-icon="loop"
           x-text="$t('score.loopBtn')"
         >Boucle</button>
+        <!-- The notes masked, whichever way the other two say to play
+             (byHeart in musicxml.js). -->
+        <button
+          data-switch="by-heart"
+          @click="toggleByHeart()"
+          :aria-pressed="byHeart"
+          :title="$t('score.byHeartTitle')"
+          data-icon="memory"
+          x-text="$t('score.byHeartBtn')"
+        >Par cœur</button>
       </div>
 
       <!-- Disabled for the length of a run rather than aborting it, like the
@@ -209,7 +219,7 @@
     <div
       class="pt-context"
       :class="mode === 'strict' ? 'pt-context--strict' : 'pt-context--training'"
-      x-show="(mode === 'strict' || currentMode === 'training') && !!osmdInstance"
+      x-show="(mode === 'strict' || currentMode === 'training' || byHeart) && !!osmdInstance"
       x-cloak
     >
       <!-- Everything strict mode is driven with lives here, next to what it
@@ -259,6 +269,17 @@
           <option value="graduated" x-text="$t('score.trainerGraduated')"></option>
           <option value="random" x-text="$t('score.trainerRandom')"></option>
         </select>
+      </div>
+      <!-- By heart, the bar under the cursor shown again when asked for — not
+           to the click, which waits for nobody. -->
+      <div class="pt-band-controls" x-show="byHeart && !keysToStrict">
+        <button
+          class="pt-band-button"
+          @click="peekAtBar()"
+          :title="$t('score.peekTitle')"
+          data-icon="peek"
+          x-text="$t('score.peekBtn')"
+        >Coup d’œil</button>
       </div>
       <!-- A reinforcement is left from its band: it holds the Boucle switch
            on, which nothing says would end it. -->

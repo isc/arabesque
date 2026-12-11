@@ -14,7 +14,7 @@ const model = {
 // attacks holding the run up 500 ms unless `lost` says otherwise.
 // Those listed in `missed` a run to the click missed, as noteLogAnalysis.js
 // files them: among its wrong keys, on an attack nothing struck.
-function traversal({ from = 0, to = 2, holes = [], wrong = [], missed = [], lost = {}, hands = 'right', training = false, blockChords = false } = {}) {
+function traversal({ from = 0, to = 2, holes = [], wrong = [], missed = [], lost = {}, hands = 'right', training = false, blockChords = false, byHeart = false } = {}) {
   const attacks = []
   const owed = [...wrong, ...missed]
   for (let bar = from; bar <= to; bar++) {
@@ -24,7 +24,7 @@ function traversal({ from = 0, to = 2, holes = [], wrong = [], missed = [], lost
       attacks.push({ sourceBar: bar, position, hole, faulted, missed: missed.includes(at), lost: hole || faulted ? (lost[at] ?? 500) : 0 })
     })
   }
-  return { attacks, wrong: owed.map((at) => ({ key: `m${at.replace(':', ':0:0:')}` })), hands, training, blockChords }
+  return { attacks, wrong: owed.map((at) => ({ key: `m${at.replace(':', ':0:0:')}` })), hands, training, blockChords, byHeart }
 }
 
 const offered = (traversals, options = {}) =>
@@ -121,6 +121,14 @@ describe('fragmentsToReinforce', () => {
     const chords = traversal({ training: true, blockChords: true })
     expect(offered([fumbled, chords, chords, chords])).toHaveLength(1)
     expect(offered([traversal({ holes: ['1:1'], blockChords: true })])).toEqual([])
+  })
+
+  // By heart, a stall is the memory failing, not the hands.
+  it('neither offers nor settles anything by what was played by heart', () => {
+    const fumbled = traversal({ holes: ['1:1'] })
+    const byHeart = traversal({ byHeart: true })
+    expect(offered([fumbled, byHeart, byHeart, byHeart])).toHaveLength(1)
+    expect(offered([traversal({ holes: ['1:1'], byHeart: true })])).toEqual([])
   })
 
   it('offers and ranks spots by the runs alone, what a drill fumbles adding nothing', () => {

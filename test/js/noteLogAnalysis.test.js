@@ -201,6 +201,12 @@ describe('traversals', () => {
     expect(runs[1].attacks.map((a) => [a.sourceBar, a.position])).toEqual([[0, 0], [0, 0.5], [1, 0], [1, 0.5]])
   })
 
+  // The switch thrown between the two bars of one run, which goes on.
+  it('reads what was played by heart as a traversal of its own', () => {
+    const runs = traversals(log([...played(500), [2200, 'y', null, -1, 1]]), model)
+    expect(runs.map((r) => [r.byHeart, r.attacks[0].sourceBar])).toEqual([[false, 0], [true, 1]])
+  })
+
   it('starts a new traversal where the player went back to repeat', () => {
     const once = played(500)
     const again = once.filter(([, , , b]) => b === 1).map(([at, ...rest]) => [at + 5000, ...rest])

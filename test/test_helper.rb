@@ -898,6 +898,21 @@ class CapybaraTestBase < Minitest::Test
     assert_selector 'svg g.vf-stavenote', count: expected_notes if expected_notes
   end
 
+  # Transitions dropped. The on-screen keyboard fades in, and under a parked
+  # clock that fade can sit at its first frame — opacity 0, which Capybara
+  # takes for not visible: with reduced motion it is there the moment x-show
+  # reveals it.
+  def reduce_motion
+    page.driver.browser.page.command('Emulation.setEmulatedMedia',
+                                     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  end
+
+  # The on-screen keyboard down the way x-show puts it, rather than merely not
+  # visible: a strip caught mid-fade would pass assert_no_selector.
+  def assert_keyboard_down
+    assert_selector '.pt-keyhint[style*="display: none"]', visible: :all
+  end
+
   # Helper to click on a measure in the score. One click area per engraved
   # measure, in score order, so a repeated measure is clicked by its number
   # whichever pass the playback sequence is on. A bar split across two systems

@@ -132,6 +132,13 @@ describe('faultChips', () => {
     expect(texts(chips)).toEqual(['2 wrong notes · bar 5', 'no holes'])
     expect(chips.map((chip) => chip.dot)).toEqual(['wrong', 'clean'])
   })
+
+  it('says how much of a run by heart came from memory, and which bars had to be shown', () => {
+    const run = { wrongNotes: 0, holes: 0, byHeart: { bars: 20, peeked: [2, 6] } }
+    const faults = [{ kind: 'peek', bar: 2 }, { kind: 'peek', bar: 6 }]
+    expect(texts(faultChips({ run, faults }))).toEqual(['no wrong note', 'no holes', '18 of 20 bars from memory · bars 3 and 7'])
+    expect(texts(faultChips({ run: { ...run, byHeart: { bars: 20, peeked: [] } } }))).toContain('no peek')
+  })
 })
 
 describe('the evolution charts', () => {
