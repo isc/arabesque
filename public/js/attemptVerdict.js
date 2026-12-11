@@ -25,12 +25,13 @@ import { capitalized } from './utils.js'
 // The order faults are told in, the one to fix first ahead: a wrong note is
 // learnt if it is not stopped, a hole is the hand looking for the next one,
 // and the click is the last thing worth chasing while the notes are not there.
-const FAULT_ORDER = ['wrong', 'missed', 'hole', 'late', 'early', 'released']
+const FAULT_ORDER = ['peek', 'wrong', 'missed', 'hole', 'late', 'early', 'released']
 
 // Bars named in a line before it gives up and counts the rest.
 const BARS_LISTED = 3
 
 const COUNT_KEYS = {
+  peek: 'verdict.peek',
   wrong: 'score.wrongNotes',
   missed: 'score.missedNotes',
   hole: 'score.holes',

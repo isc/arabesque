@@ -7,11 +7,7 @@ require_relative 'test_helper'
 # two-measures.xml is one whole note per bar, C4 then D4, right hand.
 class KeyboardHintTest < CapybaraTestBase
   def setup
-    # The strip fades in, and under a parked clock that fade can sit at its
-    # first frame — opacity 0, which Capybara takes for not visible. Reduced
-    # motion drops it: the strip is there the moment x-show reveals it.
-    page.driver.browser.page.command('Emulation.setEmulatedMedia',
-                                     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    reduce_motion
   end
 
   def test_wrong_keys_for_a_note_bring_the_keyboard_up_with_that_note_lit
@@ -209,12 +205,6 @@ class KeyboardHintTest < CapybaraTestBase
       advance_clock(100)
       assert_keyboard_down
     end
-  end
-
-  # Down the way x-show puts it, rather than merely not visible: a strip
-  # caught mid-fade would pass assert_no_selector.
-  def assert_keyboard_down
-    assert_selector '.pt-keyhint[style*="display: none"]', visible: :all
   end
 
   # However long the results are read, and after they are closed. Inside

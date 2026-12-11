@@ -174,3 +174,24 @@ describe('playthroughOf: holes', () => {
     expect(holesOf({}, {})).toBe(null)
   })
 })
+
+describe('playthroughOf: by heart', () => {
+  const byHeartOf = (...segments) => {
+    const { measures, endedAt } = buildMeasures(segments.map((attempt) => ({ dur: 1000, ...attempt })))
+    return playthroughOf({
+      id: 'run',
+      playthroughStartedAt: new Date(BASE).toISOString(),
+      completedAt: new Date(endedAt).toISOString(),
+      measures,
+    }).byHeart
+  }
+
+  it('counts the bars played and lists those shown again', () => {
+    expect(byHeartOf({ byHeart: true }, { byHeart: true, peeked: true }, { byHeart: true })).toEqual({ bars: 3, peeked: [1] })
+  })
+
+  it('says nothing of a run any bar of which was played with its notes in sight', () => {
+    expect(byHeartOf({ byHeart: true }, {})).toBe(null)
+    expect(byHeartOf({}, {})).toBe(null)
+  })
+})

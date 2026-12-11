@@ -384,7 +384,7 @@ async function showSession(player, id) {
     // Played in block chords, a beat at a time (musicxml.js): its attacks'
     // `#n` are those of the notes its beats start on. With one hand, as a
     // drill takes a passage on its way up (ladder.js), it says which.
-    const heading = `${clock(start)}  ${ONE_HAND[run.hands] ?? ''}${run.blockChords ? 'block chords  ' : ''}`
+    const heading = `${clock(start)}  ${ONE_HAND[run.hands] ?? ''}${run.blockChords ? 'block chords  ' : ''}${run.byHeart ? 'by heart  ' : ''}`
     // The tempo it held from its first attack to its last, which a drill
     // weighs a repetition by where it asks for one.
     const tempo = run.meanPace ? `crotchet ${crotchetsPerMinute(run.meanPace)}` : ''
