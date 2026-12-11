@@ -198,7 +198,7 @@ class LadderTest < CapybaraTestBase
     reinforce_bars(1..3)
     assert_hands right: true, left: false
 
-    click_on 'Libre'
+    click_on 'Terminer'
     assert_hands right: true, left: true, set_by_the_drill: false
     assert_no_selector '.pt-ladder__step'
     assert_no_selector '.pt-hand-left-out', visible: :all

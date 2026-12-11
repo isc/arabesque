@@ -80,7 +80,7 @@ class StrictPlaythroughTest < CapybaraTestBase
     # The verdict stays on the score to be read, but leaves with the mode.
     within('dialog.pt-result-dialog') { click_on 'Fermer' }
     assert_selector 'svg .vf-notehead.missed-note', count: 3
-    click_on 'Libre'
+    click_on 'Métronome'
     assert_no_selector 'svg .vf-notehead.missed-note'
   end
 
@@ -537,7 +537,7 @@ class StrictPlaythroughTest < CapybaraTestBase
 
   # Free play's two switches choose the engine: Métronome alone is a strict
   # run, Boucle alone training, both a strict loop — a passage picked carried
-  # from one to the other. Libre is both off.
+  # from one to the other. Both off is free play.
   def test_the_switches_carry_a_passage_to_the_click_and_back
     load_score('two-measures.xml', 2)
     enter_training_mode
@@ -554,7 +554,7 @@ class StrictPlaythroughTest < CapybaraTestBase
     assert_selector 'button[data-switch="metronome"][aria-pressed="false"]'
     assert_selector 'svg rect.measure-click-area.training-range', count: 2
 
-    click_on 'Libre'
+    click_on 'Boucle'
     assert_selector 'button[data-switch="loop"][aria-pressed="false"]'
     assert_no_selector 'svg rect.measure-click-area.training-range'
   end

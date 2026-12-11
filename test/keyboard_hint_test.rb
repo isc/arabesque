@@ -194,7 +194,7 @@ class KeyboardHintTest < CapybaraTestBase
     3.times { play_note('G4') }
     assert_no_selector '.pt-keyhint'
 
-    click_on 'Libre'
+    click_on 'Métronome'
     play_note('G4')
     assert_no_selector '.pt-keyhint'
   end
