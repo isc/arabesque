@@ -235,6 +235,14 @@ body { margin: 0; }
 section { margin-bottom: 1rem; }
 ::selection { background: color-mix(in srgb, var(--pt-accent) 25%, transparent); }
 
+/* Nothing in the app is text to select: a + pressed again and again, or held,
+   otherwise selects the words around it. What is written in stays selectable,
+   and so does what is read — the landing and prose pages, the notes on a
+   piece — save for the buttons there. Safari only knows the prefixed
+   property, so the two always go together (test/js/textSelection.test.js). */
+:root, button, [role="button"] { -webkit-user-select: none; user-select: none; }
+input, textarea, .pt-landing, .pt-prose, .pt-about { -webkit-user-select: text; user-select: text; }
+
 /* Typographic rhythm: one bottom margin, no top margin, so stacked blocks
    never collapse into each other unpredictably. */
 p, ul, ol, dl, table, details { margin: 0 0 1rem; }
@@ -279,7 +287,6 @@ a[role="button"] { display: inline-block; }
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  user-select: none;
   transition: background-color var(--pt-transition-fast), border-color var(--pt-transition-fast),
     color var(--pt-transition-fast), box-shadow var(--pt-transition-fast);
 }
@@ -1487,7 +1494,7 @@ a:hover { text-decoration: underline; }
 
 /* The support page's version line, tapped five times to show the previews:
    no double-tap zoom, no text selected on the way. */
-.pt-version-line { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pt-version-line { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 
 /* =============================================================================
    Data page (backup + account)
@@ -1592,7 +1599,7 @@ a:hover { text-decoration: underline; }
 .pt-library__table tbody tr { transition: background-color var(--pt-transition-fast); }
 .pt-library__table tbody tr:hover { background: var(--pt-surface-2); }
 .pt-th-right { text-align: right; }
-.pt-th-sort { cursor: pointer; user-select: none; }
+.pt-th-sort { cursor: pointer; }
 .pt-th-sort:hover { color: var(--pt-text); background: var(--pt-border); }
 .pt-th-sort:is([aria-sort="ascending"], [aria-sort="descending"]) { color: var(--pt-text); }
 .pt-library__table tbody td a:not(.pt-pill) { color: var(--pt-text); font-weight: 500; }
