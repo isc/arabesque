@@ -16,17 +16,17 @@
 // at the end. The book breaks its line inside bar 4, between "po" and "tu te
 // ba-"; here that is one bar, as its rhythm reads.
 //
-// "Promenons-nous dans les bois" is the exception among the twelve: the book keeps
-// it to C and D for a first lesson. It has the tune's real notes here, moved to
-// the same hand position from published scores in F (singing-bell.com,
+// "Promenons-nous dans les bois" is the one tune that is not the book's: the book
+// keeps it to C and D for a first lesson. It has the tune's real notes here, moved
+// to the same hand position from published scores in F (singing-bell.com,
 // ukulelepotato.com), the low G in the left hand and the rest in the right.
-// "Fais dodo" follows the song as it is sung: "Colas" starts on C, not on D,
-// and "Papa est en bas" climbs E F G like the lines around it. "Sur le pont
-// d'Avignon" steps up to D on "comme" in each line of its verse, which the book
-// keeps on C (French Wikipedia's score, Weckerlin's 1870 arrangement).
-// "J'ai du bon tabac" is the tune as it is sung too: "tabatière" falls F F E E,
-// "tu n'en auras pas" closes D E F G C, and each line of the refrain's second
-// half ends open on D.
+// Everywhere else the book has the tune as it is sung: a note that sounds wrong
+// here is a misreading until the page says otherwise (scripts/omr/README.md).
+//
+// The last bars of "Savez-vous planter les choux ?" have both hands on the treble
+// staff in the book, stems up for the right and down for the left. The left
+// hand's D E F# is written on its own staff here, which is how the app knows
+// whose notes they are.
 //
 // IMPORTANT: the order of this list is the file numbering — song 13 is
 // written to Chansons_13_…, and practice aggregates and fingerings are keyed
@@ -95,7 +95,7 @@ export const SONGS = [
     title: 'Sors, sors, escargot',
     time: '2/4',
     showTime: false,
-    rh: 'C4h-1 | R | C4q C4q | R | C4q C4q | R | C4q C4q | R | C4q C4q | D4q D4q | C4h | R | C4q-1 C4q | D4q D4q | C4h | R | C4q C4q | D4q D4q | C4h | R | C4q C4q | D4q D4q | C4h',
+    rh: 'C4h-1 | R | C4q C4q | R | C4q C4q | R | C4q C4q | R | C4q C4q | D4q D4q | C4h | R | C4q C4q | D4q D4q | C4h | R | C4q C4q | D4q D4q | C4h | R | C4q C4q | D4q D4q | C4h',
     lh: 'R | A3h-3 | R | A3h | R | A3q A3q | R | A3h | R | R | R | A3h | R | R | R | A3h | R | R | R | A3h | R | R | R',
   },
   {
@@ -112,7 +112,7 @@ export const SONGS = [
     time: '2/4',
     showTime: false,
     rh: 'R | R | D4q-2 D4q | R | R | R | D4q D4q | R | R | R | D4q D4q | R | R | R | D4q D4q | R',
-    lh: 'G3h-4 | A3q A3q | R | B3q-2 B3q | A3h | B3q B3q | R | B3h | G3h | A3q A3q | R | B3q B3q | A3h | B3q B3q | R | B3h',
+    lh: 'G3h-4 | A3q A3q | R | B3q-2 B3q | G3h | A3q A3q | R | B3h | G3h | A3q A3q | R | B3q B3q | G3h | A3q A3q | R | G3h',
   },
   {
     slug: 'fais-dodo',
@@ -126,8 +126,8 @@ export const SONGS = [
     title: 'Ah ! vous dirai-je, maman',
     time: '2/4',
     showTime: false,
-    rh: 'R | D4q-2 D4q | E4q E4q | D4h | R | R | R | R | D4q-2 D4q | C4q C4q | R | R | D4q-2 D4q | C4q C4q | R | R',
-    lh: 'G3q-4 G3q | R | R | R | C4q-1 C4q | B3q B3q | A3q A3q | G3h | R | R | B3q-2 B3q | B3q A3q | R | R | B3q B3q | A3h',
+    rh: 'R | D4q-2 D4q | E4q E4q | D4h | R | R | R | R | D4q-2 D4q | C4q C4q | R | R | D4q D4q | C4q C4q | R | R | R | D4q D4q | E4q E4q | D4h | R | R | R | R',
+    lh: 'G3q-4 G3q | R | R | R | C4q-1 C4q | B3q B3q | A3q A3q | G3h | R | R | B3q-2 B3q | B3q A3q | R | R | B3q B3q | A3h | G3q-4 G3q | R | R | R | C4q C4q | B3q B3q | A3q A3q | G3h',
   },
   {
     slug: 'joyeux-anniversaire',
@@ -135,7 +135,7 @@ export const SONGS = [
     time: '4/4',
     showTime: false,
     rh: 'R | R | R | R | rh D4h-2 | R | rh G4h-5 | E4h-3 C4h | R | F4q-4 F4q E4h | C4h D4h | C4w',
-    lh: 'G3q-4 G3q A3h | G3h C4h | B3w | G3q G3q A3h | G3h rh | C4w | G3q G3q rh | R | B3h-2 A3h | R | R | R',
+    lh: 'G3q-4 G3q A3h | G3h C4h | B3w | G3q G3q A3h | G3h rh | C4w | G3q-4 G3q rh | R | B3h-2 A3h | R | R | R',
   },
   {
     slug: 'sur-le-pont-d-avignon',
@@ -162,8 +162,8 @@ export const SONGS = [
     title: 'Savez-vous planter les choux ?',
     time: '4/4',
     showTime: true,
-    rh: 'rh B4q-3 B4q | A4q B4q G4h-1 | F#4q-2 G4q A4q A4q | G4q A4q B4q G4q | rh B4q-3 B4q | A4q B4q G4h | F#4q-2 G4q A4q A4q | D4+B4q-4 E4+G4q F#4+A4q rq | G4w',
-    lh: 'C4q-2 C4q rh | R | R | R | C4q C4q rh | R | R | R | R',
+    rh: 'rh | B4q-3 B4q A4q B4q | G4h-1 F#4q-2 G4q | A4q A4q G4q A4q | B4q G4q rh | B4q-3 B4q A4q B4q | G4h F#4q-2 G4q | A4q C5q-4 B4q A4q | G4w',
+    lh: 'D4q-2 D4q | R | R | R | rh D4q D4q | R | R | rq D4q-4 E4q F#4q | R',
   },
   {
     slug: 'j-ai-du-bon-tabac',
@@ -182,8 +182,8 @@ export const SONGS = [
     title: 'Le roi Dagobert',
     time: '3/4',
     showTime: true,
-    rh: 'E4q-3 | E4h D4q | D4h C4q | C4h. | C4h. | E4q F4q E4q | E4q C4q E4q | D4h. | rq C4q D4q | E4h-3 E4q | E4q F4q G4q | E4h D4q | D4q C4q D4q | D4h E4q | E4q E4q G4q | D4h. | rq rq E4q',
-    lh: 'E3q | E3h D3q | D3h C3q | C3h. | C3h. | E3q F3q E3q | E3q C3q E3q | D3h. | R | A2+E3h. | A2+E3h. | A2+E3h. | A2+E3h. | A2+E3h. | A2+E3h. | A2+E3h. | rq rq E3q',
+    rh: 'E4q-3 | E4h D4q | D4h C4q | C4h. | D4h. | E4q F4q E4q | D4q C4q D4q | C4h. | rq C4q D4q | E4h-3 E4q | E4q F4q G4q | D4h D4q | D4q C4q D4q | E4h E4q | E4q F4q G4q | D4h. | rq rq E4q',
+    lh: 'E3q | E3h D3q | D3h C3q | C3h. | D3h. | E3q F3q E3q | D3q C3q D3q | C3h. | R | C3+G3h. | C3+G3h. | C3+G3h. | C3+G3h. | C3+G3h. | C3+G3h. | C3+G3h. | rq rq E3q',
     repeatStart: 1,
     repeatEnd: 16,
     fine: 7,
