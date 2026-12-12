@@ -1,17 +1,10 @@
 ## Critical Rules
 
-**IMPORTANT:** Always open a PR to make changes, never commit directly to main.
+Always open a PR to make changes, never commit directly to main.
 
-**IMPORTANT:** When merging PRs, always use squash merge: `gh pr merge --squash`
+When merging PRs, always use squash merge: `gh pr merge --squash`
 
-**IMPORTANT:** Before committing and pushing a code change, run `/simplify`
-(a review on four angles: reuse, simplification, efficiency, altitude). Apply
-the findings that hold, skip the false positives, then commit. Skip the whole
-step for purely trivial changes — docs, this file, a version bump, an isolated
-typo fix. For a very short diff that only reflects code already reviewed, a
-self-review on the four angles is enough; no need to spawn the subagents again.
-
-**IMPORTANT:** When running tests, ALWAYS save output to temp file (never pipe to tail):
+When running tests, save the output to a temp file, never pipe it to `tail`:
 ```bash
 bundle exec rake test:parallel > tmp/test-output.txt 2>&1; cat tmp/test-output.txt
 ```
@@ -44,7 +37,7 @@ Commands go into a container that stays up between runs, one per checkout; the
 script header says why and what it costs. `--stop` drops them all, including
 ones left behind by worktrees that no longer exist.
 
-**IMPORTANT:** A new browser test is not done when it passes. Run it **at least
+A new browser test is not done when it passes. Run it **at least
 five times** — and once through the whole suite, where eight workers contend —
 before believing it. One green run is the single most common way a flake reaches
 `main` from here, because the run that proves the feature is also the run that
@@ -131,7 +124,7 @@ its PR merged under a player still on it — lands on production's same page
 
 ## Library
 
-**IMPORTANT:** After adding or removing a score (editing `public/data/scores.json`
+After adding or removing a score (editing `public/data/scores.json`
 and the file in `public/scores/`), regenerate the fingerprints so the score is
 findable by playing its opening notes on the MIDI keyboard, and record its bar
 count (a score removed takes `--accept <file>`, see below):
@@ -256,7 +249,7 @@ change, a fix the player would have noticed. Do NOT add per-score notation
 fixes, refactors, CI, lint, or purely technical changes. When in doubt, leave it
 out.
 
-**IMPORTANT:** Never edit `public/js/changelog.js` or `CHANGELOG` by hand. One
+Never edit `public/js/changelog.js` or `CHANGELOG` by hand. One
 entry is **one new file** in `changelog.d/`, named `YYYY-MM-DD-a-short-slug.md`
 for the day it is meant to ship, holding the item in both languages:
 
@@ -270,7 +263,7 @@ The strict-mode count-in can be seen. The band shows the beats of the count-in
 bar, the one sounding picked out.
 ```
 
-**IMPORTANT:** That length is the point of the example, not an accident. An
+That length is the point of the example, not an accident. An
 entry is read in a modal, one of forty, by someone who wants to know what
 changed — **a title sentence, then one or two sentences, and never more than
 320 characters per section**. Cut the justification, the implementation, the
@@ -387,15 +380,17 @@ Use the **Playwright CLI** (`@playwright/cli`, already a devDependency — binar
 console logs are written to disk under `.playwright-cli/` instead of being streamed into
 context (~4× fewer tokens), and the browser session persists between Bash commands.
 
-Pass `-s=<session>` to keep a named, persistent session across commands:
+Pass `-s=<session>` on every command, with a name of your own (your worktree's, for
+instance): two conversations using the same name drive the same browser tab, and one's
+`close` shuts the other's browser.
 
 ```bash
-playwright-cli -s=pt open http://localhost:4567/   # open + navigate
-playwright-cli -s=pt goto http://localhost:4567/score.html
-playwright-cli -s=pt snapshot                        # writes ref-annotated snapshot to disk
-playwright-cli -s=pt eval "() => document.title" --raw
-playwright-cli -s=pt click e15                       # interact via refs from the snapshot
-playwright-cli -s=pt close
+playwright-cli -s=<session> open http://localhost:4567/   # open + navigate
+playwright-cli -s=<session> goto http://localhost:4567/score.html
+playwright-cli -s=<session> snapshot                        # writes ref-annotated snapshot to disk
+playwright-cli -s=<session> eval "() => document.title" --raw
+playwright-cli -s=<session> click e15                       # interact via refs from the snapshot
+playwright-cli -s=<session> close
 ```
 
 `--raw` prints only the result value (no status banner). Run `playwright-cli --help` for the
