@@ -1,10 +1,5 @@
 [
   {
-    "number": 596,
-    "title": "CLAUDE.md: drop the /simplify copy, name Playwright sessions per conversation",
-    "slug": "claude-claude-md-cleanup"
-  },
-  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
