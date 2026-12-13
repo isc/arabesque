@@ -1,5 +1,10 @@
 [
   {
+    "number": 599,
+    "title": "Take the library's and the dialogs' height from percentages, not vh",
+    "slug": "fix-pwa-page-height"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
