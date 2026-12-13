@@ -81,11 +81,12 @@ export function initFingeringEditor({
     return (
       boxesByProximity({ x: e.clientX, y: e.clientY }, boxes, TOUCH_SLOP_PX)
         .map((index) => heads[index])
-        // A head OSMD drew for a note the score hides carries pointer-events="none"
-        // (see fixUpInvisibleNotes) and has no fingering entry of its own: hit
-        // testing by hand rather than by the browser, we have to skip it ourselves.
+        // Hit testing by hand rather than by the browser, we have to skip
+        // ourselves the heads it would: one OSMD drew for a note the score hides,
+        // which carries pointer-events="none" (see fixUpInvisibleNotes) and has no
+        // fingering entry of its own, and one masked by heart (styles.css).
         // Asked of the handful the finger reached, not of every head in the score.
-        .filter((head) => !head.closest('[pointer-events="none"]'))
+        .filter((head) => !head.closest('[pointer-events="none"]') && getComputedStyle(head).visibility !== 'hidden')
     )
   }
 
