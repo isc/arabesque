@@ -12,18 +12,18 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=30aba3216d90'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=30aba3216d90'
-import { placeChordFingerings } from './chordFingerings.js?v=30aba3216d90'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=30aba3216d90'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=30aba3216d90'
-import { recordError } from './errorLog.js?v=30aba3216d90'
-import { tempoRatioAt } from './playbackTiming.js?v=30aba3216d90'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=30aba3216d90'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=30aba3216d90'
-import { createSteadiness } from './steadiness.js?v=30aba3216d90'
-import { handsKey, handsOfKey } from './hands.js?v=30aba3216d90'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=30aba3216d90'
+} from './noteExtraction.js?v=688febfc3143'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=688febfc3143'
+import { placeChordFingerings } from './chordFingerings.js?v=688febfc3143'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=688febfc3143'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=688febfc3143'
+import { recordError } from './errorLog.js?v=688febfc3143'
+import { tempoRatioAt } from './playbackTiming.js?v=688febfc3143'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=688febfc3143'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=688febfc3143'
+import { createSteadiness } from './steadiness.js?v=688febfc3143'
+import { handsKey, handsOfKey } from './hands.js?v=688febfc3143'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=688febfc3143'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
@@ -173,23 +173,22 @@ const repetition = {
 // By heart: the notes masked (#score.is-by-heart, styles.css) for the piece
 // to be played from memory — a run, a passage, a drill. Where memory fails,
 // the bar under the cursor is shown again, a peek: after a blank — BLANK_MS
-// with no right note, past when the next one was due at the pace held — after
-// PEEK_WRONG_KEYS wrong keys tried for one note, or when asked for (peek). It
-// stays up until the cursor leaves the bar or its repetition is over, spoils
-// the repetition as a wrong note does, is told to the page (onPeek) and filed
-// with the bar's attempt (onMeasureCompleted): masking the score is the only
-// way the app has to witness what was played without it.
+// with no right note, past when the next one was due at the pace held — or when
+// asked for (peek). Wrong keys alone show nothing: two used to, which one slip
+// of both hands is, and in the C minor prelude most peeks came within a second
+// of the last right note, on a player already finding it again. It stays up
+// until the cursor leaves the bar or its repetition is over, spoils the
+// repetition as a wrong note does, is told to the page (onPeek) and filed with
+// the bar's attempt (onMeasureCompleted): masking the score is the only way the
+// app has to witness what was played without it.
 const BLANK_MS = 4000
-const PEEK_WRONG_KEYS = 2
 const BY_HEART = 'is-by-heart'
 const PEEKED = 'is-peeked'
 const byHeart = {
   on: false,
   // The bar shown again, as a playback index, or null.
   peeked: null,
-  // The wrong keys tried for the note owed since a right one.
-  wrongs: 0,
-  // The timer of the blank under way.
+  // The timer of the blank under way, or null.
   blank: null,
 }
 
@@ -1758,7 +1757,8 @@ function handleWrongNote(measureData, expectedNote, midiNote) {
   if (!attempt.open && runUnderway()) startAttempt(measureData)
   callbacks.onWrongNote?.(midiNote)
   flashWrongNote(expectedNote)
-  if (byHeart.on && ++byHeart.wrongs >= PEEK_WRONG_KEYS) peek()
+  // Looked for before any right note, the blank runs from the first key tried.
+  if (byHeart.on && byHeart.blank === null) startBlank()
 }
 
 // By heart on or off: the notes masked or not, nothing peeked at.
@@ -1766,7 +1766,7 @@ function setByHeart(on) {
   byHeart.on = on
   document.getElementById('score')?.classList.toggle(BY_HEART, on)
   forgetBlank()
-  forgetBar()
+  forgetPeek()
 }
 
 // The bar under the cursor shown again (byHeart).
@@ -1774,7 +1774,6 @@ function peek() {
   const measureData = measureUnderCursor()
   if (!byHeart.on || !measureData || byHeart.peeked === cursor.measureIndex) return
   byHeart.peeked = cursor.measureIndex
-  byHeart.wrongs = 0
   paintPeek()
   spoilRepetition()
   repetition.faults.push({ kind: 'peek', bar: measureData.sourceMeasureIndex })
@@ -1797,14 +1796,18 @@ function paintPeek() {
 // past when the next note was due — the rest of this note's value at the pace
 // held, which is not known before the second attack.
 function watchForBlank(measureData, position) {
-  forgetBlank()
-  byHeart.wrongs = 0
   if (!byHeart.on) return
   const next = firstGroupOf(pendingNotes())?.timestamp ?? measureData.measureIndex + measureData.duration
   const due = Math.max(0, next - measureData.measureIndex - position)
+  startBlank(due * (steadiness.meanPace ?? 0))
+}
+
+function startBlank(dueMs = 0) {
+  forgetBlank()
   byHeart.blank = setTimeout(() => {
+    byHeart.blank = null
     if (callbacks.askingForNotes?.() ?? true) peek()
-  }, BLANK_MS + due * (steadiness.meanPace ?? 0))
+  }, BLANK_MS + dueMs)
 }
 
 function forgetBlank() {
@@ -1812,20 +1815,18 @@ function forgetBlank() {
   byHeart.blank = null
 }
 
-// What by heart made of the bar under the cursor — its wrong keys, its peek
-// — let go, the cursor leaving it or the repetition starting over. Not the
-// blank under way, which runs from the last note played to the next one due,
-// in this bar or the one after.
-function forgetBar() {
-  byHeart.wrongs = 0
+// The peek at the bar under the cursor let go, the cursor leaving it or the
+// repetition starting over. Not the blank under way, which runs from the last
+// note played to the next one due, in this bar or the one after.
+function forgetPeek() {
   if (byHeart.peeked === null) return
   byHeart.peeked = null
   for (const group of document.querySelectorAll(`#score .${PEEKED}`)) group.classList.remove(PEEKED)
 }
 
-// The cursor onto bar `to`, leaving behind what by heart made of the last.
+// The cursor onto bar `to`, leaving behind the peek at the last.
 function moveCursor(to) {
-  if (to !== cursor.measureIndex) forgetBar()
+  if (to !== cursor.measureIndex) forgetPeek()
   cursor.measureIndex = to
   markCurrentMeasure()
 }
@@ -1837,7 +1838,7 @@ function startRepetition() {
   fumbled.clear()
   repetition.faults = []
   forgetBlank()
-  forgetBar()
+  forgetPeek()
 }
 
 // In training, the repetition under way can no longer fill its dot. Only the
