@@ -424,7 +424,7 @@
       </div>
 
       <!-- Score (full-bleed) -->
-      <section id="score" x-show="!!osmdInstance"></section>
+      <section id="score" :class="{ 'shows-current-bar': currentBarShown }" x-show="!!osmdInstance"></section>
       <!-- Room for the on-screen keyboard below, so the end of the score can
            still be scrolled clear of it. -->
       <div class="pt-keyhint-spacer" x-show="keyHintShown" x-cloak></div>

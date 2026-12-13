@@ -380,6 +380,12 @@ export function midiApp() {
     get keyHintContext() {
       return this.askingForNotes && !this.byHeart
     },
+    // By heart in free play, the bar under the cursor shaded: with no notes to
+    // light up, nothing else says where the player is. The other modes shade
+    // their passage, or move the green cursor.
+    get currentBarShown() {
+      return this.askingForNotes && this.byHeart && this.mode === 'free'
+    },
     get keyHintShown() {
       return this.keyHintVisible && this.keyHintContext
     },

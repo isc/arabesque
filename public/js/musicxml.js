@@ -1368,6 +1368,13 @@ function clearMeasureClasses(...classes) {
   }
 }
 
+// The bar under the cursor, wherever it moves and after a redraw: the page says
+// when it shows (currentBarShown in app.js).
+function markCurrentMeasure() {
+  clearMeasureClasses('current')
+  markMeasure(cursor.measureIndex, 'current')
+}
+
 // The fragment drilled, shaded over the notes it owes in the bars `first` to
 // `last`: a band per bar and system, as tall as the bar's rect there and as
 // wide as those noteheads reach. Drawn beside the bar's rect, and let through
@@ -1496,6 +1503,7 @@ function setupMeasureClickHandlers() {
     rects.forEach((rect) => group.appendChild(rect))
     svg.insertBefore(group, svg.firstChild)
   }
+  markCurrentMeasure()
 }
 
 function removeMeasureClickHandlers() {
@@ -1819,6 +1827,7 @@ function forgetBar() {
 function moveCursor(to) {
   if (to !== cursor.measureIndex) forgetBar()
   cursor.measureIndex = to
+  markCurrentMeasure()
 }
 
 // A repetition about to be played, or a run: its dot unspoiled.
