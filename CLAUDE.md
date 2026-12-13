@@ -488,3 +488,9 @@ committed.
   bordered control in a row of others is a `.pt-chip` — and each page's own
   rules follow under its banner. A font size is one of the `--pt-font-size-*`
   steps, never a new rem.
+- Never size a page or a full-screen box with `100vh`, `100dvh`, `svh` or
+  `lvh`, nor anything computed from them: in the app installed on Android,
+  Chrome counts the status bar in all of them, so the page runs 58–72px past
+  the screen and scrolls. Take the height from percentages — `height: 100%`
+  down from `<html>`, as the library does (`.pt-app-shell`), or, on a fixed
+  box or a dialog, a percentage of the viewport it is laid out in.
