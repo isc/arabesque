@@ -29,7 +29,7 @@ import { loadCatalog, fileUrl, isCollection } from './catalog.js'
 import { loadAbout } from './about.js'
 import { toggleBarExcerpt } from './scoreExcerpt.js'
 import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js'
-import { goalLines, goalNews, goalsHint, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js'
+import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js'
 import { firstPassIndexOf, runSize } from './noteExtraction.js'
 
 // What the strict and training bands say once a passage's first bar is picked
@@ -352,7 +352,7 @@ export function midiApp() {
     historyFigures: [],
     historyPieceStatus: null,
     statusLabel,
-    historyStatus: null,
+    historyQuests: [],
     historyGoals: [],
     goalsHint,
     measuresToReinforce: [],
@@ -1674,17 +1674,19 @@ export function midiApp() {
       // has no history to set anything against.
       const played = history.length > 0
       const size = runSize(musicxml.getAllNotes())
-      this.historyStatus = played ? statusProgress(aggregate, size.bars) : null
+      this.historyQuests = played ? [statusProgress(aggregate, size.bars), memoryProgress(aggregate, size.bars)].filter(Boolean) : []
       this.historyGoals = played ? goalLines(pieceGoals(runs, size)) : []
     },
 
     // A bar short of the next status, from the history: drilled on its own, in
     // training, where a clean pass of it counts — out of a reinforcement too.
     // Unlike a bar clicked on the score, it can be anywhere in the piece, so
-    // the page goes there.
-    async workOnBar(bar) {
+    // the page goes there. `byHeart` for a bar of the memory map, drilled with
+    // its notes masked: that is what counts there.
+    async workOnBar(bar, { byHeart = false } = {}) {
       this.showHistoryModal = false
       if (this.mode !== 'training') await this.enterMode('training')
+      if (byHeart && !this.byHeart) this.toggleByHeart()
       const index = firstPassIndexOf(musicxml.getAllNotes(), bar)
       this.setTrainingRange(index, index)
       musicxml.scrollToMeasure(this.trainingPassage.start)

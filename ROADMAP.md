@@ -80,7 +80,7 @@ dans le `CHANGELOG`.
   faire une note.
 
 - **Wishlist / statut « à venir »** — les statuts actuels (déchiffrage,
-  perfectionnement, répertoire) sont tous calculés à partir de la pratique. Il
+  perfectionnement, répertoire, par cœur) sont tous calculés à partir de la pratique. Il
   manque un statut *manuel* pour les morceaux qu'on prévoit d'apprendre — par
   exemple les prochains morceaux discutés avec la prof. Flag posé à la main
   depuis la bibliothèque, avec sa page de statut dédiée ; le morceau bascule en

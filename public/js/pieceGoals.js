@@ -11,13 +11,14 @@
 //
 // Pure — an aggregate and runs in, words out; the page holds what is on screen
 // (app.js, resultModal.js).
-import { nextStatus, statusRules } from './aggregates.js'
-import { byStartedAt, sessionDay } from './days.js'
+import { BY_HEART, nextStatus, statusRules } from './aggregates.js'
+import { byStartedAt, localDayKey, sessionDay } from './days.js'
+import { memoryDays } from './memory.js'
 import { TWO_HANDS } from './hands.js'
 import { t, tn } from './i18n.js'
 import { holesText, wrongNotesText } from './playthroughHistory.js'
 import { statusCriteria } from './statusCriteria.js'
-import { formatDuration } from './utils.js'
+import { formatDuration, statusLabel } from './utils.js'
 
 // How much of a run may go wrong for each star of a goal: its share of the
 // notes for accuracy, of the attacks for steadiness. Set against the runs played
@@ -38,16 +39,25 @@ export function pieceFigures(aggregate, practiceTimeMs) {
   ]
 }
 
-// Where a piece stands against the next status, null when there is none above
-// it: its rules, how far along each, and a map of the bars there are to play
-// (runSize in noteExtraction.js), the closest one short of the mark offered as
-// work while the bars are what is missing.
+// A rule of a status against the piece: its words, whether it is met, and how
+// far along.
+const ruleLine = ({ have, need }, text) => ({ text, done: have >= need, progress: `${have}/${need}` })
+
+// The rules of a status but its bars, each under its words: one the status
+// does not ask (statusCriteria has no word for it) is left out.
+const ruleLines = (rules, words) => Object.entries(rules).filter(([key]) => words[key]).map(([key, rule]) => ruleLine(rule, words[key]))
+
+// Where a piece stands against the next status earned by clean passes, null
+// when there is none above it: its rules, how far along each, and a map of the
+// bars there are to play (runSize in noteExtraction.js), the closest one short
+// of the mark offered as work while the bars are what is missing. Past
+// Répertoire the status above is earned from memory, and the map is another
+// (memoryProgress).
 export function statusProgress(aggregate, playableBars) {
   const status = aggregate && nextStatus(aggregate.status)
-  if (!status) return null
-  const { runs, days, bars } = statusRules(aggregate, status)
+  if (!status || status === BY_HEART) return null
+  const { bars, ...others } = statusRules(aggregate, status)
   const words = statusCriteria(status)
-  const rule = ({ have, need }, text) => ({ text, done: have >= need, progress: `${have}/${need}` })
 
   const map = playableBars.map((bar) => {
     const clean = aggregate.measures?.[bar]?.cleanAttempts ?? 0
@@ -59,18 +69,62 @@ export function statusProgress(aggregate, playableBars) {
       label: t('goals.barCell', { bar: bar + 1, clean, need: bars.times }),
     }
   })
-  const barsRule = rule(bars, words.bars)
+  const barsRule = ruleLine(bars, words.bars)
   const closest = barsRule.done ? null : map.filter((cell) => !cell.done).sort((a, b) => b.clean - a.clean || a.bar - b.bar)[0]
 
   return {
+    key: 'status',
     status,
     heading: words.heading,
     bars: barsRule,
     map,
-    rules: [rule(runs, words.runs), ...(words.days ? [rule(days, words.days)] : [])],
+    rules: ruleLines(others, words),
     closest: closest
       ? { bar: closest.bar, label: t('goals.workBar', { bar: closest.bar + 1, clean: closest.clean, need: bars.times }) }
       : null,
+    hint: closest ? t('goals.barsHint') : null,
+  }
+}
+
+// Where a piece stands against being known by heart, in the shape of
+// statusProgress: a map of its bars, each filling with the days it was played
+// from memory, those played so `today` marked, then the runs from memory. A bar
+// of it is worked from there with its notes masked. Null until a bar or a run
+// was played from memory, unless the piece is in Répertoire, where this is the
+// status above. Below it, Répertoire is one more rule on the list.
+export function memoryProgress(aggregate, playableBars, today = localDayKey(new Date())) {
+  const memory = aggregate?.memory
+  const begun = Boolean(memory) && (Object.keys(memory.bars).length > 0 || memory.runDays.length > 0)
+  const status = aggregate?.status
+  if (!begun && status !== 'repertoire' && status !== BY_HEART) return null
+  const { bars, repertoire, ...others } = statusRules(aggregate, BY_HEART)
+  const words = statusCriteria(BY_HEART)
+
+  const map = playableBars.map((bar) => {
+    const days = memoryDays(memory, bar)
+    const playedToday = days.includes(today)
+    return {
+      bar,
+      days: days.length,
+      done: days.length >= bars.times,
+      fill: Math.min(days.length / bars.times, 1),
+      today: playedToday,
+      label: t(playedToday ? 'goals.memoryCellToday' : 'goals.memoryCell', { bar: bar + 1, days: days.length, need: bars.times }),
+    }
+  })
+
+  return {
+    key: 'memory',
+    status: BY_HEART,
+    heading: status === BY_HEART ? statusLabel(BY_HEART) : words.heading,
+    bars: ruleLine(bars, words.bars),
+    map,
+    rules: [
+      ...ruleLines(others, words),
+      ...(repertoire.have ? [] : [ruleLine(repertoire, t('goals.memoryStatus', { status: statusLabel('repertoire') }))]),
+    ],
+    closest: null,
+    hint: t('goals.memoryHint'),
   }
 }
 

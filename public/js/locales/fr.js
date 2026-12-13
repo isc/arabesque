@@ -96,6 +96,7 @@ export default {
     dechiffrage: 'Déchiffrage',
     perfectionnement: 'Perfectionnement',
     repertoire: 'Répertoire',
+    parcoeur: 'Par cœur',
   },
   // Ce que sélectionne le filtre en cours, sous la liste filtrée de la
   // bibliothèque. Les nombres viennent des constantes que les règles elles-mêmes
@@ -111,6 +112,10 @@ export default {
     completedOne: 'La partition jouée en entier au moins une fois',
     completed: 'La partition jouée en entier au moins {n} fois',
     practiceDays: 'Travaillée sur au moins {n} jours différents',
+    // Par cœur, au-dessus de Répertoire (memory.js).
+    memoryBars: 'Chaque mesure jouée par cœur sans coup d’œil, fausse note ni trou, lors de {n} jours différents',
+    memoryRuns: '{n} jeux complets par cœur sans coup d’œil, lors de {n} jours différents',
+    memoryFirstRun: 'Dont un qui soit le premier jeu complet de sa journée',
   },
   // Ce que l'historique d'une partition et la fin d'un jeu disent de ce qu'elle
   // propose (pieceGoals.js). Les pourcentages viennent des constantes de ce
@@ -122,6 +127,11 @@ export default {
     barCell: 'Mesure {bar} : {clean}/{need}',
     workBar: 'Travailler la mesure {bar} ({clean}/{need})',
     barsHint: 'Une mesure compte jouée en entier, à deux mains : un passage renforcé sur une partie de mesure ne la fait pas avancer.',
+    // La carte de mémoire (memoryProgress).
+    memoryCell: 'Mesure {bar} : {days}/{need} jours par cœur',
+    memoryCellToday: 'Mesure {bar} : {days}/{need} jours par cœur, dont aujourd’hui',
+    memoryStatus: 'Le statut {status}',
+    memoryHint: 'Une mesure se remplit d’un tiers par jour où elle est jouée par cœur ; celles d’aujourd’hui sont soulignées. Touchez-en une pour la travailler en boucle, notes masquées.',
     title: 'Objectifs',
     hint: 'Sur un jeu complet à deux mains : ★ {one} %, ★★ {two} %, ★★★ {three} % de notes justes pour la justesse, de notes sans trou pour la régularité.',
     accuracy: 'Justesse',

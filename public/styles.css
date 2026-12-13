@@ -55,13 +55,15 @@
   --pt-accent-soft: #eef0fb;
   --pt-accent-strong: #1f2a6e;
 
-  /* Status colors (déchiffrage / perfectionnement / répertoire) */
+  /* Status colors (déchiffrage / perfectionnement / répertoire / par cœur) */
   --pt-status-dechiffrage: #3b82f6;
   --pt-status-dechiffrage-bg: #eff6ff;
   --pt-status-perfectionnement: #f59e0b;
   --pt-status-perfectionnement-bg: #fff7ed;
   --pt-status-repertoire: #16a34a;
   --pt-status-repertoire-bg: #ecfdf5;
+  --pt-status-parcoeur: #7c3aed;
+  --pt-status-parcoeur-bg: #f5f3ff;
 
   /* A piece's stars and best run */
   --pt-record: var(--pt-status-perfectionnement);
@@ -850,6 +852,7 @@ a:hover { text-decoration: underline; }
 .pt-pill--dechiffrage { background: var(--pt-status-dechiffrage-bg); color: var(--pt-status-dechiffrage); border-color: color-mix(in srgb, var(--pt-status-dechiffrage) 25%, transparent); }
 .pt-pill--perfectionnement { background: var(--pt-status-perfectionnement-bg); color: var(--pt-status-perfectionnement); border-color: color-mix(in srgb, var(--pt-status-perfectionnement) 25%, transparent); }
 .pt-pill--repertoire { background: var(--pt-status-repertoire-bg); color: var(--pt-status-repertoire); border-color: color-mix(in srgb, var(--pt-status-repertoire) 25%, transparent); }
+.pt-pill--parcoeur { background: var(--pt-status-parcoeur-bg); color: var(--pt-status-parcoeur); border-color: color-mix(in srgb, var(--pt-status-parcoeur) 25%, transparent); }
 .pt-pill.is-link:hover { filter: brightness(0.97); }
 
 /* --- Journal entries (journalEntries.js) -----------------------------------
@@ -1662,6 +1665,7 @@ html.pt-app-shell, html.pt-app-shell > body { height: 100%; }
 .pt-filter-pill[aria-pressed="true"][data-status="dechiffrage"] { background: var(--pt-status-dechiffrage); border-color: var(--pt-status-dechiffrage); }
 .pt-filter-pill[aria-pressed="true"][data-status="perfectionnement"] { background: var(--pt-status-perfectionnement); border-color: var(--pt-status-perfectionnement); }
 .pt-filter-pill[aria-pressed="true"][data-status="repertoire"] { background: var(--pt-status-repertoire); border-color: var(--pt-status-repertoire); }
+.pt-filter-pill[aria-pressed="true"][data-status="parcoeur"] { background: var(--pt-status-parcoeur); border-color: var(--pt-status-parcoeur); }
 .pt-filter-pill__count { opacity: 0.7; font-size: var(--pt-font-size-xs); }
 
 /* Narrow-screen tab bar. A phone has room for one of the two panes at a time;
@@ -2271,6 +2275,9 @@ dialog > article > footer {
 }
 .pt-barmap__bar:hover:not(:disabled) { border-color: var(--pt-accent); box-shadow: 0 0 0 1px var(--pt-accent); }
 .pt-barmap__bar.is-done { opacity: 1; cursor: default; border-color: var(--pt-quest); background: var(--pt-quest); }
+/* By heart, a bar played from memory today: underlined, darker on a bar known. */
+.pt-barmap__bar.is-today { box-shadow: inset 0 -3px 0 var(--pt-quest); }
+.pt-barmap__bar.is-today.is-done { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--pt-quest) 60%, var(--pt-text)); }
 
 .pt-goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--pt-space-3); }
 .pt-goal { gap: var(--pt-space-3); }
