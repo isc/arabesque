@@ -1,10 +1,5 @@
 [
   {
-    "number": 601,
-    "title": "By heart: show a bar after a blank only, not after two wrong keys",
-    "slug": "claude-by-heart-peek-on-blank"
-  },
-  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
