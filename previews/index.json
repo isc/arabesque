@@ -1,5 +1,10 @@
 [
   {
+    "number": 600,
+    "title": "By heart: shade the current bar, let no tap reach a masked note",
+    "slug": "claude-feedback-sent-ee3730"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
