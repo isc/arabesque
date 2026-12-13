@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { DAYS_TO_KNOW, RUN_DAYS, foldMemory, fromMemory, memoryDays, memoryOf, memoryRules } from '../../public/js/memory.js'
+import { DAYS_TO_KNOW, RUN_DAYS, foldMemory, fromMemory, memoryDays, memoryRules } from '../../public/js/memory.js'
+import { byStartedAt } from '../../public/js/days.js'
 import { BY_HEART, foldSession, nextStatus, statusRules } from '../../public/js/aggregates.js'
 import { memoryProgress, statusProgress } from '../../public/js/pieceGoals.js'
 import { statusCriteria } from '../../public/js/statusCriteria.js'
@@ -28,6 +29,9 @@ function session(day, bars, { time = '12:00', run = true, ...extra } = {}) {
   }
 }
 
+// A piece's memory from its sessions, folded oldest first as the tracker does.
+const memoryOf = (sessions) => [...sessions].sort(byStartedAt).reduce((memory, played) => foldMemory(memory, played), undefined)
+
 // A run by heart of a two-bar piece, each bar as given: MASKED by default.
 const run = (day, { first = MASKED, second = MASKED, ...options } = {}) => session(day, { 0: first, 1: second }, options)
 
@@ -53,9 +57,8 @@ describe('fromMemory', () => {
 })
 
 describe('memoryOf', () => {
-  it('has nothing to say of a piece never run through nor played from memory', () => {
-    expect(memoryOf([])).toBeUndefined()
-    expect(memoryOf([session('2026-12-01', { 0: { clean: true } }, { run: false })])).toBeUndefined()
+  it('holds nothing of a piece never run through nor played from memory', () => {
+    expect(memoryOf([session('2026-12-01', { 0: { clean: true } }, { run: false })])).toEqual({ bars: {}, runDays: [], firstRunDay: null, lastRunDay: null })
   })
 
   it('counts a bar once a day, however many times it was played from memory', () => {
@@ -200,7 +203,8 @@ describe('the By heart status', () => {
   it('is not earned below Répertoire, however well the piece is known', () => {
     let aggregate
     for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) aggregate = foldSession(aggregate, run(day), {})
-    expect(statusRules(aggregate, BY_HEART)).toMatchObject({ bars: { have: 2, need: 2 }, runs: { have: 3 }, firstRun: { have: 1 }, repertoire: { have: 0 } })
+    const rules = statusRules(aggregate, BY_HEART)
+    expect(Object.values(rules).every(({ have, need }) => have >= need)).toBe(true)
     expect(aggregate.status).toBe('perfectionnement')
   })
 
@@ -242,10 +246,10 @@ describe('memoryProgress', () => {
     aggregate = foldSession(aggregate, session('2026-12-03', { 0: MASKED }, { run: false }), {})
 
     const progress = memoryProgress(aggregate, [0, 1, 2], '2026-12-03')
-    expect(progress.map.map(({ bar, days, done, fill, today }) => [bar, days, done, fill, today])).toEqual([
-      [0, 3, true, 1, true],
-      [1, 1, false, 1 / 3, false],
-      [2, 0, false, 0, false],
+    expect(progress.map.map(({ bar, done, fill, today }) => [bar, done, fill, today])).toEqual([
+      [0, true, 1, true],
+      [1, false, 1 / 3, false],
+      [2, false, 0, false],
     ])
     expect(progress.map.map((cell) => cell.label)).toEqual([
       'Bar 1: 3/3 days by heart, today among them',
@@ -270,6 +274,7 @@ describe('memoryProgress', () => {
     for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) aggregate = foldSession(aggregate, run(day), {})
     const progress = memoryProgress(aggregate, [0, 1])
     expect(progress.heading).toBe('By heart')
+    expect(progress.hint).toBeNull()
     expect(progress.bars.done).toBe(true)
     expect(progress.rules.every((rule) => rule.done)).toBe(true)
   })

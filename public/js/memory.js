@@ -9,8 +9,8 @@
 // every session already played be read again by the new one
 // (AGGREGATES_VERSION). Pure: a memory and a session in, the memory out.
 import { TWO_HANDS, attemptHands } from './hands.js'
-import { byStartedAt, localDayKey, sessionDay } from './days.js'
-import { playthroughOf } from './practiceTime.js'
+import { localDayKey, sessionDay } from './days.js'
+import { holdsRun, playthroughOf } from './practiceTime.js'
 
 // A bar is known once played from memory on this many different days: a bar
 // looped until it comes out clean is in the fingers for ten minutes, and only
@@ -43,15 +43,17 @@ export function fromMemory(attempt) {
 // The run a session holds, if it went through the whole piece: the day it
 // started on, and whether it was played from memory — every bar of it masked,
 // both hands, none shown again. To the click nothing can be shown, and a run
-// counts with no note missed.
+// counts with no note missed. The run is only read where a bar was masked: a
+// replay walks years of sessions that have none.
 function runOf(session) {
-  if (!session.completedAt || !session.playthroughStartedAt) return null
-  const { hands, byHeart, strict } = playthroughOf(session)
-  return {
-    day: localDayKey(session.playthroughStartedAt),
-    fromMemory: hands === TWO_HANDS && Boolean(byHeart) && byHeart.peeked.length === 0 && !strict?.missed,
-  }
+  if (!holdsRun(session)) return null
+  return { day: localDayKey(session.playthroughStartedAt), fromMemory: masked(session) && runFromMemory(playthroughOf(session)) }
 }
+
+const masked = (session) => session.measures.some((measure) => measure.attempts.some((attempt) => attempt.byHeart))
+
+const runFromMemory = ({ hands, byHeart, strict }) =>
+  hands === TWO_HANDS && Boolean(byHeart) && byHeart.peeked.length === 0 && !strict?.missed
 
 // What an aggregate row keeps of it (`memory`): per bar, the days it was
 // played from memory, and the days the piece was run from memory — the latest
@@ -64,22 +66,18 @@ const emptyMemory = () => ({ bars: {}, runDays: [], firstRunDay: null, lastRunDa
 const withDay = (days = [], day, keep) => (days.includes(day) ? days : [...days, day].sort().slice(-keep))
 
 // Credits one ended session to a piece's memory — `memory` left out for a
-// piece that has none yet — and returns it, or nothing still when the session
-// says nothing of it. Sessions come oldest first, as the tracker folds them: a
-// run filed out of turn, after a later day's, is never its day's first.
-export function foldMemory(memory, session) {
-  const known = (session.measures ?? []).filter((measure) => (measure.attempts ?? []).some(fromMemory))
-  const run = runOf(session)
-  if (!memory && known.length === 0 && !run) return memory
-  memory ??= emptyMemory()
-
+// piece that has none yet — and returns it. Sessions come oldest first, as the
+// tracker folds them: a run filed out of turn, after a later day's, is never
+// its day's first.
+export function foldMemory(memory = emptyMemory(), session) {
   const day = sessionDay(session)
-  for (const { sourceMeasureIndex } of known) {
-    memory.bars[sourceMeasureIndex] = withDay(memory.bars[sourceMeasureIndex], day, DAYS_TO_KNOW)
+  for (const { sourceMeasureIndex, attempts } of session.measures) {
+    if (attempts.some(fromMemory)) memory.bars[sourceMeasureIndex] = withDay(memory.bars[sourceMeasureIndex], day, DAYS_TO_KNOW)
   }
 
+  const run = runOf(session)
   if (run) {
-    const first = !(memory.lastRunDay >= run.day)
+    const first = !memory.lastRunDay || run.day > memory.lastRunDay
     if (first) memory.lastRunDay = run.day
     if (run.fromMemory) {
       memory.runDays = withDay(memory.runDays, run.day, RUN_DAYS)
@@ -87,11 +85,6 @@ export function foldMemory(memory, session) {
     }
   }
   return memory
-}
-
-// A piece's memory from its sessions, in any order.
-export function memoryOf(sessions) {
-  return [...sessions].sort(byStartedAt).reduce(foldMemory, undefined)
 }
 
 // The days a bar was played from memory, up to DAYS_TO_KNOW of them.

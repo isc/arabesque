@@ -47,6 +47,9 @@ const ruleLine = ({ have, need }, text) => ({ text, done: have >= need, progress
 // does not ask (statusCriteria has no word for it) is left out.
 const ruleLines = (rules, words) => Object.entries(rules).filter(([key]) => words[key]).map(([key, rule]) => ruleLine(rule, words[key]))
 
+// A cell of a map of the piece: a bar, `have` of the `times` it takes.
+const barCell = (bar, have, times) => ({ bar, done: have >= times, fill: Math.min(have / times, 1) })
+
 // Where a piece stands against the next status earned by clean passes, null
 // when there is none above it: its rules, how far along each, and a map of the
 // bars there are to play (runSize in noteExtraction.js), the closest one short
@@ -61,13 +64,7 @@ export function statusProgress(aggregate, playableBars) {
 
   const map = playableBars.map((bar) => {
     const clean = aggregate.measures?.[bar]?.cleanAttempts ?? 0
-    return {
-      bar,
-      clean,
-      done: clean >= bars.times,
-      fill: Math.min(clean / bars.times, 1),
-      label: t('goals.barCell', { bar: bar + 1, clean, need: bars.times }),
-    }
+    return { ...barCell(bar, clean, bars.times), clean, label: t('goals.barCell', { bar: bar + 1, clean, need: bars.times }) }
   })
   const barsRule = ruleLine(bars, words.bars)
   const closest = barsRule.done ? null : map.filter((cell) => !cell.done).sort((a, b) => b.clean - a.clean || a.bar - b.bar)[0]
@@ -96,18 +93,16 @@ export function memoryProgress(aggregate, playableBars, today = localDayKey(new 
   const memory = aggregate?.memory
   const begun = Boolean(memory) && (Object.keys(memory.bars).length > 0 || memory.runDays.length > 0)
   const status = aggregate?.status
-  if (!begun && status !== 'repertoire' && status !== BY_HEART) return null
-  const { bars, repertoire, ...others } = statusRules(aggregate, BY_HEART)
+  const inRepertoire = status === 'repertoire' || status === BY_HEART
+  if (!begun && !inRepertoire) return null
+  const { bars, ...others } = statusRules(aggregate, BY_HEART)
   const words = statusCriteria(BY_HEART)
 
   const map = playableBars.map((bar) => {
     const days = memoryDays(memory, bar)
     const playedToday = days.includes(today)
     return {
-      bar,
-      days: days.length,
-      done: days.length >= bars.times,
-      fill: Math.min(days.length / bars.times, 1),
+      ...barCell(bar, days.length, bars.times),
       today: playedToday,
       label: t(playedToday ? 'goals.memoryCellToday' : 'goals.memoryCell', { bar: bar + 1, days: days.length, need: bars.times }),
     }
@@ -121,10 +116,12 @@ export function memoryProgress(aggregate, playableBars, today = localDayKey(new 
     map,
     rules: [
       ...ruleLines(others, words),
-      ...(repertoire.have ? [] : [ruleLine(repertoire, t('goals.memoryStatus', { status: statusLabel('repertoire') }))]),
+      ...(inRepertoire ? [] : [ruleLine({ have: 0, need: 1 }, t('goals.memoryStatus', { status: statusLabel('repertoire') }))]),
     ],
-    closest: null,
-    hint: t('goals.memoryHint'),
+    // What workOnBar takes a bar of this map with: its notes masked.
+    byHeart: true,
+    // How the map reads and what a tap does, while a bar is left to tap.
+    hint: map.every((cell) => cell.done) ? null : t('goals.memoryHint'),
   }
 }
 

@@ -62,8 +62,8 @@
   --pt-status-perfectionnement-bg: #fff7ed;
   --pt-status-repertoire: #16a34a;
   --pt-status-repertoire-bg: #ecfdf5;
-  --pt-status-parcoeur: #7c3aed;
-  --pt-status-parcoeur-bg: #f5f3ff;
+  --pt-status-parcoeur: #be185d;
+  --pt-status-parcoeur-bg: #fdf2f8;
 
   /* A piece's stars and best run */
   --pt-record: var(--pt-status-perfectionnement);

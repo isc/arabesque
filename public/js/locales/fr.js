@@ -131,7 +131,7 @@ export default {
     memoryCell: 'Mesure {bar} : {days}/{need} jours par cœur',
     memoryCellToday: 'Mesure {bar} : {days}/{need} jours par cœur, dont aujourd’hui',
     memoryStatus: 'Le statut {status}',
-    memoryHint: 'Une mesure se remplit d’un tiers par jour où elle est jouée par cœur ; celles d’aujourd’hui sont soulignées. Touchez-en une pour la travailler en boucle, notes masquées.',
+    memoryHint: 'Une mesure se remplit à chaque jour où elle est jouée par cœur ; celles d’aujourd’hui sont soulignées. Touchez-en une pour la travailler en boucle, notes masquées.',
     title: 'Objectifs',
     hint: 'Sur un jeu complet à deux mains : ★ {one} %, ★★ {two} %, ★★★ {three} % de notes justes pour la justesse, de notes sans trou pour la régularité.',
     accuracy: 'Justesse',

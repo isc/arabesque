@@ -147,9 +147,9 @@ class ByHeartTest < CapybaraTestBase
     wait_for_records('noteLogs', where: "record.e.startsWith('hy') && record.e.includes('k')")
   end
 
-  # The history's memory map, read off the sessions (memory.js): a bar fills by
-  # a third each day it was played from memory, a bar shown again that day
-  # stays where it was. Bar 1 is known, bar 2 a day short, and one of the three
+  # The history's memory map, read off the sessions (memory.js): a bar fills
+  # with each day it was played from memory, a bar shown again that day stays
+  # where it was. Bar 1 is known, bar 2 a day short, and one of the three
   # runs, with its peek, is no run from memory.
   def test_the_history_maps_each_bar_by_its_days_from_memory
     open_two_measures
@@ -204,27 +204,15 @@ class ByHeartTest < CapybaraTestBase
 
   private
 
-  # A finished run of the two-measure fixture played by heart `days_ago`, at
-  # noon UTC — the same day wherever the browser runs — its bars in `peeked`
-  # (source indices) shown again.
+  # A finished run of the two-measure fixture played by heart `days_ago`, its
+  # bars in `peeked` (source indices) shown again.
   def run_by_heart(days_ago, peeked: [])
-    day = Time.now.utc - (days_ago * 86_400)
-    started = Time.utc(day.year, day.month, day.day, 12)
-    attempts = [0, 1].map do |bar|
+    started = noon_days_ago(days_ago)
+    measures = [0, 1].map do |bar|
       attempt = { startedAt: (started + (bar * 5)).iso8601(3), durationMs: 4000, wrongNotes: 0, clean: true, hands: 'both', byHeart: true }
       { sourceMeasureIndex: bar, attempts: [peeked.include?(bar) ? attempt.merge(peeked: true) : attempt] }
     end
-    {
-      id: "by-heart-#{days_ago}",
-      scoreId: '/test-fixtures/two-measures.xml',
-      mode: 'free',
-      startedAt: started.iso8601(3),
-      endedAt: (started + 10).iso8601(3),
-      playthroughStartedAt: started.iso8601(3),
-      completedAt: (started + 10).iso8601(3),
-      totalMeasures: 2,
-      measures: attempts,
-    }
+    session_record("by-heart-#{days_ago}", 'free', started, 10_000, measures: measures)
   end
 
   # Has the app count the seeded sessions itself: a row stamped with other

@@ -1681,8 +1681,9 @@ export function midiApp() {
     // A bar short of the next status, from the history: drilled on its own, in
     // training, where a clean pass of it counts — out of a reinforcement too.
     // Unlike a bar clicked on the score, it can be anywhere in the piece, so
-    // the page goes there. `byHeart` for a bar of the memory map, drilled with
-    // its notes masked: that is what counts there.
+    // the page goes there. `byHeart`, as the memory map says of itself
+    // (memoryProgress), for a bar drilled with its notes masked: that is what
+    // counts there.
     async workOnBar(bar, { byHeart = false } = {}) {
       this.showHistoryModal = false
       if (this.mode !== 'training') await this.enterMode('training')

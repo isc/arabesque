@@ -1,6 +1,6 @@
 import { initMidi } from './midi.js'
 import { initPracticeTracker } from './practiceTracker.js'
-import { BY_HEART, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js'
+import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js'
 import { statusCriteria } from './statusCriteria.js'
 import { initStorage } from './storage.js'
 import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js'
@@ -16,7 +16,6 @@ import { recordError } from './errorLog.js'
 import { MIN_MATCH } from './fingerprints.js'
 import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js'
 
-const STATUS_ORDER = ['dechiffrage', 'perfectionnement', 'repertoire', BY_HEART]
 const STATUS_RANK = Object.fromEntries(STATUS_ORDER.map((s, i) => [s, i]))
 // Two weeks of journal: eight days dropped a Tuesday/Wednesday pair out of
 // sight after a single weekend, which reads as a hole in the history rather

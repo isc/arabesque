@@ -137,7 +137,7 @@ export default {
     memoryCell: 'Bar {bar}: {days}/{need} days by heart',
     memoryCellToday: 'Bar {bar}: {days}/{need} days by heart, today among them',
     memoryStatus: 'The {status} status',
-    memoryHint: 'A bar fills by a third each day it is played by heart; today’s are underlined. Tap one to loop it with its notes masked.',
+    memoryHint: 'A bar fills up with each day it is played by heart; today’s are underlined. Tap one to loop it with its notes masked.',
     title: 'Goals',
     hint: 'On a full run with both hands: ★ {one}%, ★★ {two}%, ★★★ {three}% of the notes right for accuracy, free of holes for steadiness.',
     accuracy: 'Accuracy',
