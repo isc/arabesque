@@ -2638,12 +2638,17 @@ svg .vf-notehead.wrong-note { animation: pt-wrong-note-flash 700ms; }
   cursor: pointer;
   rx: 4;
 }
-.measure-click-area:hover { fill: color-mix(in srgb, var(--pt-mode-training) 6%, transparent); }
+/* For a real pointer only: a tap leaves :hover on the bar tapped, which read as
+   a second bar under the cursor once the player had moved on. */
+@media (hover: hover) {
+  .measure-click-area:hover { fill: color-mix(in srgb, var(--pt-mode-training) 6%, transparent); }
+}
 /* The rest of the training passage, behind the measure under the cursor —
    listed first so `.selected` picks the stronger fill on the measure carrying
    both. Same two-tone reading as strict-range / strict-start below. */
 .measure-click-area.training-range { fill: color-mix(in srgb, var(--pt-mode-training) 8%, transparent); }
 .measure-click-area.selected,
+.shows-current-bar .measure-click-area.current,
 .fragment-range { fill: color-mix(in srgb, var(--pt-mode-training) 14%, transparent); }
 .fragment-range { pointer-events: none; }
 .measure-click-area.strict-start { fill: color-mix(in srgb, var(--pt-mode-strict) 14%, transparent); stroke: var(--pt-mode-strict); stroke-width: 2; }

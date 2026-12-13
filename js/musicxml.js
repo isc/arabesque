@@ -12,18 +12,18 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=6dc89a738a17'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=6dc89a738a17'
-import { placeChordFingerings } from './chordFingerings.js?v=6dc89a738a17'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=6dc89a738a17'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=6dc89a738a17'
-import { recordError } from './errorLog.js?v=6dc89a738a17'
-import { tempoRatioAt } from './playbackTiming.js?v=6dc89a738a17'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=6dc89a738a17'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=6dc89a738a17'
-import { createSteadiness } from './steadiness.js?v=6dc89a738a17'
-import { handsKey, handsOfKey } from './hands.js?v=6dc89a738a17'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=6dc89a738a17'
+} from './noteExtraction.js?v=30aba3216d90'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=30aba3216d90'
+import { placeChordFingerings } from './chordFingerings.js?v=30aba3216d90'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=30aba3216d90'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=30aba3216d90'
+import { recordError } from './errorLog.js?v=30aba3216d90'
+import { tempoRatioAt } from './playbackTiming.js?v=30aba3216d90'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=30aba3216d90'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=30aba3216d90'
+import { createSteadiness } from './steadiness.js?v=30aba3216d90'
+import { handsKey, handsOfKey } from './hands.js?v=30aba3216d90'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=30aba3216d90'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
@@ -1368,6 +1368,13 @@ function clearMeasureClasses(...classes) {
   }
 }
 
+// The bar under the cursor, wherever it moves and after a redraw: the page says
+// when it shows (currentBarShown in app.js).
+function markCurrentMeasure() {
+  clearMeasureClasses('current')
+  markMeasure(cursor.measureIndex, 'current')
+}
+
 // The fragment drilled, shaded over the notes it owes in the bars `first` to
 // `last`: a band per bar and system, as tall as the bar's rect there and as
 // wide as those noteheads reach. Drawn beside the bar's rect, and let through
@@ -1496,6 +1503,7 @@ function setupMeasureClickHandlers() {
     rects.forEach((rect) => group.appendChild(rect))
     svg.insertBefore(group, svg.firstChild)
   }
+  markCurrentMeasure()
 }
 
 function removeMeasureClickHandlers() {
@@ -1819,6 +1827,7 @@ function forgetBar() {
 function moveCursor(to) {
   if (to !== cursor.measureIndex) forgetBar()
   cursor.measureIndex = to
+  markCurrentMeasure()
 }
 
 // A repetition about to be played, or a run: its dot unspoiled.

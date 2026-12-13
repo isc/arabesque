@@ -1,4 +1,4 @@
-import { PLACEMENT } from './chordFingerings.js?v=6dc89a738a17'
+import { PLACEMENT } from './chordFingerings.js?v=30aba3216d90'
 
 // A fingertip is far wider than a notehead: engraved on an iPad a head is about
 // 12 px across, where a comfortable touch target is 44. Aiming one with a mouse
@@ -81,11 +81,12 @@ export function initFingeringEditor({
     return (
       boxesByProximity({ x: e.clientX, y: e.clientY }, boxes, TOUCH_SLOP_PX)
         .map((index) => heads[index])
-        // A head OSMD drew for a note the score hides carries pointer-events="none"
-        // (see fixUpInvisibleNotes) and has no fingering entry of its own: hit
-        // testing by hand rather than by the browser, we have to skip it ourselves.
+        // Hit testing by hand rather than by the browser, we have to skip
+        // ourselves the heads it would: one OSMD drew for a note the score hides,
+        // which carries pointer-events="none" (see fixUpInvisibleNotes) and has no
+        // fingering entry of its own, and one masked by heart (styles.css).
         // Asked of the handful the finger reached, not of every head in the score.
-        .filter((head) => !head.closest('[pointer-events="none"]'))
+        .filter((head) => !head.closest('[pointer-events="none"]') && getComputedStyle(head).visibility !== 'hidden')
     )
   }
 
