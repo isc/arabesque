@@ -22,20 +22,19 @@ class ByHeartTest < CapybaraTestBase
     assert_selector '#score .vf-notehead', count: 2
   end
 
-  # Two wrong keys for one note show its bar, and the on-screen keyboard,
-  # which three would bring up otherwise, stays down: it would name the notes.
-  def test_two_wrong_keys_show_the_bar_and_count_a_peek
+  # Wrong keys alone show nothing, however many: the player may be about to find
+  # the note. The bar shows once they have looked for it long enough. And the
+  # on-screen keyboard, which three would bring up otherwise, stays down: it
+  # would name the notes.
+  def test_wrong_keys_show_the_bar_only_after_a_blank
     open_two_measures
     click_on 'Par cœur'
     with_clock_control do
-      play_note('E4')
-      advance_clock(100)
+      %w[E4 F4 G4].each { |note| play_note(note) }
+      advance_clock(3500)
       assert_no_selector '#score .vf-notehead'
 
-      play_note('F4')
-      play_note('G4')
-      # Alpine reveals from a timer of its own.
-      advance_clock(100)
+      advance_clock(1000)
       assert_selector '#score .vf-notehead', count: 1
       assert_selector '[data-testid=board-passage]', text: /coups d’œil\s*1/i
       assert_keyboard_down
@@ -64,19 +63,19 @@ class ByHeartTest < CapybaraTestBase
     end
   end
 
-  # The wrong keys tried in one bar count for nothing in the next.
-  def test_moving_to_another_bar_starts_the_wrong_keys_over
+  # The time spent looking in one bar counts for nothing in the next.
+  def test_moving_to_another_bar_starts_the_blank_over
     open_two_measures
     click_on 'Par cœur'
     with_clock_control do
       play_note('E4')
+      advance_clock(3000)
       click_measure(2)
       play_note('E4')
-      advance_clock(100)
+      advance_clock(3000)
       assert_no_selector '#score .vf-notehead'
 
-      play_note('F4')
-      advance_clock(100)
+      advance_clock(1500)
       assert_selector '#score .vf-notehead', count: 1
     end
   end
