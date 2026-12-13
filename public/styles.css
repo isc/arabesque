@@ -1614,8 +1614,13 @@ a:hover { text-decoration: underline; }
 /* Library uses an app-shell layout: the page fills the viewport and never
    scrolls itself; only the sidebar and the table list scroll, each within
    their own column. The chrome (header + filters + focus) is laid out
-   above the grid as a flex item, so it doesn't need sticky positioning. */
-.pt-library-page { height: 100dvh; --pt-page-max: none; padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
+   above the grid as a flex item, so it doesn't need sticky positioning.
+   Its height comes down from <html> in percentages, never from 100vh or
+   100dvh: in the app installed on Android, Chrome counts the status bar in
+   every viewport unit, svh and lvh included, so a page that tall ran 58-72px
+   past the screen and scrolled. */
+html.pt-app-shell, html.pt-app-shell > body { height: 100%; }
+.pt-library-page { height: 100%; --pt-page-max: none; padding-bottom: 0; display: flex; flex-direction: column; overflow: hidden; }
 
 .pt-library-chrome {
   flex: 0 0 auto;
@@ -2024,7 +2029,11 @@ dialog > article {
   background: var(--pt-bg-elevated);
   box-shadow: var(--pt-shadow-xl);
   width: 100%;
-  max-height: calc(100vh - 64px);
+  /* 32px clear of the screen's top and bottom: the dialog's padding, then as
+     much again. A percentage of the dialog, which fills the viewport, rather
+     than 100vh, which in the app installed on Android counts the status bar
+     too (Library, above). */
+  max-height: calc(100% - 2 * var(--pt-space-4));
   overflow-y: auto;
 }
 /* A card that wraps its content in .pt-modal-body scrolls that body rather
@@ -2197,8 +2206,9 @@ dialog > article > footer {
    (scoreExcerpt.js), on the white of the sheet. */
 /* One height whatever the tab shows or the extracts unfolded: the dialog
    centres its card, so a card that grew or shrank would move its header and
-   tabs under the pointer. */
-.pt-about-dialog > article { height: min(100vh - 64px, 900px); }
+   tabs under the pointer. The card's max-height (dialog > article) keeps it on
+   a shorter screen. */
+.pt-about-dialog > article { height: 900px; }
 .pt-about-dialog .pt-segmented { align-self: flex-start; margin-bottom: var(--pt-space-4); }
 .pt-about { line-height: 1.55; }
 .pt-about p { margin: 0 0 var(--pt-space-3); }
