@@ -11,13 +11,14 @@
 //
 // Pure — an aggregate and runs in, words out; the page holds what is on screen
 // (app.js, resultModal.js).
-import { nextStatus, statusRules } from './aggregates.js?v=688febfc3143'
-import { byStartedAt, sessionDay } from './days.js?v=688febfc3143'
-import { TWO_HANDS } from './hands.js?v=688febfc3143'
-import { t, tn } from './i18n.js?v=688febfc3143'
-import { holesText, wrongNotesText } from './playthroughHistory.js?v=688febfc3143'
-import { statusCriteria } from './statusCriteria.js?v=688febfc3143'
-import { formatDuration } from './utils.js?v=688febfc3143'
+import { BY_HEART, nextStatus, statusRules } from './aggregates.js?v=c4b1dd138cb1'
+import { byStartedAt, localDayKey, sessionDay } from './days.js?v=c4b1dd138cb1'
+import { memoryDays } from './memory.js?v=c4b1dd138cb1'
+import { TWO_HANDS } from './hands.js?v=c4b1dd138cb1'
+import { t, tn } from './i18n.js?v=c4b1dd138cb1'
+import { holesText, wrongNotesText } from './playthroughHistory.js?v=c4b1dd138cb1'
+import { statusCriteria } from './statusCriteria.js?v=c4b1dd138cb1'
+import { formatDuration, statusLabel } from './utils.js?v=c4b1dd138cb1'
 
 // How much of a run may go wrong for each star of a goal: its share of the
 // notes for accuracy, of the attacks for steadiness. Set against the runs played
@@ -38,39 +39,91 @@ export function pieceFigures(aggregate, practiceTimeMs) {
   ]
 }
 
-// Where a piece stands against the next status, null when there is none above
-// it: its rules, how far along each, and a map of the bars there are to play
-// (runSize in noteExtraction.js), the closest one short of the mark offered as
-// work while the bars are what is missing.
+// A rule of a status against the piece: its words, whether it is met, and how
+// far along.
+const ruleLine = ({ have, need }, text) => ({ text, done: have >= need, progress: `${have}/${need}` })
+
+// The rules of a status but its bars, each under its words: one the status
+// does not ask (statusCriteria has no word for it) is left out.
+const ruleLines = (rules, words) => Object.entries(rules).filter(([key]) => words[key]).map(([key, rule]) => ruleLine(rule, words[key]))
+
+// A cell of a map of the piece: a bar, `have` of the `times` it takes.
+const barCell = (bar, have, times) => ({ bar, done: have >= times, fill: Math.min(have / times, 1) })
+
+// Where a piece stands against the next status earned by clean passes, null
+// when there is none above it: its rules, how far along each, and a map of the
+// bars there are to play (runSize in noteExtraction.js), the closest one short
+// of the mark offered as work while the bars are what is missing. Past
+// Répertoire the status above is earned from memory, and the map is another
+// (memoryProgress).
 export function statusProgress(aggregate, playableBars) {
   const status = aggregate && nextStatus(aggregate.status)
-  if (!status) return null
-  const { runs, days, bars } = statusRules(aggregate, status)
+  if (!status || status === BY_HEART) return null
+  const { bars, ...others } = statusRules(aggregate, status)
   const words = statusCriteria(status)
-  const rule = ({ have, need }, text) => ({ text, done: have >= need, progress: `${have}/${need}` })
 
   const map = playableBars.map((bar) => {
     const clean = aggregate.measures?.[bar]?.cleanAttempts ?? 0
-    return {
-      bar,
-      clean,
-      done: clean >= bars.times,
-      fill: Math.min(clean / bars.times, 1),
-      label: t('goals.barCell', { bar: bar + 1, clean, need: bars.times }),
-    }
+    return { ...barCell(bar, clean, bars.times), clean, label: t('goals.barCell', { bar: bar + 1, clean, need: bars.times }) }
   })
-  const barsRule = rule(bars, words.bars)
+  const barsRule = ruleLine(bars, words.bars)
   const closest = barsRule.done ? null : map.filter((cell) => !cell.done).sort((a, b) => b.clean - a.clean || a.bar - b.bar)[0]
 
   return {
+    key: 'status',
     status,
     heading: words.heading,
     bars: barsRule,
     map,
-    rules: [rule(runs, words.runs), ...(words.days ? [rule(days, words.days)] : [])],
+    rules: ruleLines(others, words),
     closest: closest
       ? { bar: closest.bar, label: t('goals.workBar', { bar: closest.bar + 1, clean: closest.clean, need: bars.times }) }
       : null,
+    hint: closest ? t('goals.barsHint') : null,
+  }
+}
+
+// Where a piece stands against being known by heart, in the shape of
+// statusProgress: a map of its bars, each filling with the days it was played
+// from memory, those played so `today` marked, then the runs from memory. A bar
+// of it is worked from there with its notes masked. Null until a bar or a run
+// was played from memory, unless the piece is in Répertoire, where this is the
+// status above, and null again once the piece is known by heart: as with
+// statusProgress, a status reached has nothing left to show. Below Répertoire,
+// that status is one more rule on the list.
+export function memoryProgress(aggregate, playableBars, today = localDayKey(new Date())) {
+  const memory = aggregate?.memory
+  const begun = Boolean(memory) && (Object.keys(memory.bars).length > 0 || memory.runDays.length > 0)
+  const status = aggregate?.status
+  const inRepertoire = status === 'repertoire'
+  if (status === BY_HEART || (!begun && !inRepertoire)) return null
+  const { bars, ...others } = statusRules(aggregate, BY_HEART)
+  const words = statusCriteria(BY_HEART)
+
+  const map = playableBars.map((bar) => {
+    const days = memoryDays(memory, bar)
+    const playedToday = days.includes(today)
+    return {
+      ...barCell(bar, days.length, bars.times),
+      today: playedToday,
+      label: t(playedToday ? 'goals.memoryCellToday' : 'goals.memoryCell', { bar: bar + 1, days: days.length, need: bars.times }),
+    }
+  })
+
+  return {
+    key: 'memory',
+    status: BY_HEART,
+    heading: words.heading,
+    bars: ruleLine(bars, words.bars),
+    map,
+    rules: [
+      ...ruleLines(others, words),
+      ...(inRepertoire ? [] : [ruleLine({ have: 0, need: 1 }, t('goals.memoryStatus', { status: statusLabel('repertoire') }))]),
+    ],
+    // What workOnBar takes a bar of this map with: its notes masked.
+    byHeart: true,
+    // How the map reads and what a tap does, while a bar is left to tap.
+    hint: map.every((cell) => cell.done) ? null : t('goals.memoryHint'),
   }
 }
 

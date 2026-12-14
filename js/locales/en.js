@@ -103,6 +103,7 @@ export default {
     dechiffrage: 'Sight-reading',
     perfectionnement: 'Refining',
     repertoire: 'Repertoire',
+    parcoeur: 'By heart',
   },
   // What the current filter selects, shown under the filtered library list.
   // The numbers come from the constants the rules themselves judge by:
@@ -118,6 +119,10 @@ export default {
     completedOne: 'The piece played through in full at least once',
     completed: 'The piece played through in full at least {n} times',
     practiceDays: 'Practised on at least {n} different days',
+    // By heart, above Repertoire (memory.js).
+    memoryBars: 'Every bar played by heart with no peek, wrong note or hole, on {n} different days',
+    memoryRuns: '{n} full runs by heart without a peek, on {n} different days',
+    memoryFirstRun: 'One of them the first full run of its day',
   },
   // What a score's history and the end of a run say the piece offers
   // (pieceGoals.js). The percentages come from that module's constants.
@@ -128,6 +133,11 @@ export default {
     barCell: 'Bar {bar}: {clean}/{need}',
     workBar: 'Work on bar {bar} ({clean}/{need})',
     barsHint: 'A bar counts when played whole with both hands: reinforcing part of a bar does not move it on.',
+    // The memory map (memoryProgress).
+    memoryCell: 'Bar {bar}: {days}/{need} days by heart',
+    memoryCellToday: 'Bar {bar}: {days}/{need} days by heart, today among them',
+    memoryStatus: 'The {status} status',
+    memoryHint: 'A bar fills up with each day it is played by heart; today’s are underlined. Tap one to loop it with its notes masked.',
     title: 'Goals',
     hint: 'On a full run with both hands: ★ {one}%, ★★ {two}%, ★★★ {three}% of the notes right for accuracy, free of holes for steadiness.',
     accuracy: 'Accuracy',

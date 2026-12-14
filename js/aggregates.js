@@ -2,9 +2,10 @@
 // time, practice days, runs played in full, each bar's clean passes — and the
 // status the library shows for it. Pure: a row and a session in, the row out;
 // the tracker reads and writes the rows (practiceTracker.js).
-import { TWO_HANDS, attemptHands } from './hands.js?v=688febfc3143'
-import { sessionDay } from './days.js?v=688febfc3143'
-import { computeSessionDuration, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=688febfc3143'
+import { TWO_HANDS, attemptHands } from './hands.js?v=c4b1dd138cb1'
+import { sessionDay } from './days.js?v=c4b1dd138cb1'
+import { computeSessionDuration, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=c4b1dd138cb1'
+import { foldMemory, memoryRules } from './memory.js?v=c4b1dd138cb1'
 
 // The rules an aggregate row was counted by, stamped on the row. An aggregate
 // is derived once, when a session ends, and then kept — so changing what it
@@ -13,7 +14,9 @@ import { computeSessionDuration, getLastMeasureEndTime, playedInFull } from './p
 // that carries another number, on every device.
 //   2 — a bar's clean passes count both hands only
 //   3 — a practice day is the player's own day, not the UTC date (days.js)
-export const AGGREGATES_VERSION = 3
+//   4 — a row keeps what was played from memory (memory.js), for the status
+//       above Répertoire
+export const AGGREGATES_VERSION = 4
 
 // What a score has to clear to earn each status, from the lowest up, read by
 // statusRules() below and by the library, which spells the same numbers out to
@@ -27,18 +30,27 @@ export const STATUS_THRESHOLDS = {
   repertoire: { cleanAttempts: 10, measureRatio: 1, practiceDays: 3, timesCompleted: 10 },
 }
 
+// The status above those: the piece known by heart. Earned by what was played
+// with the notes masked (memory.js), on top of Répertoire.
+export const BY_HEART = 'parcoeur'
+
+// The statuses, from the lowest up: the one ladder the rules climb and the
+// library sorts and filters by.
+export const STATUSES = ['dechiffrage', ...Object.keys(STATUS_THRESHOLDS), BY_HEART]
+
 // The status worth working for above `status`, null at the top. Below the first
 // of them, or with none yet, that first one: the floor under Déchiffrage is a
 // matter of a minute's playing.
-const EARNED_BY_RULES = Object.keys(STATUS_THRESHOLDS)
+const EARNED_BY_RULES = STATUSES.slice(1)
 export const nextStatus = (status) => EARNED_BY_RULES[EARNED_BY_RULES.indexOf(status) + 1] ?? null
 
 // How far a piece is along each rule of `status`, `have` against `need`: what
 // computeScoreStatus() grades by and a score's history shows (pieceGoals.js).
-// `bars` also says how many clean passes each asks. Over the bars the row holds,
-// one at least: a bar with nothing to play never gets one, and cannot be asked
-// of the player.
+// `bars` also says how many clean passes each asks — by heart, how many days
+// from memory. Over the bars the row holds, one at least: a bar with nothing to
+// play never gets one, and cannot be asked of the player.
 export function statusRules(aggregate, status) {
+  if (status === BY_HEART) return memoryRules(aggregate.memory, Object.keys(aggregate.measures ?? {}))
   const { cleanAttempts, measureRatio, practiceDays = 0, timesCompleted } = STATUS_THRESHOLDS[status]
   return {
     runs: { have: aggregate.timesCompleted || 0, need: timesCompleted },
@@ -170,17 +182,21 @@ export function foldSession(aggregate, session, meta) {
         : 0
   }
 
+  aggregate.memory = foldMemory(aggregate.memory, session)
+
   aggregate.status = computeScoreStatus(aggregate)
   return aggregate
 }
 
+// The highest rung reached, each standing on the one below: By heart is a
+// piece in Répertoire that is also known from memory. The bottom rung is the
+// only one the floor can bite: those above it ask for whole playthroughs,
+// which cannot be had in under a minute anyway.
 function computeScoreStatus(aggregate) {
-  const meets = (status) => Object.values(statusRules(aggregate, status)).every(({ have, need }) => have >= need)
-
-  if (meets('repertoire')) return 'repertoire'
-  if (meets('perfectionnement')) return 'perfectionnement'
-
-  // The bottom rung is the only one the floor can bite: the two above it ask
-  // for whole playthroughs, which cannot be had in under a minute anyway.
-  return hasMinimumPractice(aggregate) ? 'dechiffrage' : null
+  let status = hasMinimumPractice(aggregate) ? STATUSES[0] : null
+  for (const rung of EARNED_BY_RULES) {
+    if (!Object.values(statusRules(aggregate, rung)).every(({ have, need }) => have >= need)) break
+    status = rung
+  }
+  return status
 }

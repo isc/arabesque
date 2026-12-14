@@ -1,22 +1,21 @@
-import { initMidi } from './midi.js?v=688febfc3143'
-import { initPracticeTracker } from './practiceTracker.js?v=688febfc3143'
-import { STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js?v=688febfc3143'
-import { statusCriteria } from './statusCriteria.js?v=688febfc3143'
-import { initStorage } from './storage.js?v=688febfc3143'
-import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js?v=688febfc3143'
-import { journalEntryHelpers } from './journalEntries.js?v=688febfc3143'
-import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js?v=688febfc3143'
-import { headerMenu } from './headerMenu.js?v=688febfc3143'
-import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js?v=688febfc3143'
-import { initAutoSync } from './autoSync.js?v=688febfc3143'
-import { onDayChange } from './dayRollover.js?v=688febfc3143'
-import { daysBetween } from './days.js?v=688febfc3143'
-import { t, locale } from './i18n.js?v=688febfc3143'
-import { recordError } from './errorLog.js?v=688febfc3143'
-import { MIN_MATCH } from './fingerprints.js?v=688febfc3143'
-import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js?v=688febfc3143'
+import { initMidi } from './midi.js?v=c4b1dd138cb1'
+import { initPracticeTracker } from './practiceTracker.js?v=c4b1dd138cb1'
+import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js?v=c4b1dd138cb1'
+import { statusCriteria } from './statusCriteria.js?v=c4b1dd138cb1'
+import { initStorage } from './storage.js?v=c4b1dd138cb1'
+import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js?v=c4b1dd138cb1'
+import { journalEntryHelpers } from './journalEntries.js?v=c4b1dd138cb1'
+import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js?v=c4b1dd138cb1'
+import { headerMenu } from './headerMenu.js?v=c4b1dd138cb1'
+import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js?v=c4b1dd138cb1'
+import { initAutoSync } from './autoSync.js?v=c4b1dd138cb1'
+import { onDayChange } from './dayRollover.js?v=c4b1dd138cb1'
+import { daysBetween } from './days.js?v=c4b1dd138cb1'
+import { t, locale } from './i18n.js?v=c4b1dd138cb1'
+import { recordError } from './errorLog.js?v=c4b1dd138cb1'
+import { MIN_MATCH } from './fingerprints.js?v=c4b1dd138cb1'
+import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js?v=c4b1dd138cb1'
 
-const STATUS_ORDER = ['dechiffrage', 'perfectionnement', 'repertoire']
 const STATUS_RANK = Object.fromEntries(STATUS_ORDER.map((s, i) => [s, i]))
 // Two weeks of journal: eight days dropped a Tuesday/Wednesday pair out of
 // sight after a single weekend, which reads as a hole in the history rather
@@ -577,7 +576,7 @@ export function libraryApp() {
     // asking what the filter means, and the answer was nowhere in the app —
     // the numbers come from the same constants the rules themselves judge by,
     // STATUS_THRESHOLDS and STALE_DAYS. Null when there is
-    // nothing to say: no filter, or Répertoire, which has no status above it.
+    // nothing to say: no filter, or the top status, which has none above it.
     get filterCriteria() {
       // Its label says the silence half and always did; what it never said is
       // the half added with the practice floor, which is the half that decides
@@ -598,8 +597,8 @@ export function libraryApp() {
       const target = from && nextStatus(from)
       if (!target) return null
 
-      const { heading, bars, runs, days } = statusCriteria(target)
-      return { heading, items: [bars, runs, days].filter(Boolean) }
+      const { heading, ...rules } = statusCriteria(target)
+      return { heading, items: Object.values(rules) }
     },
 
     // A collection ("recueil", e.g. les 20 exercices de Hanon) is a single

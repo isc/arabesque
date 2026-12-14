@@ -4,8 +4,8 @@
 // journal, the calendar, a score's history and its aggregate row all count by
 // these. Pure: sessions in, times and runs out; the tracker records the
 // sessions (practiceTracker.js).
-import { TWO_HANDS, playthroughHands } from './hands.js?v=688febfc3143'
-import { byStartedAt } from './days.js?v=688febfc3143'
+import { TWO_HANDS, playthroughHands } from './hands.js?v=c4b1dd138cb1'
+import { byStartedAt } from './days.js?v=c4b1dd138cb1'
 
 // Default knobs for interruption removal. A segment is "aberrant" (an
 // interruption) when it exceeds max(floor, factor × median) of its own kind.
@@ -118,6 +118,9 @@ function normalizedPlayingTime(intervals, start, end) {
   return Math.round(total)
 }
 
+// Whether a session holds a run through the whole score: started and finished.
+export const holdsRun = (session) => Boolean(session.completedAt && session.playthroughStartedAt)
+
 // The run a completed session holds: when the player started it and finished
 // it, and the attempts in between. A session carries at most one: the score
 // page ends it and opens the next one as soon as the piece is finished.
@@ -209,7 +212,7 @@ export function getLastMeasureEndTime(session) {
 // The runs through the whole score among `sessions`, most recent first.
 export function getFullPlaythroughs(sessions) {
   return sessions
-    .filter((session) => session.completedAt && session.playthroughStartedAt)
+    .filter(holdsRun)
     .map(playthroughOf)
     .sort((a, b) => byStartedAt(b, a))
 }
