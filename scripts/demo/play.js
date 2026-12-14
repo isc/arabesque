@@ -9,15 +9,16 @@
 //
 // Query parameters, all optional:
 //   demoplay=<n>     play the first n beats of the piece
-//   demoscroll=<px>  scroll the score by that much once played, to frame the
-//                    music rather than the title block
+//   demoscroll=1     once played, bring the first system under the app's bars,
+//                    to frame the music rather than the title block
 //   democlick=<text>[,<text>…] click the buttons whose labels contain those
 //                    texts, one after the other: a panel, then a tab of it
 import { extractNotesFromScore } from './js/noteExtraction.js'
+import { scrollSystemIntoView } from './js/utils.js'
 
 const params = new URLSearchParams(location.search)
 const BEATS = Number(params.get('demoplay') || 0)
-const SCROLL = Number(params.get('demoscroll') || 0)
+const SCROLL = params.get('demoscroll') === '1'
 const CLICKS = (params.get('democlick') ?? '').split(',').filter(Boolean)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -74,14 +75,14 @@ async function playOpening() {
 }
 
 // Scroll past the sheet's title block so the frame opens on the music, which is
-// where a player's eyes are once a piece is under way.
-async function scrollToMusic(px) {
-  await waitFor(() => document.querySelector('#score[data-render-complete]'))
+// where a player's eyes are once a piece is under way. The app places the
+// system itself, as it does for the one being played: a distance in pixels
+// held until its bars next grew a row, and then cut the first staff in two.
+async function scrollToMusic() {
+  const svg = await waitFor(() => document.querySelector('#score[data-render-complete] svg'))
   await sleep(400)
-  const scroller = [document.querySelector('#score'), document.scrollingElement, document.body].find(
-    (el) => el && el.scrollHeight > el.clientHeight + px
-  )
-  if (scroller) scroller.scrollTop = px
+  const first = svg?.querySelector('.vf-measure')
+  if (first) scrollSystemIntoView(first.getBoundingClientRect().top, svg)
 }
 
 // Open a panel, or a tab of it, the simulator has no way to tap.
@@ -92,7 +93,7 @@ async function clickByText(text) {
   button?.click()
 }
 
-if (BEATS > 0 || SCROLL > 0 || CLICKS.length > 0) {
+if (BEATS > 0 || SCROLL || CLICKS.length > 0) {
   // The mock backend only takes over when the app thinks it is under test, and
   // midi.js decides which one to connect at load — so the cookie has to be set
   // before that, which costs one reload.
@@ -101,7 +102,7 @@ if (BEATS > 0 || SCROLL > 0 || CLICKS.length > 0) {
     location.reload()
   } else {
     if (BEATS > 0) await playOpening()
-    if (SCROLL > 0) await scrollToMusic(SCROLL)
+    if (SCROLL) await scrollToMusic()
     for (const text of CLICKS) {
       await sleep(500)
       await clickByText(text)

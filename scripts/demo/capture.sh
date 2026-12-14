@@ -108,7 +108,7 @@ shoot() { # shoot <udid> <relative-url> <out.png> <settle-seconds>
 # in Répertoire never played from memory is an empty map.
 SCORE="score.html?url=scores/Arabesque_L._66_No._1_in_E_Major.mxl"
 HISTORY="democlick=Historique,Progr%C3%A8s"
-capture_device() { # capture_device <name> <prefix> <expected "w h"> <score-scroll>
+capture_device() { # capture_device <name> <prefix> <expected "w h"> <scroll past the title: 1 or 0>
   local name="$1" prefix="$2" expected="$3" scroll="$4" udid
   udid="$(udid_for "$name")"
   [ -n "$udid" ] || die "no simulator named '$name' — xcrun simctl list devices available"
@@ -147,7 +147,7 @@ capture_device() { # capture_device <name> <prefix> <expected "w h"> <score-scro
 mkdir -p "$OUT"
 rm -f "$OUT"/*.png
 echo "Capturing into $OUT"
-capture_device "$IPHONE_NAME" iphone "$IPHONE_SIZE" 185
+capture_device "$IPHONE_NAME" iphone "$IPHONE_SIZE" 1
 capture_device "$IPAD_NAME" ipad "$IPAD_SIZE" 0
 
 # --- Apple rejects screenshots with an alpha channel --------------------------

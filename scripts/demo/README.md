@@ -116,7 +116,8 @@ statuses, or whether a panel opened. **Look at all seven** before uploading.
 Two known blemishes, neither introduced here:
 
 - On iPhone widths the score's title block overflows and its subtitles overlap,
-  which is why the score shot scrolls past it (`demoscroll=185`).
+  which is why the score shot scrolls past it (`demoscroll=1`, the app placing
+  the first system under its bars itself).
 - The Arabesque carries tempo marks exported as bare `<words>` ("58", "68",
   "78", "98"), which OSMD floats above the staff around bar 5. Visible on the
   iPad score shot.
