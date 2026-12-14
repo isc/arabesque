@@ -1,4 +1,4 @@
-import { PLACEMENT } from './chordFingerings.js?v=c4b1dd138cb1'
+import { PLACEMENT } from './chordFingerings.js?v=43208d34048b'
 
 // A fingertip is far wider than a notehead: engraved on an iPad a head is about
 // 12 px across, where a comfortable touch target is 44. Aiming one with a mouse

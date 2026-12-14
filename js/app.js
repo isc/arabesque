@@ -1,36 +1,36 @@
-import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=c4b1dd138cb1'
-import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=c4b1dd138cb1'
-import { initFingeringEditor } from './fingeringEditor.js?v=c4b1dd138cb1'
-import { fingeringPad } from './fingeringPad.js?v=c4b1dd138cb1'
-import { initNoteCircles } from './noteCircles.js?v=c4b1dd138cb1'
-import { initPracticeTracker } from './practiceTracker.js?v=c4b1dd138cb1'
-import { TWO_HANDS, handsKey } from './hands.js?v=c4b1dd138cb1'
-import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=c4b1dd138cb1'
-import { initStorage } from './storage.js?v=c4b1dd138cb1'
-import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=c4b1dd138cb1'
-import { initFragmentSuggestions } from './fragmentSuggestions.js?v=c4b1dd138cb1'
-import { loadMxlAsXml } from './mxlLoader.js?v=c4b1dd138cb1'
-import { injectFingerings } from './fingeringInjector.js?v=c4b1dd138cb1'
-import { migrateFingeringRecord } from './fingeringKeys.js?v=c4b1dd138cb1'
-import { initPlayback, getBPM } from './playback.js?v=c4b1dd138cb1'
-import { initStrictPlaythrough } from './strictPlaythrough.js?v=c4b1dd138cb1'
-import { initKeyboardHint, C8 } from './keyboardHint.js?v=c4b1dd138cb1'
-import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=c4b1dd138cb1'
-import { attemptVerdict } from './attemptVerdict.js?v=c4b1dd138cb1'
-import { BPM_DEFAULT } from './bpmStepper.js?v=c4b1dd138cb1'
-import { bpmField } from './bpmField.js?v=c4b1dd138cb1'
-import { resultModal } from './resultModal.js?v=c4b1dd138cb1'
-import { headerMenu } from './headerMenu.js?v=c4b1dd138cb1'
-import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=c4b1dd138cb1'
-import { scopedKey } from './profiles.js?v=c4b1dd138cb1'
-import { t, tn } from './i18n.js?v=c4b1dd138cb1'
-import { recordError } from './errorLog.js?v=c4b1dd138cb1'
-import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=c4b1dd138cb1'
-import { loadAbout } from './about.js?v=c4b1dd138cb1'
-import { toggleBarExcerpt } from './scoreExcerpt.js?v=c4b1dd138cb1'
-import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=c4b1dd138cb1'
-import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=c4b1dd138cb1'
-import { firstPassIndexOf, runSize } from './noteExtraction.js?v=c4b1dd138cb1'
+import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=43208d34048b'
+import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=43208d34048b'
+import { initFingeringEditor } from './fingeringEditor.js?v=43208d34048b'
+import { fingeringPad } from './fingeringPad.js?v=43208d34048b'
+import { initNoteCircles } from './noteCircles.js?v=43208d34048b'
+import { initPracticeTracker } from './practiceTracker.js?v=43208d34048b'
+import { TWO_HANDS, handsKey } from './hands.js?v=43208d34048b'
+import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=43208d34048b'
+import { initStorage } from './storage.js?v=43208d34048b'
+import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=43208d34048b'
+import { initFragmentSuggestions } from './fragmentSuggestions.js?v=43208d34048b'
+import { loadMxlAsXml } from './mxlLoader.js?v=43208d34048b'
+import { injectFingerings } from './fingeringInjector.js?v=43208d34048b'
+import { migrateFingeringRecord } from './fingeringKeys.js?v=43208d34048b'
+import { initPlayback, getBPM } from './playback.js?v=43208d34048b'
+import { initStrictPlaythrough } from './strictPlaythrough.js?v=43208d34048b'
+import { initKeyboardHint, C8 } from './keyboardHint.js?v=43208d34048b'
+import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=43208d34048b'
+import { attemptVerdict } from './attemptVerdict.js?v=43208d34048b'
+import { BPM_DEFAULT } from './bpmStepper.js?v=43208d34048b'
+import { bpmField } from './bpmField.js?v=43208d34048b'
+import { resultModal } from './resultModal.js?v=43208d34048b'
+import { headerMenu } from './headerMenu.js?v=43208d34048b'
+import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=43208d34048b'
+import { scopedKey } from './profiles.js?v=43208d34048b'
+import { t, tn } from './i18n.js?v=43208d34048b'
+import { recordError } from './errorLog.js?v=43208d34048b'
+import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=43208d34048b'
+import { loadAbout } from './about.js?v=43208d34048b'
+import { toggleBarExcerpt } from './scoreExcerpt.js?v=43208d34048b'
+import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=43208d34048b'
+import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=43208d34048b'
+import { firstPassIndexOf, runSize } from './noteExtraction.js?v=43208d34048b'
 
 // What the strict and training bands say once a passage's first bar is picked
 // and its last is awaited: to click that bar, while a click would reach the
@@ -344,6 +344,12 @@ export function midiApp() {
     aboutFailed: false,
 
     showHistoryModal: false,
+    // The history's tab in view: what to work on, the progress, the journal.
+    historyTab: 'work',
+    // Whether it has anything to work on: a status in reach, or bars missed.
+    get historyHasWork() {
+      return this.historyQuests.length > 0 || this.historyHotMeasures.length > 0
+    },
     scoreHistory: [],
     // The session of the run whose delete is being confirmed.
     deletingRunId: null,
@@ -1654,6 +1660,8 @@ export function midiApp() {
       if (!this.scoreUrl) return
       await this.loadScoreHistory()
       this.deletingRunId = null
+      // It opens on what to work on; on the progress once nothing is left.
+      this.historyTab = this.historyHasWork ? 'work' : 'progress'
       this.showHistoryModal = true
     },
 

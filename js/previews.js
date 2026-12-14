@@ -20,8 +20,8 @@
 // has reviewed, writing into their practice journal, is a trap.
 
 import { APP_VERSION } from './version.js'
-import { t } from './i18n.js?v=c4b1dd138cb1'
-import { KEY_PREFIX } from './legacyKeys.js?v=c4b1dd138cb1'
+import { t } from './i18n.js?v=43208d34048b'
+import { KEY_PREFIX } from './legacyKeys.js?v=43208d34048b'
 
 // This build's root, production's or a preview's: the module sits in its js/.
 const BUILD_ROOT = new URL('../', import.meta.url)
