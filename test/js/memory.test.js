@@ -269,13 +269,12 @@ describe('memoryProgress', () => {
     ])
   })
 
-  it('is headed by the status once the piece wears it', () => {
+  it('has nothing left to show once the piece is known by heart', () => {
     let aggregate = inRepertoire()
-    for (const day of ['2026-12-01', '2026-12-02', '2026-12-03']) aggregate = foldSession(aggregate, run(day), {})
-    const progress = memoryProgress(aggregate, [0, 1])
-    expect(progress.heading).toBe('By heart')
-    expect(progress.hint).toBeNull()
-    expect(progress.bars.done).toBe(true)
-    expect(progress.rules.every((rule) => rule.done)).toBe(true)
+    for (const day of ['2026-12-01', '2026-12-02']) aggregate = foldSession(aggregate, run(day), {})
+    expect(memoryProgress(aggregate, [0, 1]).rules.map((rule) => rule.progress)).toEqual(['2/3', '1/1'])
+    aggregate = foldSession(aggregate, run('2026-12-03'), {})
+    expect(aggregate.status).toBe('parcoeur')
+    expect(memoryProgress(aggregate, [0, 1])).toBeNull()
   })
 })

@@ -88,13 +88,15 @@ export function statusProgress(aggregate, playableBars) {
 // from memory, those played so `today` marked, then the runs from memory. A bar
 // of it is worked from there with its notes masked. Null until a bar or a run
 // was played from memory, unless the piece is in Répertoire, where this is the
-// status above. Below it, Répertoire is one more rule on the list.
+// status above, and null again once the piece is known by heart: as with
+// statusProgress, a status reached has nothing left to show. Below Répertoire,
+// that status is one more rule on the list.
 export function memoryProgress(aggregate, playableBars, today = localDayKey(new Date())) {
   const memory = aggregate?.memory
   const begun = Boolean(memory) && (Object.keys(memory.bars).length > 0 || memory.runDays.length > 0)
   const status = aggregate?.status
-  const inRepertoire = status === 'repertoire' || status === BY_HEART
-  if (!begun && !inRepertoire) return null
+  const inRepertoire = status === 'repertoire'
+  if (status === BY_HEART || (!begun && !inRepertoire)) return null
   const { bars, ...others } = statusRules(aggregate, BY_HEART)
   const words = statusCriteria(BY_HEART)
 
@@ -111,7 +113,7 @@ export function memoryProgress(aggregate, playableBars, today = localDayKey(new 
   return {
     key: 'memory',
     status: BY_HEART,
-    heading: status === BY_HEART ? statusLabel(BY_HEART) : words.heading,
+    heading: words.heading,
     bars: ruleLine(bars, words.bars),
     map,
     rules: [
