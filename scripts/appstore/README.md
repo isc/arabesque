@@ -15,7 +15,14 @@ python3 scripts/appstore/push_listing.py                              # text, UR
 python3 scripts/appstore/push_listing.py --screenshots tmp/appstore-screenshots
 python3 scripts/appstore/push_listing.py --attach-build               # newest valid build, and its version
 python3 scripts/appstore/push_listing.py --price-free                 # once, unless the price changes
+python3 scripts/appstore/push_listing.py --skip-metadata --submit     # hand the version to App Review
 ```
+
+`--submit` is never implied by anything else. It runs last, refuses a version
+with no build, does nothing to one already waiting for review, and says what
+Apple's approval will do — on `AFTER_APPROVAL`, put the version on sale with no
+further step. A submission can be withdrawn in App Store Connect until the
+review starts.
 
 The copy lives in `listing_fr.py`. Edit it there; running that file on its own
 checks every field against Apple's length limits before a rejection does.
@@ -24,7 +31,8 @@ Screenshots come from `scripts/demo/capture.sh`.
 
 ## What it will not do
 
-- **Submit for review.** Deliberately: that is a decision, not a step.
+- **Submit for review unasked.** Pushing a listing never submits it: that
+  takes `--submit`, a decision of its own.
 - **App Privacy** — the nutrition labels. No endpoint exists for them in this
   API version (`appDataUsages` and friends all 404), so they are filled in App
   Store Connect by hand. They are also the one part that must be answered
