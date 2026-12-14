@@ -11,13 +11,14 @@
 //   demoplay=<n>     play the first n beats of the piece
 //   demoscroll=<px>  scroll the score by that much once played, to frame the
 //                    music rather than the title block
-//   democlick=<text> click the button whose label contains that text
+//   democlick=<text>[,<text>…] click the buttons whose labels contain those
+//                    texts, one after the other: a panel, then a tab of it
 import { extractNotesFromScore } from './js/noteExtraction.js'
 
 const params = new URLSearchParams(location.search)
 const BEATS = Number(params.get('demoplay') || 0)
 const SCROLL = Number(params.get('demoscroll') || 0)
-const CLICK = params.get('democlick')
+const CLICKS = (params.get('democlick') ?? '').split(',').filter(Boolean)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -83,7 +84,7 @@ async function scrollToMusic(px) {
   if (scroller) scroller.scrollTop = px
 }
 
-// Open a panel the simulator has no way to tap.
+// Open a panel, or a tab of it, the simulator has no way to tap.
 async function clickByText(text) {
   const button = await waitFor(() =>
     [...document.querySelectorAll('button, [role="button"]')].find((b) => b.textContent.includes(text))
@@ -91,7 +92,7 @@ async function clickByText(text) {
   button?.click()
 }
 
-if (BEATS > 0 || SCROLL > 0 || CLICK) {
+if (BEATS > 0 || SCROLL > 0 || CLICKS.length > 0) {
   // The mock backend only takes over when the app thinks it is under test, and
   // midi.js decides which one to connect at load — so the cookie has to be set
   // before that, which costs one reload.
@@ -101,9 +102,9 @@ if (BEATS > 0 || SCROLL > 0 || CLICK) {
   } else {
     if (BEATS > 0) await playOpening()
     if (SCROLL > 0) await scrollToMusic(SCROLL)
-    if (CLICK) {
+    for (const text of CLICKS) {
       await sleep(500)
-      await clickByText(CLICK)
+      await clickByText(text)
     }
   }
 }

@@ -103,8 +103,11 @@ shoot() { # shoot <udid> <relative-url> <out.png> <settle-seconds>
 }
 
 # The shot list. Order is the order they appear on the listing, so the piece
-# that sells the app comes first.
+# that sells the app comes first. The history is shown on its Progrès tab, the
+# goals and the charts: it opens on what is left to work on, which for a piece
+# in Répertoire never played from memory is an empty map.
 SCORE="score.html?url=scores/Arabesque_L._66_No._1_in_E_Major.mxl"
+HISTORY="democlick=Historique,Progr%C3%A8s"
 capture_device() { # capture_device <name> <prefix> <expected "w h"> <score-scroll>
   local name="$1" prefix="$2" expected="$3" scroll="$4" udid
   udid="$(udid_for "$name")"
@@ -112,16 +115,25 @@ capture_device() { # capture_device <name> <prefix> <expected "w h"> <score-scro
   echo "  $name"
   xcrun simctl boot "$udid" 2> /dev/null || true
   xcrun simctl bootstatus "$udid" -b > /dev/null
+  # From nothing: the storage an earlier run left in the app still holds the
+  # seed's flag, so the history would not be written again and every shot
+  # would show one as old as that run.
+  xcrun simctl uninstall "$udid" app.arabesque.Arabesque 2> /dev/null || true
 
-  shoot "$udid" "$SCORE&demoplay=14&demoscroll=$scroll" "$OUT/$prefix-1-partition.png" 28
-  shoot "$udid" "library.html" "$OUT/$prefix-2-bibliotheque.png" 22
+  # The pages that take no keyboard come first, whatever their place on the
+  # listing. Once the app has seen a keyboard — the mock, on the score — it
+  # offers its Bluetooth sheet on every page opened without one (midi.js,
+  # offerPairingWhenMissing), and the shot is of the sheet.
+  shoot "$udid" "library.html" "$OUT/$prefix-2-bibliotheque.png" 30
   if [ "$prefix" = iphone ]; then
     # Skipped on iPad: the whole year fits without scrolling there, leaving
     # most of a 2752px-tall screen empty.
     shoot "$udid" "practice.html" "$OUT/$prefix-3-assiduite.png" 22
-    shoot "$udid" "$SCORE&demoplay=10&democlick=Historique" "$OUT/$prefix-4-historique.png" 30
+    shoot "$udid" "$SCORE&demoplay=14&demoscroll=$scroll" "$OUT/$prefix-1-partition.png" 28
+    shoot "$udid" "$SCORE&demoplay=10&$HISTORY" "$OUT/$prefix-4-historique.png" 30
   else
-    shoot "$udid" "$SCORE&demoplay=14&democlick=Historique" "$OUT/$prefix-3-historique.png" 30
+    shoot "$udid" "$SCORE&demoplay=14&demoscroll=$scroll" "$OUT/$prefix-1-partition.png" 28
+    shoot "$udid" "$SCORE&demoplay=14&$HISTORY" "$OUT/$prefix-3-historique.png" 30
   fi
   xcrun simctl shutdown "$udid" 2> /dev/null || true
 
