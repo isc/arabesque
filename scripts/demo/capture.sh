@@ -129,10 +129,11 @@ capture_device() { # capture_device <name> <prefix> <expected "w h"> <scroll pas
     # Skipped on iPad: the whole year fits without scrolling there, leaving
     # most of a 2752px-tall screen empty.
     shoot "$udid" "practice.html" "$OUT/$prefix-3-assiduite.png" 22
-    shoot "$udid" "$SCORE&demoplay=14&demoscroll=$scroll" "$OUT/$prefix-1-partition.png" 28
+  fi
+  shoot "$udid" "$SCORE&demoplay=14&demoscroll=$scroll" "$OUT/$prefix-1-partition.png" 28
+  if [ "$prefix" = iphone ]; then
     shoot "$udid" "$SCORE&demoplay=10&$HISTORY" "$OUT/$prefix-4-historique.png" 30
   else
-    shoot "$udid" "$SCORE&demoplay=14&demoscroll=$scroll" "$OUT/$prefix-1-partition.png" 28
     shoot "$udid" "$SCORE&demoplay=14&$HISTORY" "$OUT/$prefix-3-historique.png" 30
   fi
   xcrun simctl shutdown "$udid" 2> /dev/null || true
