@@ -11,14 +11,14 @@
 //
 // Pure — an aggregate and runs in, words out; the page holds what is on screen
 // (app.js, resultModal.js).
-import { BY_HEART, nextStatus, statusRules } from './aggregates.js?v=a71cb69a520a'
-import { byStartedAt, localDayKey, sessionDay } from './days.js?v=a71cb69a520a'
-import { memoryDays } from './memory.js?v=a71cb69a520a'
-import { TWO_HANDS } from './hands.js?v=a71cb69a520a'
-import { t, tn } from './i18n.js?v=a71cb69a520a'
-import { holesText, wrongNotesText } from './playthroughHistory.js?v=a71cb69a520a'
-import { statusCriteria } from './statusCriteria.js?v=a71cb69a520a'
-import { formatDuration, statusLabel } from './utils.js?v=a71cb69a520a'
+import { BY_HEART, nextStatus, statusRules } from './aggregates.js?v=08adf8b2acbd'
+import { byStartedAt, localDayKey, sessionDay } from './days.js?v=08adf8b2acbd'
+import { memoryDays } from './memory.js?v=08adf8b2acbd'
+import { TWO_HANDS } from './hands.js?v=08adf8b2acbd'
+import { t, tn } from './i18n.js?v=08adf8b2acbd'
+import { holesText, wrongNotesText } from './playthroughHistory.js?v=08adf8b2acbd'
+import { statusCriteria } from './statusCriteria.js?v=08adf8b2acbd'
+import { formatDuration, statusLabel } from './utils.js?v=08adf8b2acbd'
 
 // How much of a run may go wrong for each star of a goal: its share of the
 // notes for accuracy, of the attacks for steadiness. Set against the runs played

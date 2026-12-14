@@ -2,10 +2,10 @@
 // time, practice days, runs played in full, each bar's clean passes — and the
 // status the library shows for it. Pure: a row and a session in, the row out;
 // the tracker reads and writes the rows (practiceTracker.js).
-import { TWO_HANDS, attemptHands } from './hands.js?v=a71cb69a520a'
-import { sessionDay } from './days.js?v=a71cb69a520a'
-import { computeSessionDuration, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=a71cb69a520a'
-import { foldMemory, memoryRules } from './memory.js?v=a71cb69a520a'
+import { TWO_HANDS, attemptHands } from './hands.js?v=08adf8b2acbd'
+import { sessionDay } from './days.js?v=08adf8b2acbd'
+import { computeSessionDuration, getLastMeasureEndTime, playedInFull } from './practiceTime.js?v=08adf8b2acbd'
+import { foldMemory, memoryRules } from './memory.js?v=08adf8b2acbd'
 
 // The rules an aggregate row was counted by, stamped on the row. An aggregate
 // is derived once, when a session ends, and then kept — so changing what it
