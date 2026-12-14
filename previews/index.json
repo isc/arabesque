@@ -1,5 +1,10 @@
 [
   {
+    "number": 605,
+    "title": "Write the App Store's what's-new for version 1.4",
+    "slug": "claude-appstore-1-4-listing"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
