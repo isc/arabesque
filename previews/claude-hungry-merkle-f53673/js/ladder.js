@@ -27,7 +27,7 @@
 //
 // Pure: a turn's steps, where the passage stands on them and a go in; where it
 // stands next out.
-import { TWO_HANDS } from './hands.js?v=1dad80e8824e'
+import { TWO_HANDS } from './hands.js?v=a71cb69a520a'
 
 // Goes spoiled in a row before a step is stepped down from.
 export const STUCK_AFTER = 3

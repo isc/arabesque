@@ -1,4 +1,4 @@
-import { isTestEnv, scrollSystemIntoView } from './utils.js?v=1dad80e8824e'
+import { isTestEnv, scrollSystemIntoView } from './utils.js?v=a71cb69a520a'
 import {
   tsToSeconds,
   barTimeline,
@@ -7,10 +7,10 @@ import {
   cursorStepsBeforeMeasure,
   measureIndexAt,
   GRACE_NOTE_OFFSET_WN,
-} from './playbackTiming.js?v=1dad80e8824e'
-import { BPM_DEFAULT } from './bpmStepper.js?v=1dad80e8824e'
-import { isNoteActiveForHands } from './noteExtraction.js?v=1dad80e8824e'
-import { watchCursorPaint } from './cursorLag.js?v=1dad80e8824e'
+} from './playbackTiming.js?v=a71cb69a520a'
+import { BPM_DEFAULT } from './bpmStepper.js?v=a71cb69a520a'
+import { isNoteActiveForHands } from './noteExtraction.js?v=a71cb69a520a'
+import { watchCursorPaint } from './cursorLag.js?v=a71cb69a520a'
 
 // The three states the transport can be in. Paused is not stopped: the piece is
 // still on the stand at the bar it was held at.

@@ -65,10 +65,10 @@
 // has them, for the analysis of their score (noteLogAnalysis.js): a score
 // keeps its last sessions' at hand (keepScoreNoteLogs), and nothing is kept
 // past RETENTION_DAYS, sent or not — all a player who never signs in has.
-import { recordError } from './errorLog.js?v=1dad80e8824e'
-import { scopedKey } from './profiles.js?v=1dad80e8824e'
-import { recentSessions } from './reinforcement.js?v=1dad80e8824e'
-import { STRICT_CODES } from './noteLogAnalysis.js?v=1dad80e8824e'
+import { recordError } from './errorLog.js?v=a71cb69a520a'
+import { scopedKey } from './profiles.js?v=a71cb69a520a'
+import { recentSessions } from './reinforcement.js?v=a71cb69a520a'
+import { STRICT_CODES } from './noteLogAnalysis.js?v=a71cb69a520a'
 
 export const SEGMENT_EVENTS = 500
 export const RETENTION_DAYS = 60

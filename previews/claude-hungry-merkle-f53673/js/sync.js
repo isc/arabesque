@@ -22,10 +22,10 @@
 //
 // runSync() takes its dependencies (the supabase client, storage,
 // practiceTracker) so it stays page-agnostic.
-import { currentProfileId, listProfiles, mergeProfiles, scopedKey } from './profiles.js?v=1dad80e8824e'
-import { NOTE_MAPS, neverSynced } from './storage.js?v=1dad80e8824e'
-import { sessionOfSegment } from './noteLog.js?v=1dad80e8824e'
-import { knownNames } from './aggregates.js?v=1dad80e8824e'
+import { currentProfileId, listProfiles, mergeProfiles, scopedKey } from './profiles.js?v=a71cb69a520a'
+import { NOTE_MAPS, neverSynced } from './storage.js?v=a71cb69a520a'
+import { sessionOfSegment } from './noteLog.js?v=a71cb69a520a'
+import { knownNames } from './aggregates.js?v=a71cb69a520a'
 
 // Per profile: the throttle in autoSync.js reads it, and a profile just
 // switched to has its own catching up to do.

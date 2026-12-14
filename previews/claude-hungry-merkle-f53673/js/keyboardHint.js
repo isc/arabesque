@@ -12,9 +12,9 @@
 // hintStep is the whole of that decision, kept pure so it can be tested
 // without a clock or a page; initKeyboardHint wires it to a timer, the engine
 // and the DOM.
-import { noteName, spelledNote, handOfNote, cLabel } from './noteExtraction.js?v=1dad80e8824e'
-import { t } from './i18n.js?v=1dad80e8824e'
-import { keyHintPutAway, putKeyHintAwayForToday, KEY_HINT_SETTING_EVENT } from './keyHintSetting.js?v=1dad80e8824e'
+import { noteName, spelledNote, handOfNote, cLabel } from './noteExtraction.js?v=a71cb69a520a'
+import { t } from './i18n.js?v=a71cb69a520a'
+import { keyHintPutAway, putKeyHintAwayForToday, KEY_HINT_SETTING_EVENT } from './keyHintSetting.js?v=a71cb69a520a'
 
 // Wrong keys tried for the same note before it is shown.
 export const HINT_WRONG_NOTES = 3

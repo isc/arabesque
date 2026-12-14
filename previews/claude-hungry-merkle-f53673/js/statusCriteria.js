@@ -2,10 +2,10 @@
 // library says it under a filtered list, a score's history against the piece
 // (pieceGoals.js). A module of its own so that the library, the page the app
 // opens on, does not load what the history needs.
-import { BY_HEART, STATUS_THRESHOLDS } from './aggregates.js?v=1dad80e8824e'
-import { DAYS_TO_KNOW, RUN_DAYS } from './memory.js?v=1dad80e8824e'
-import { t, tn } from './i18n.js?v=1dad80e8824e'
-import { statusLabel } from './utils.js?v=1dad80e8824e'
+import { BY_HEART, STATUS_THRESHOLDS } from './aggregates.js?v=a71cb69a520a'
+import { DAYS_TO_KNOW, RUN_DAYS } from './memory.js?v=a71cb69a520a'
+import { t, tn } from './i18n.js?v=a71cb69a520a'
+import { statusLabel } from './utils.js?v=a71cb69a520a'
 
 // A heading, then a line per rule, under the names statusRules() counts them
 // by (aggregates.js) and in the order they are read out. By heart, the rules
