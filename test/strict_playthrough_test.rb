@@ -142,7 +142,8 @@ class StrictPlaythroughTest < CapybaraTestBase
     # Filed as what it is: a run to the metronome, with its verdict, not a
     # free run whose time would rank against the player's own. The result
     # modal is still up; its own button leads to the history.
-    open_history 'Journal', from: 'dialog.pt-result-dialog'
+    within('dialog.pt-result-dialog') { click_on 'Historique' }
+    show_history_tab 'Journal'
     within '#scoreHistoryModal' do
       assert_text '1× en entier : 100 % à 120 BPM · mode strict'
       show_history_tab 'Progrès'
@@ -203,7 +204,8 @@ class StrictPlaythroughTest < CapybaraTestBase
 
     wait_for_records('sessions', where: 'record.completedAt && record.measures.length === 1')
 
-    open_history 'Journal', from: 'dialog.pt-result-dialog'
+    within('dialog.pt-result-dialog') { click_on 'Historique' }
+    show_history_tab 'Journal'
     within '#scoreHistoryModal' do
       assert_text '1× en entier : 67 % à 120 BPM (1 note manquée) · mode strict'
     end

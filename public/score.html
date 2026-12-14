@@ -596,7 +596,7 @@
           <p><strong x-text="scoreTitle"></strong></p>
           <button aria-label="Close" rel="prev" data-icon="x" @click="closeAbout()"></button>
         </header>
-        <div class="pt-segmented" role="group" :aria-label="$t('score.about')">
+        <div class="pt-segmented pt-modal-tabs" role="group" :aria-label="$t('score.about')">
           <template x-for="tab in ['piece', 'composer', 'practice']" :key="tab">
             <button :data-about-tab="tab" @click="aboutTab = tab; $refs.aboutBody.scrollTop = 0" :aria-pressed="aboutTab === tab" x-text="$t(`score.aboutTabs.${tab}`)"></button>
           </template>
@@ -617,7 +617,7 @@
         </header>
 
         <template x-if="scoreHistory.length > 0">
-          <div class="pt-row-between pt-history-tabs">
+          <div class="pt-row-between pt-modal-tabs">
             <div class="pt-segmented" role="group" :aria-label="$t('score.historyTitle')">
               <template x-for="tab in ['work', 'progress', 'journal']" :key="tab">
                 <button :data-history-tab="tab" @click="historyTab = tab; $refs.historyBody.scrollTop = 0" :aria-pressed="historyTab === tab" x-text="$t(`score.historyTabs.${tab}`)"></button>
@@ -646,7 +646,6 @@
                     class="pt-card pt-quest"
                     name="history-quest"
                     :open="index === 0"
-                    :class="{ 'is-alone': historyQuests.length < 2 }"
                     :style="`--pt-quest: var(--pt-status-${quest.status})`"
                     :data-testid="`history-${quest.key}`"
                   >
@@ -757,22 +756,19 @@
 
               <!-- What was played: the totals, then day by day. -->
               <div class="pt-history" x-show="historyTab === 'journal'">
-                <div class="pt-history-summary">
-                  <dl class="pt-statrow">
-                    <template x-for="figure in historyFigures" :key="figure.label">
-                      <div class="pt-stat">
-                        <dt class="pt-eyebrow" x-text="figure.label"></dt>
-                        <dd x-text="figure.value"></dd>
-                      </div>
-                    </template>
-                  </dl>
-                </div>
+                <dl class="pt-statrow pt-history-summary">
+                  <template x-for="figure in historyFigures" :key="figure.label">
+                    <div class="pt-stat">
+                      <dt class="pt-eyebrow" x-text="figure.label"></dt>
+                      <dd x-text="figure.value"></dd>
+                    </div>
+                </template>
+                </dl>
                 <div class="pt-history-days">
                   <template x-for="day in scoreHistory" :key="day.date">
                     <div class="pt-history-day">
                       <strong class="pt-history-day__date" x-text="formatDate(day.date)"></strong>
-                      <small class="pt-history-day__time" x-text="formatDuration(day.totalPracticeTimeMs)"></small>
-                      <div class="pt-history-day__body">
+                      <div class="pt-history-day__body pt-stack">
                         <small x-show="day.fullPlaythroughs.length === 0 && day.measuresWorked.length > 0" x-text="$tn('score.measuresPlayed', day.measuresWorked.length)"></small>
                         <small x-show="day.measuresReinforced.length > 0" x-text="$tn('score.measuresReinforced', day.measuresReinforced.length)"></small>
                         <template x-for="line in day.runLines" :key="line.key">
@@ -796,6 +792,7 @@
                           </details>
                         </template>
                       </div>
+                      <small class="pt-history-day__time" x-text="formatDuration(day.totalPracticeTimeMs)"></small>
                     </div>
                   </template>
                 </div>

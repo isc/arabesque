@@ -230,7 +230,7 @@ class PracticeTrackingTest < CapybaraTestBase
     open_history
     within '#scoreHistoryModal' do
       assert_selector '[data-history-tab="work"][aria-pressed="true"]'
-      assert_selector '.pt-history-tabs .pt-pill', text: 'Perfectionnement'
+      assert_selector '.pt-modal-tabs .pt-pill', text: 'Perfectionnement'
       # Alone, the status in reach does not fold.
       find('[data-testid="history-status"] summary').click
       assert_selector '[data-testid="history-status"][open]', text: 'Pour passer en Répertoire'
@@ -249,7 +249,7 @@ class PracticeTrackingTest < CapybaraTestBase
       assert_selector '.pt-history-day', count: 1, text: '1× en entier : 1m 0s (sans faute)'
       assert_no_text 'Objectifs'
       assert_no_text 'Mesures à travailler'
-      assert_selector '.pt-history-tabs .pt-pill', text: 'Perfectionnement'
+      assert_selector '.pt-modal-tabs .pt-pill', text: 'Perfectionnement'
     end
   end
 
@@ -271,7 +271,7 @@ class PracticeTrackingTest < CapybaraTestBase
     open_history
     within '#scoreHistoryModal' do
       assert_selector '[data-history-tab="progress"][aria-pressed="true"]'
-      assert_selector '.pt-history-tabs .pt-pill', text: 'Par cœur'
+      assert_selector '.pt-modal-tabs .pt-pill', text: 'Par cœur'
       assert_text 'Objectifs'
 
       show_history_tab 'À travailler'

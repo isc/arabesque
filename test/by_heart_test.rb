@@ -198,7 +198,7 @@ class ByHeartTest < CapybaraTestBase
     wait_for_records('aggregates', where: 'record.memory?.runDays.length === 1')
 
     # The results have a way to the history of their own.
-    open_history from: 'dialog[open]'
+    within('dialog[open]') { click_on 'Historique' }
     find('[data-testid="history-memory"] summary').click
     within('[data-testid="history-memory"][open]') do
       assert_selector '.pt-quest__count', exact_text: '0/2'

@@ -173,7 +173,11 @@ console.log('captured strict')
 
 // 6. History modal (rich chart — a heavily-practised score).
 await openScore(page, 'scores/Bach_Invention_No_14_in_B_Flat_Major.mxl')
-await page.evaluate(() => document.documentElement._x_dataStack[0].openScoreHistory())
+await page.evaluate(async () => {
+  const app = document.documentElement._x_dataStack[0]
+  await app.openScoreHistory()
+  app.historyTab = 'progress'
+})
 await sleep(900)
 await page.locator('#scoreHistoryModal').screenshot({ path: out('history.png') })
 console.log('captured history')

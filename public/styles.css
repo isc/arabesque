@@ -2046,6 +2046,13 @@ dialog > article {
    whole, which is fine as long as their footer holds nothing to click. */
 dialog > article:has(> .pt-modal-body) { display: flex; flex-direction: column; overflow: hidden; }
 dialog > article > .pt-modal-body { overflow-y: auto; }
+/* A card under tabs (About, a piece's history) keeps one height whatever the
+   tab shows: the dialog centres its card, so a card that grew or shrank would
+   move its header and tabs under the pointer. The card's max-height, above,
+   keeps it on a shorter screen. */
+dialog > article:has(> .pt-modal-tabs) { height: 900px; }
+.pt-modal-tabs { margin-bottom: var(--pt-space-4); }
+.pt-segmented.pt-modal-tabs { align-self: flex-start; }
 dialog > article > header {
   padding: 0;
   margin: 0 0 var(--pt-space-4);
@@ -2205,18 +2212,10 @@ dialog > article > footer {
    going, the journal. The piece's status sits beside the tabs, whichever is
    shown; each tab is one column of sections. */
 .pt-history-dialog > article { max-width: 860px; }
-.pt-history-tabs { margin-bottom: var(--pt-space-4); }
 
 /* About: the catalog's note on a piece (about.js), under its three tabs. A bar
    link reads as a link and unfolds its bars as an extract under the sentence
    (scoreExcerpt.js), on the white of the sheet. */
-/* One height whatever the tab shows or the extracts unfolded: the dialog
-   centres its card, so a card that grew or shrank would move its header and
-   tabs under the pointer. The card's max-height (dialog > article) keeps it on
-   a shorter screen. */
-.pt-about-dialog > article,
-.pt-history-dialog > article:has(> .pt-history-tabs) { height: 900px; }
-.pt-about-dialog .pt-segmented { align-self: flex-start; margin-bottom: var(--pt-space-4); }
 .pt-about { line-height: 1.55; }
 .pt-about p { margin: 0 0 var(--pt-space-3); }
 .pt-bar-link {
@@ -2250,15 +2249,16 @@ dialog > article > footer {
 
 /* The next status: its colour, --pt-quest, runs through the map of the bars.
    A <details>, so that where two are in reach — the next one and the piece by
-   heart — one is open at a time (their shared name); alone, it does not fold.
+   heart — one is open at a time (their shared name); alone, it does not fold
+   (the summary's own click handler sees to the keyboard).
    Its body is a .pt-stack, a <details> laying out nothing itself. */
 .pt-quest { display: block; margin: 0; }
 .pt-quest > summary { line-height: inherit; }
 .pt-quest[open] > summary { margin-bottom: var(--pt-space-2); }
 .pt-quest > summary .pt-quest__count { margin-left: auto; }
 .pt-quest > summary::after { flex: none; }
-.pt-quest.is-alone > summary { cursor: default; }
-.pt-quest.is-alone > summary::after { display: none; }
+.pt-quest:only-of-type > summary { cursor: default; }
+.pt-quest:only-of-type > summary::after { display: none; }
 .pt-quest__count { font-size: var(--pt-font-size-xl); font-variant-numeric: tabular-nums; }
 .pt-quest__count.is-done { color: var(--pt-quest); }
 .pt-quest .pt-hint { margin: 0; }
@@ -2359,15 +2359,12 @@ dialog > article > footer {
   background: var(--pt-accent);
 }
 .pt-history-day__date { font-weight: 600; }
-.pt-history-day__time { grid-column: 3; color: var(--pt-text-muted); font-variant-numeric: tabular-nums; text-align: right; }
-.pt-history-day__body { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 2px; }
-.pt-history-day__body small { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); }
-.pt-history-runs { margin: 0; }
-.pt-history-runs summary { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); }
+.pt-history-day__time { color: var(--pt-text-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.pt-history-day__body { gap: 2px; }
+.pt-history-day__body :is(small, summary) { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); }
 .pt-history-runs[open] > summary { margin-bottom: 0; }
 @media (max-width: 600px) {
   .pt-history-days { grid-template-columns: minmax(0, 1fr) max-content; }
-  .pt-history-day__time { grid-column: 2; }
   .pt-history-day__body { grid-column: 1 / -1; grid-row: 2; }
 }
 .pt-history-runs ul { margin: var(--pt-space-1) 0 var(--pt-space-2); padding: 0; list-style: none; }
