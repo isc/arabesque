@@ -1,5 +1,10 @@
 [
   {
+    "number": 603,
+    "title": "History: three tabs — to work on, progress, journal",
+    "slug": "claude-history-tabs"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
