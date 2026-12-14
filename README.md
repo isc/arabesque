@@ -14,8 +14,8 @@ iPhone and iPad.
   the iOS app.
 - **Note-by-note feedback** on the score as you play.
 - **Practice modes**: free sight-reading, training on a passage, and a strict
-  mode to the metronome that loops a passage and raises the tempo with every
-  clean run.
+  mode to the metronome that loops a passage until it comes out clean at its
+  tempo, offering a slower one when it does not.
 - **Practice journal**: time, reworked bars, full run-throughs, a status per
   piece (sight-reading → refining → repertoire → by heart) and a year-at-a-glance
   calendar.

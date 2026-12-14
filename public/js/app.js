@@ -15,7 +15,7 @@ import { migrateFingeringRecord } from './fingeringKeys.js'
 import { initPlayback, getBPM } from './playback.js'
 import { initStrictPlaythrough } from './strictPlaythrough.js'
 import { initKeyboardHint, C8 } from './keyboardHint.js'
-import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js'
+import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, TARGET, STREAK, RANDOM_RATIOS } from './tempoTrainer.js'
 import { attemptVerdict } from './attemptVerdict.js'
 import { BPM_DEFAULT } from './bpmStepper.js'
 import { bpmField } from './bpmField.js'
@@ -40,12 +40,12 @@ function armedRangeText(from, clickIsTheBands) {
   return t(clickIsTheBands ? 'score.loopHintEnd' : 'score.startAt', { n: from })
 }
 
-// What a strict loop does with the tempo after a run, said under its verdict:
-// up a step once the streak is there, down one after as many runs spoiled
-// (the plan's `moved`, `bpm` the tempo it moved to).
-function tempoCall({ moved, bpm }) {
-  if (moved === 0) return null
-  return t(moved > 0 ? 'board.tempoUp' : 'board.tempoDown', { bpm, streak: STREAK })
+// What a strict loop makes of the tempo after a run, said under its verdict:
+// back up a step on a streak played slower, or the slower one worth trying
+// after a string of spoiled runs, which the band's button then offers.
+function tempoCall({ raised, standing, bpm, failStreak }) {
+  if (raised) return t('board.tempoUp', { bpm, streak: STREAK })
+  return standing.slowerBpm ? t('board.trySlower', { n: failStreak }) : null
 }
 
 // A passage as the band names it, by its bars: "8", "8–9".
@@ -231,10 +231,10 @@ export function midiApp() {
     // it ends, null for the end of the score. See `passage` (utils.js).
     strictPassage: passage(null),
     strictBpm: BPM_DEFAULT,
-    // The tempo trainer: strict runs of the passage in a loop, the tempo moving
-    // between runs (see tempoTrainer.js). Armed by the loop button
+    // The tempo trainer: strict runs of the passage in a loop, at the tempo
+    // asked for or at varied ones (see tempoTrainer.js). Armed by the loop button
     // (strictPassage.loop) in place of a single run.
-    trainerMode: GRADUATED,
+    trainerMode: TARGET,
     // What the band says about the loop under way.
     trainerStatus: null,
     // Training mode works a passage: one measure by default — the measure
@@ -1096,22 +1096,21 @@ export function midiApp() {
       this.showScoreComplete(runs, goalNews(runs, runSize(musicxml.getAllNotes())), strictRun)
     },
 
-    // Runs the passage in a loop until the session ends (endStrictSession),
-    // the plan moving the tempo between runs, then sums it up in the result
-    // modal.
+    // Runs the passage in a loop until it has come out clean at its tempo or
+    // the session ends (endStrictSession), then sums it up in the result modal.
     async startTempoTrainer() {
       const plan = createTempoPlan({ mode: this.trainerMode, bpm: this.strictBpm })
       const trainer = createTempoTrainer({
         plan,
         runOnce: (bpm) => {
-          this.trainerStatus = { bpm, run: plan.runs.length + 1, cleanStreak: plan.cleanStreak }
+          this.trainerStatus = { bpm, run: plan.runs.length + 1, ...plan.standing }
           return this.startStrictRun(bpm)
         },
         abortRun: stopStrictRun,
         // The streak moves as soon as the run is judged, not a pause later, and
-        // the band says what the run came to and where it takes the tempo.
+        // the band says what the run came to and what it calls for.
         onRun: ({ faults }, clean) => {
-          this.trainerStatus = { ...this.trainerStatus, cleanStreak: plan.cleanStreak }
+          this.trainerStatus = { ...this.trainerStatus, ...plan.standing }
           this.judgeAttempt({ clean, faults }, tempoCall(plan))
         },
       })
@@ -1120,6 +1119,13 @@ export function midiApp() {
       this.trainerStatus = null
       this.showTrainerSummary({ ...trainer.summary(), runs: plan.runs })
       await this.settleStrictRuns()
+    },
+
+    // The slower tempo the band offers, taken: the run under way starts over at
+    // it, and a paused loop goes on at it.
+    slowLoopDown() {
+      this.trainerStatus = { ...this.trainerStatus, ...runLoop.slowDown() }
+      this.attempt = null
     },
 
     // ▶ on a drill's step to the click (ladder.js): strict runs of its
@@ -1414,8 +1420,8 @@ export function midiApp() {
     },
 
     // A strict loop's: the passage looped, the run under way and its tempo,
-    // the streak that takes the tempo up a step — a graduated climb's — and
-    // what the last run did to the tempo.
+    // the streak that ends it — or, slowed down, takes it back up a step — and
+    // what the last run calls for.
     strictBoard() {
       const { start, end, loop } = this.strictPassage
       const status = this.trainerStatus
@@ -1426,8 +1432,8 @@ export function midiApp() {
           label: status ? t('board.run', { n: status.run, bpm: status.bpm }) : t('board.loop'),
           value: barsLabel(bars[start].sourceMeasureIndex, bars[end].sourceMeasureIndex),
         },
-        goal: looped && this.trainerMode === GRADUATED && {
-          label: t('board.towards', { bpm: (status?.bpm ?? this.strictBpm) + BPM_STEP }),
+        goal: looped && this.trainerMode === TARGET && {
+          label: status?.towardsBpm ? t('board.towards', { bpm: status.towardsBpm }) : t('board.clean'),
           dots: goalDots(status?.cleanStreak ?? 0, STREAK, true),
         },
         call: this.attempt?.call,
@@ -1470,7 +1476,7 @@ export function midiApp() {
       }
       if (this.strictPassage.armed) return armedRangeText(from, clickIsStrict)
       if (this.strictPassage.end != null) {
-        return t(`board.ready.${this.trainerMode}`, { streak: STREAK, step: BPM_STEP, from: percent(RANDOM_RATIOS[0]), to: percent(RANDOM_RATIOS.at(-1)) })
+        return t(`board.ready.${this.trainerMode}`, { streak: STREAK, bpm: this.strictBpm, from: percent(RANDOM_RATIOS[0]), to: percent(RANDOM_RATIOS.at(-1)) })
       }
       if (from > 1) return t('score.loopRangeOpen', { from })
       return clickIsStrict ? t('score.loopHint') : ''
