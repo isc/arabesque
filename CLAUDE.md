@@ -420,7 +420,8 @@ and ffmpeg. `tmp/cap/`, if a checkout has one, is a superseded prototype.
 `scripts/appstore/push_listing.py` writes the listing itself — description,
 keywords, URLs, categories, age rating, screenshots — through the App Store
 Connect API, from the copy in `scripts/appstore/listing_fr.py`. It never
-submits for review, and App Privacy has no API and stays manual.
+submits for review unless given `--submit`, which is only ever passed on the
+owner's word for that version, and App Privacy has no API and stays manual.
 
 `scripts/appstore/testflight_invite.py <email>` invites a TestFlight tester,
 making the external group, build attachment and beta review submission it needs
