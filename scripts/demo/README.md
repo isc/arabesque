@@ -92,6 +92,16 @@ to a real user.
   the app's own reading of the sheet — so it is the app that decides what turns
   green. Only the source of the MIDI bytes differs from a keyboard on the desk.
 
+Each device starts from an uninstalled app, so the history is written afresh
+and counts back from today — the simulator would otherwise keep the one an
+earlier run left, as old as that run. And the pages that take no keyboard are
+shot before the score: once the app has seen a keyboard, the mock included, it
+offers its Bluetooth sheet on every page opened without one, over the shot.
+
+The history is shown on its Progrès tab (`democlick=Historique,Progr%C3%A8s`,
+one label after the other): it opens on what is left to work on, which for a
+piece in Répertoire never played from memory is an empty map.
+
 The one place the app's own code is patched in the copy is the mock's device
 name, which reads "Mock MIDI Keyboard" and would say so in a store screenshot.
 That patch **fails the run** if the string moves, rather than quietly shipping
@@ -106,7 +116,8 @@ statuses, or whether a panel opened. **Look at all seven** before uploading.
 Two known blemishes, neither introduced here:
 
 - On iPhone widths the score's title block overflows and its subtitles overlap,
-  which is why the score shot scrolls past it (`demoscroll=185`).
+  which is why the score shot scrolls past it (`demoscroll=1`, the app placing
+  the first system under its bars itself).
 - The Arabesque carries tempo marks exported as bare `<words>` ("58", "68",
   "78", "98"), which OSMD floats above the staff around bar 5. Visible on the
   iPad score shot.
