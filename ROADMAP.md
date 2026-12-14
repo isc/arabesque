@@ -80,7 +80,7 @@ dans le `CHANGELOG`.
   faire une note.
 
 - **Wishlist / statut « à venir »** — les statuts actuels (déchiffrage,
-  perfectionnement, répertoire) sont tous calculés à partir de la pratique. Il
+  perfectionnement, répertoire, par cœur) sont tous calculés à partir de la pratique. Il
   manque un statut *manuel* pour les morceaux qu'on prévoit d'apprendre — par
   exemple les prochains morceaux discutés avec la prof. Flag posé à la main
   depuis la bibliothèque, avec sa page de statut dédiée ; le morceau bascule en
@@ -99,11 +99,14 @@ dans le `CHANGELOG`.
   d'erreur global bas) et de la régularité du tempo pendant le jeu (tempo
   stable sur toute la lecture, sans ralentir dans les passages difficiles).
 
-- **Entretien du répertoire** — le statut répertoire est aujourd'hui acquis
-  pour toujours, alors qu'un morceau non rejoué se perd. Quand un morceau du
-  répertoire n'a pas été joué depuis un certain temps, pousser à le rejouer
-  pour le confirmer ; sans lecture de confirmation à temps (ou si elle se passe
-  mal), le morceau redescend en perfectionnement.
+- **Entretien du répertoire** — les statuts répertoire et par cœur sont
+  aujourd'hui acquis pour toujours, alors qu'un morceau non rejoué se perd.
+  Quand un morceau n'a pas été joué depuis un certain temps, pousser à le
+  rejouer pour le confirmer ; sans lecture de confirmation à temps (ou si elle
+  se passe mal), le morceau redescend d'un cran : de par cœur en répertoire
+  quand le jeu masqué redemande des coups d'œil, de répertoire en
+  perfectionnement. La carte de mémoire, masquée une fois par cœur atteint,
+  revient alors avec les mesures à reprendre.
 
 - **Mode micro (non MIDI)** — détecter les notes jouées via le microphone pour
   les pianos acoustiques et claviers sans MIDI. Ouvrirait l'application à un

@@ -526,6 +526,35 @@ class CapybaraTestBase < Minitest::Test
     seed_store('aggregates', rows.map { |row| { rulesVersion: version }.merge(row) })
   end
 
+  # Noon UTC `days` days ago: that and the ten minutes after are the same day
+  # in any time zone the browser may run in.
+  def noon_days_ago(days)
+    day = Time.now.utc - (days * 86_400)
+    Time.utc(day.year, day.month, day.day, 12)
+  end
+
+  # A finished session of the two-measure fixture, played through in one
+  # attempt. `holes` gives that attempt a judged pace, the way the engine
+  # records one; without it the run predates steadiness. `extra` lands on the
+  # session record as is.
+  def session_record(id, mode, started_at, duration_ms, clean: true, wrong_notes: 0, holes: nil, **extra)
+    completed_at = started_at + (duration_ms / 1000.0)
+    attempt = { startedAt: started_at.iso8601(3), durationMs: duration_ms, wrongNotes: wrong_notes, clean: clean, hands: 'both' }
+    attempt.merge!(entryRatio: 1, hesitations: holes) if holes
+    {
+      id: id,
+      scoreId: '/test-fixtures/two-measures.xml',
+      mode: mode,
+      startedAt: started_at.iso8601(3),
+      endedAt: completed_at.iso8601(3),
+      playthroughStartedAt: started_at.iso8601(3),
+      completedAt: completed_at.iso8601(3),
+      totalMeasures: 2,
+      measures: [{ sourceMeasureIndex: 0, attempts: [attempt] }],
+      **extra
+    }
+  end
+
   # Block until an IndexedDB store holds `count` records matching `where`, a JS
   # expression evaluated against each `record`.
   #

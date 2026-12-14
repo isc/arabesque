@@ -112,8 +112,26 @@ class LibraryFiltersTest < CapybaraTestBase
     assert_selector '.pt-criteria li', text: 'La partition jouée en entier au moins 10 fois'
     assert_selector '.pt-criteria li', text: 'Travaillée sur au moins 3 jours différents'
 
-    # Nothing sits above Répertoire, so there is nothing to explain.
+    # Above Répertoire, the piece known by heart (memory.js).
     find('button.pt-filter-pill[data-status="repertoire"]').click
+    assert_selector '.pt-criteria', text: /pour passer en par cœur/i
+    assert_selector '.pt-criteria li', count: 3
+    assert_selector '.pt-criteria li', text: 'Chaque mesure jouée par cœur sans coup d’œil, fausse note ni trou, lors de 3 jours différents'
+    assert_selector '.pt-criteria li', text: '3 jeux complets par cœur sans coup d’œil, lors de 3 jours différents'
+    assert_selector '.pt-criteria li', text: 'Dont un qui soit le premier jeu complet de sa journée'
+  end
+
+  # A piece known by heart wears the status above Répertoire, which is then
+  # offered among the filters — and has nothing above it to explain.
+  def test_a_piece_known_by_heart_wears_its_status
+    assert_no_selector 'button.pt-filter-pill[data-status="parcoeur"]'
+    seed_aggregates([aggregate_rows.find { |row| row[:status] == 'repertoire' }.merge(status: 'parcoeur')])
+    visit '/library.html'
+
+    assert_selector 'tbody .pt-pill--parcoeur', text: 'Par cœur', count: 1
+    find('button.pt-filter-pill[data-status="parcoeur"]').click
+    assert_current_path %r{\?.*status=parcoeur}
+    assert_equal ['Waltz in A Minor'], all('tbody tr td:first-child').map(&:text)
     assert_no_selector '.pt-criteria'
   end
 

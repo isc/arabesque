@@ -1,6 +1,6 @@
 import { initMidi } from './midi.js'
 import { initPracticeTracker } from './practiceTracker.js'
-import { STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js'
+import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js'
 import { statusCriteria } from './statusCriteria.js'
 import { initStorage } from './storage.js'
 import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js'
@@ -16,7 +16,6 @@ import { recordError } from './errorLog.js'
 import { MIN_MATCH } from './fingerprints.js'
 import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js'
 
-const STATUS_ORDER = ['dechiffrage', 'perfectionnement', 'repertoire']
 const STATUS_RANK = Object.fromEntries(STATUS_ORDER.map((s, i) => [s, i]))
 // Two weeks of journal: eight days dropped a Tuesday/Wednesday pair out of
 // sight after a single weekend, which reads as a hole in the history rather
@@ -577,7 +576,7 @@ export function libraryApp() {
     // asking what the filter means, and the answer was nowhere in the app —
     // the numbers come from the same constants the rules themselves judge by,
     // STATUS_THRESHOLDS and STALE_DAYS. Null when there is
-    // nothing to say: no filter, or Répertoire, which has no status above it.
+    // nothing to say: no filter, or the top status, which has none above it.
     get filterCriteria() {
       // Its label says the silence half and always did; what it never said is
       // the half added with the practice floor, which is the half that decides
@@ -598,8 +597,8 @@ export function libraryApp() {
       const target = from && nextStatus(from)
       if (!target) return null
 
-      const { heading, bars, runs, days } = statusCriteria(target)
-      return { heading, items: [bars, runs, days].filter(Boolean) }
+      const { heading, ...rules } = statusCriteria(target)
+      return { heading, items: Object.values(rules) }
     },
 
     // A collection ("recueil", e.g. les 20 exercices de Hanon) is a single

@@ -46,7 +46,7 @@ class PracticeTrackingTest < CapybaraTestBase
   # a01bf6cb, 1e84f2eb).
   def test_score_complete_modal_shows_wrong_notes
     open_two_measures
-    seed_store('sessions', [session_record('judged-run', 'free', noon_two_days_ago, 60_000, holes: 2)])
+    seed_store('sessions', [session_record('judged-run', 'free', noon_days_ago(2), 60_000, holes: 2)])
 
     # E4 is wrong in measure 2, which owes a D4.
     play_notes(%w[C4 E4 D4])
@@ -169,7 +169,7 @@ class PracticeTrackingTest < CapybaraTestBase
   def test_history_modal_lists_each_run_with_its_wrong_notes_and_holes
     open_two_measures
 
-    noon = noon_two_days_ago
+    noon = noon_days_ago(2)
     seed_store('sessions', [
       session_record('old-run', 'free', noon, 60_000),
       session_record('clean-run', 'free', noon + 600, 50_000, holes: 0),
@@ -184,7 +184,7 @@ class PracticeTrackingTest < CapybaraTestBase
   # short of it is one click from being drilled (feedback 9e9ca6df).
   def test_history_names_what_the_next_status_lacks_and_works_a_bar_short_of_it
     open_two_measures
-    seed_store('sessions', [session_record('a-run', 'free', noon_two_days_ago, 60_000)])
+    seed_store('sessions', [session_record('a-run', 'free', noon_days_ago(2), 60_000)])
     seed_aggregates([{
       scoreId: '/test-fixtures/two-measures.xml',
       status: 'perfectionnement',
@@ -215,7 +215,7 @@ class PracticeTrackingTest < CapybaraTestBase
   # Répertoire has no status above it: the goals are what is left.
   def test_history_lists_the_goals_read_off_the_runs
     open_two_measures
-    seed_store('sessions', [session_record('a-run', 'free', noon_two_days_ago, 60_000, clean: false, wrong_notes: 1)])
+    seed_store('sessions', [session_record('a-run', 'free', noon_days_ago(2), 60_000, clean: false, wrong_notes: 1)])
 
     click_on 'Historique'
     within('[data-testid="history-goals"]') do
@@ -251,7 +251,7 @@ class PracticeTrackingTest < CapybaraTestBase
   def test_a_run_can_be_taken_out_of_the_history
     open_two_measures
 
-    noon = noon_two_days_ago
+    noon = noon_days_ago(2)
     seed_store('sessions', [
       session_record('theirs', 'free', noon, 60_000),
       session_record('demo', 'free', noon + 600, 30_000),
@@ -324,34 +324,5 @@ class PracticeTrackingTest < CapybaraTestBase
       wrong_notes, holes = faults[index]
       session_record("chart-test-#{index}", 'free', now - (days_ago * 86_400), duration_min * 60_000, wrong_notes: wrong_notes || 0, holes: holes)
     end
-  end
-
-  # Noon UTC two days ago: that and the ten minutes after are the same day in
-  # any time zone the browser may run in.
-  def noon_two_days_ago
-    day = Time.now.utc - (2 * 86_400)
-    Time.utc(day.year, day.month, day.day, 12)
-  end
-
-  # A finished session of the two-measure fixture, played through in one
-  # attempt. `holes` gives that attempt a judged pace, the way the engine
-  # records one; without it the run predates steadiness. `extra` lands on the
-  # session record as is.
-  def session_record(id, mode, started_at, duration_ms, clean: true, wrong_notes: 0, holes: nil, **extra)
-    completed_at = started_at + (duration_ms / 1000.0)
-    attempt = { startedAt: started_at.iso8601(3), durationMs: duration_ms, wrongNotes: wrong_notes, clean: clean, hands: 'both' }
-    attempt.merge!(entryRatio: 1, hesitations: holes) if holes
-    {
-      id: id,
-      scoreId: '/test-fixtures/two-measures.xml',
-      mode: mode,
-      startedAt: started_at.iso8601(3),
-      endedAt: completed_at.iso8601(3),
-      playthroughStartedAt: started_at.iso8601(3),
-      completedAt: completed_at.iso8601(3),
-      totalMeasures: 2,
-      measures: [{ sourceMeasureIndex: 0, attempts: [attempt] }],
-      **extra
-    }
   end
 end

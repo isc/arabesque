@@ -118,6 +118,9 @@ function normalizedPlayingTime(intervals, start, end) {
   return Math.round(total)
 }
 
+// Whether a session holds a run through the whole score: started and finished.
+export const holdsRun = (session) => Boolean(session.completedAt && session.playthroughStartedAt)
+
 // The run a completed session holds: when the player started it and finished
 // it, and the attempts in between. A session carries at most one: the score
 // page ends it and opens the next one as soon as the piece is finished.
@@ -209,7 +212,7 @@ export function getLastMeasureEndTime(session) {
 // The runs through the whole score among `sessions`, most recent first.
 export function getFullPlaythroughs(sessions) {
   return sessions
-    .filter((session) => session.completedAt && session.playthroughStartedAt)
+    .filter(holdsRun)
     .map(playthroughOf)
     .sort((a, b) => byStartedAt(b, a))
 }

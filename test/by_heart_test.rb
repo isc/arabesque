@@ -147,7 +147,81 @@ class ByHeartTest < CapybaraTestBase
     wait_for_records('noteLogs', where: "record.e.startsWith('hy') && record.e.includes('k')")
   end
 
+  # The history's memory map, read off the sessions (memory.js): a bar fills
+  # with each day it was played from memory, a bar shown again that day stays
+  # where it was. Bar 1 is known, bar 2 a day short, and one of the three
+  # runs, with its peek, is no run from memory.
+  def test_the_history_maps_each_bar_by_its_days_from_memory
+    open_two_measures
+    seed_store('sessions', [run_by_heart(3), run_by_heart(2, peeked: [1]), run_by_heart(1)])
+    replay_sessions_into_aggregates
+
+    click_on 'Historique'
+    within('[data-testid="history-memory"]') do
+      assert_text 'Pour passer en Par cœur'
+      assert_selector '.pt-quest__count', exact_text: '1/2'
+      assert_selector 'button.pt-barmap__bar', count: 2
+      assert_selector 'button.pt-barmap__bar.is-done[aria-label="Mesure 1 : 3/3 jours par cœur"]'
+      assert_selector 'button.pt-barmap__bar:not(.is-done)[aria-label="Mesure 2 : 2/3 jours par cœur"]', exact_text: '2'
+      assert_no_selector 'button.pt-barmap__bar.is-today'
+      assert_selector '.pt-quest__rules li:not(.is-done)', text: /3 jeux complets par cœur sans coup d’œil, lors de 3 jours différents\s*2\/3/
+      assert_selector '.pt-quest__rules li.is-done', text: 'Dont un qui soit le premier jeu complet de sa journée'
+      assert_selector '.pt-quest__rules li:not(.is-done)', text: 'Le statut Répertoire'
+
+      # A bar short of it is worked from the map, looped with its notes masked.
+      find('button.pt-barmap__bar', text: '2').click
+    end
+
+    assert_no_selector 'dialog[open]'
+    assert_training_mode_on
+    assert_selector 'button[data-switch="by-heart"][aria-pressed="true"]'
+    assert_no_selector '#score .vf-notehead'
+    wait_for_training_cursor(2)
+  end
+
+  # A run just played by heart is on the map as it ends: its bars a day along,
+  # marked as today's.
+  def test_a_run_by_heart_moves_its_bars_on_the_memory_map
+    open_two_measures
+    click_on 'Historique'
+    assert_no_selector '[data-testid="history-memory"]'
+    find('#scoreHistoryModal button[aria-label="Close"]').click
+
+    click_on 'Par cœur'
+    play_notes(%w[C4 D4])
+    assert_selector 'dialog[open]', text: 'Joué par cœur'
+    wait_for_records('aggregates', where: 'record.memory?.runDays.length === 1')
+
+    # The results have a way to the history of their own.
+    within('dialog[open]') { click_on 'Historique' }
+    within('[data-testid="history-memory"]') do
+      assert_selector '.pt-quest__count', exact_text: '0/2'
+      assert_selector 'button.pt-barmap__bar.is-today', count: 2
+      assert_selector 'button.pt-barmap__bar[aria-label="Mesure 1 : 1/3 jours par cœur, dont aujourd’hui"]'
+      assert_selector '.pt-quest__rules li', text: /lors de 3 jours différents\s*1\/3/
+    end
+  end
+
   private
+
+  # A finished run of the two-measure fixture played by heart `days_ago`, its
+  # bars in `peeked` (source indices) shown again.
+  def run_by_heart(days_ago, peeked: [])
+    started = noon_days_ago(days_ago)
+    measures = [0, 1].map do |bar|
+      attempt = { startedAt: (started + (bar * 5)).iso8601(3), durationMs: 4000, wrongNotes: 0, clean: true, hands: 'both', byHeart: true }
+      { sourceMeasureIndex: bar, attempts: [peeked.include?(bar) ? attempt.merge(peeked: true) : attempt] }
+    end
+    session_record("by-heart-#{days_ago}", 'free', started, 10_000, measures: measures)
+  end
+
+  # Has the app count the seeded sessions itself: a row stamped with other
+  # rules is replayed from them as the page loads (AGGREGATES_VERSION).
+  def replay_sessions_into_aggregates
+    seed_store('aggregates', [{ scoreId: '/test-fixtures/two-measures.xml', rulesVersion: 0 }])
+    open_two_measures
+    wait_for_records('aggregates', where: 'record.rulesVersion > 0 && record.memory')
+  end
 
   def assert_bar_shaded(number)
     assert_selector '#score.shows-current-bar .measure-click-area.current', count: 1
