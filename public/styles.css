@@ -2201,9 +2201,11 @@ dialog > article > footer {
 .pt-legend-dot--wrong { background: var(--pt-note-missed); border-radius: 2px; }
 .pt-legend-dot--clean { background: var(--pt-note-played); }
 
-/* Score history: a summary, the next status, the goals, the charts, the bars
-   to work and the journal, each section one step of the same column. */
+/* Score history, under its three tabs: what to work on, how the runs are
+   going, the journal. The piece's status sits beside the tabs, whichever is
+   shown; each tab is one column of sections. */
 .pt-history-dialog > article { max-width: 860px; }
+.pt-history-tabs { margin-bottom: var(--pt-space-4); }
 
 /* About: the catalog's note on a piece (about.js), under its three tabs. A bar
    link reads as a link and unfolds its bars as an extract under the sentence
@@ -2212,7 +2214,8 @@ dialog > article > footer {
    centres its card, so a card that grew or shrank would move its header and
    tabs under the pointer. The card's max-height (dialog > article) keeps it on
    a shorter screen. */
-.pt-about-dialog > article { height: 900px; }
+.pt-about-dialog > article,
+.pt-history-dialog > article:has(> .pt-history-tabs) { height: 900px; }
 .pt-about-dialog .pt-segmented { align-self: flex-start; margin-bottom: var(--pt-space-4); }
 .pt-about { line-height: 1.55; }
 .pt-about p { margin: 0 0 var(--pt-space-3); }
@@ -2245,7 +2248,17 @@ dialog > article > footer {
   background: var(--pt-surface-2);
 }
 
-/* The next status: its colour, --pt-quest, runs through the map of the bars. */
+/* The next status: its colour, --pt-quest, runs through the map of the bars.
+   A <details>, so that where two are in reach — the next one and the piece by
+   heart — one is open at a time (their shared name); alone, it does not fold.
+   Its body is a .pt-stack, a <details> laying out nothing itself. */
+.pt-quest { display: block; margin: 0; }
+.pt-quest > summary { line-height: inherit; }
+.pt-quest[open] > summary { margin-bottom: var(--pt-space-2); }
+.pt-quest > summary .pt-quest__count { margin-left: auto; }
+.pt-quest > summary::after { flex: none; }
+.pt-quest.is-alone > summary { cursor: default; }
+.pt-quest.is-alone > summary::after { display: none; }
 .pt-quest__count { font-size: var(--pt-font-size-xl); font-variant-numeric: tabular-nums; }
 .pt-quest__count.is-done { color: var(--pt-quest); }
 .pt-quest .pt-hint { margin: 0; }
@@ -2285,7 +2298,7 @@ dialog > article > footer {
 .pt-goal__stars .is-earned { color: var(--pt-record); }
 .pt-goal__value { margin-top: 2px; font-size: var(--pt-font-size-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pt-goal__note { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); }
-.pt-goals + .pt-modal-note { font-size: var(--pt-font-size-xs); }
+.pt-goals + .pt-modal-note { margin-bottom: 0; font-size: var(--pt-font-size-xs); }
 
 .pt-meter { display: block; height: 6px; overflow: hidden; border-radius: var(--pt-radius-pill); background: var(--pt-surface-2); }
 .pt-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--pt-accent); transition: width var(--pt-transition-med); }
@@ -2319,12 +2332,20 @@ dialog > article > footer {
 .pt-hot-measure:hover { background: var(--pt-surface-2); }
 .pt-hot-measure small { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); font-variant-numeric: tabular-nums; }
 
-/* The journal, down a rail with a dot for each day. */
+/* The journal, down a rail with a dot for each day: the day, what was played
+   and how long on one line, the columns lining up down the days (subgrid). On
+   a phone the day and its time share a line and what was played goes under. */
+.pt-history-days { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; column-gap: var(--pt-space-4); }
 .pt-history-day {
   position: relative;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
   margin-left: 4px;
-  padding: 0 0 var(--pt-space-4) var(--pt-space-4);
+  padding: 0 0 var(--pt-space-3) var(--pt-space-4);
   border-left: 2px solid var(--pt-border);
+  font-size: var(--pt-font-size-sm);
 }
 .pt-history-day:last-child { padding-bottom: 0; border-left-color: transparent; }
 .pt-history-day::before {
@@ -2337,11 +2358,18 @@ dialog > article > footer {
   border-radius: 50%;
   background: var(--pt-accent);
 }
-.pt-history-day__header { display: flex; justify-content: space-between; gap: var(--pt-space-3); font-size: var(--pt-font-size-sm); }
-.pt-history-day__header strong { font-weight: 600; }
-.pt-history-day__header small { color: var(--pt-text-muted); font-variant-numeric: tabular-nums; }
-.pt-history-day__body small { color: var(--pt-text-muted); display: block; font-size: var(--pt-font-size-xs); margin-top: 2px; }
-.pt-history-runs summary { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); margin-top: 2px; cursor: pointer; }
+.pt-history-day__date { font-weight: 600; }
+.pt-history-day__time { grid-column: 3; color: var(--pt-text-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.pt-history-day__body { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 2px; }
+.pt-history-day__body small { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); }
+.pt-history-runs { margin: 0; }
+.pt-history-runs summary { color: var(--pt-text-muted); font-size: var(--pt-font-size-xs); }
+.pt-history-runs[open] > summary { margin-bottom: 0; }
+@media (max-width: 600px) {
+  .pt-history-days { grid-template-columns: minmax(0, 1fr) max-content; }
+  .pt-history-day__time { grid-column: 2; }
+  .pt-history-day__body { grid-column: 1 / -1; grid-row: 2; }
+}
 .pt-history-runs ul { margin: var(--pt-space-1) 0 var(--pt-space-2); padding: 0; list-style: none; }
 .pt-history-run { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pt-space-1) var(--pt-space-2); padding-block: 2px; }
 .pt-history-run__confirm { flex: 1 0 100%; }

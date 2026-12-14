@@ -125,8 +125,7 @@ class PracticeTrackingTest < CapybaraTestBase
     # The oldest from before holes were counted, the latest without a wrong note.
     seed_store('sessions', completed_playthroughs([[2, nil], [1, 3], [0, 1]]))
 
-    click_on 'Historique'
-    assert_selector 'dialog[open]'
+    open_history 'Progrès'
     assert_text 'Évolution du temps de jeu'
 
     # 3 playthroughs => 3 dots
@@ -148,8 +147,7 @@ class PracticeTrackingTest < CapybaraTestBase
 
     seed_store('sessions', completed_playthroughs + strict_playthroughs)
 
-    click_on 'Historique'
-    assert_selector 'dialog[open]'
+    open_history 'Progrès'
 
     # One chart per kind of run: the free runs keep their times, the strict
     # runs get their hit rate, capped where a hit rate stops.
@@ -160,6 +158,7 @@ class PracticeTrackingTest < CapybaraTestBase
       assert_text '100 %'
       assert_text '56 %'
     end
+    show_history_tab 'Journal'
     assert_text '2× en entier : 60 % à 100 BPM (2 notes manquées) et 100 % à 120 BPM · mode strict'
   end
 
@@ -176,7 +175,7 @@ class PracticeTrackingTest < CapybaraTestBase
       session_record('stumbling-run', 'free', noon + 1200, 90_000, clean: false, wrong_notes: 4, holes: 2),
     ])
 
-    click_on 'Historique'
+    open_history 'Journal'
     assert_text '3× en entier : 1m 0s (sans faute), 50s (sans faute, sans trou) et 1m 30s (4 fausses notes, 2 trous)'
   end
 
@@ -212,12 +211,81 @@ class PracticeTrackingTest < CapybaraTestBase
     wait_for_training_cursor(2)
   end
 
+  # The history is three tabs, one shown at a time, the piece's status beside
+  # them whichever it is: what to work on, the progress, the journal.
+  def test_history_keeps_its_three_tabs_apart
+    open_two_measures
+    seed_store('sessions', [session_record('a-run', 'free', noon_days_ago(2), 60_000)])
+    seed_aggregates([{
+      scoreId: '/test-fixtures/two-measures.xml',
+      status: 'perfectionnement',
+      timesCompleted: 1,
+      practiceDays: %w[2026-10-01],
+      measures: {
+        '0' => { totalAttempts: 10, cleanAttempts: 10, errorRate: 0 },
+        '1' => { totalAttempts: 10, cleanAttempts: 4, errorRate: 0.6 },
+      },
+    }])
+
+    open_history
+    within '#scoreHistoryModal' do
+      assert_selector '[data-history-tab="work"][aria-pressed="true"]'
+      assert_selector '.pt-history-tabs .pt-pill', text: 'Perfectionnement'
+      # Alone, the status in reach does not fold.
+      find('[data-testid="history-status"] summary').click
+      assert_selector '[data-testid="history-status"][open]', text: 'Pour passer en Répertoire'
+      assert_selector '.pt-hot-measure', text: 'Mesure 2'
+      assert_no_text 'Objectifs'
+      assert_no_text '1× en entier'
+
+      show_history_tab 'Progrès'
+      assert_selector '[data-history-tab="progress"][aria-pressed="true"]'
+      assert_selector '[data-testid="history-goals"]', text: 'Justesse'
+      assert_no_text 'Pour passer en Répertoire'
+      assert_no_text '1× en entier'
+
+      show_history_tab 'Journal'
+      assert_selector '.pt-history-summary dt', count: 3
+      assert_selector '.pt-history-day', count: 1, text: '1× en entier : 1m 0s (sans faute)'
+      assert_no_text 'Objectifs'
+      assert_no_text 'Mesures à travailler'
+      assert_selector '.pt-history-tabs .pt-pill', text: 'Perfectionnement'
+    end
+  end
+
+  # A piece known by heart, with no bar missed: nothing is left to work on, and
+  # its history opens on the progress.
+  def test_history_opens_on_the_progress_once_nothing_is_left_to_work_on
+    open_two_measures
+    seed_store('sessions', [session_record('a-run', 'free', noon_days_ago(2), 60_000)])
+    seed_aggregates([{
+      scoreId: '/test-fixtures/two-measures.xml',
+      status: 'parcoeur',
+      timesCompleted: 12,
+      measures: {
+        '0' => { totalAttempts: 12, cleanAttempts: 12, errorRate: 0 },
+        '1' => { totalAttempts: 12, cleanAttempts: 12, errorRate: 0 },
+      },
+    }])
+
+    open_history
+    within '#scoreHistoryModal' do
+      assert_selector '[data-history-tab="progress"][aria-pressed="true"]'
+      assert_selector '.pt-history-tabs .pt-pill', text: 'Par cœur'
+      assert_text 'Objectifs'
+
+      show_history_tab 'À travailler'
+      assert_text 'Rien à reprendre pour l’instant.'
+      assert_no_selector '.pt-quest'
+    end
+  end
+
   # Répertoire has no status above it: the goals are what is left.
   def test_history_lists_the_goals_read_off_the_runs
     open_two_measures
     seed_store('sessions', [session_record('a-run', 'free', noon_days_ago(2), 60_000, clean: false, wrong_notes: 1)])
 
-    click_on 'Historique'
+    open_history 'Progrès'
     within('[data-testid="history-goals"]') do
       assert_text 'Justesse'
       assert_text '1 fausse note'
@@ -257,7 +325,7 @@ class PracticeTrackingTest < CapybaraTestBase
       session_record('demo', 'free', noon + 600, 30_000),
     ])
 
-    click_on 'Historique'
+    open_history 'Journal'
     assert_text '2× en entier : 1m 0s (sans faute) et 30s (sans faute)'
 
     find('.pt-history-runs summary').click
@@ -275,7 +343,7 @@ class PracticeTrackingTest < CapybaraTestBase
     assert_selector '.pt-history-run', count: 1
 
     open_two_measures
-    click_on 'Historique'
+    open_history 'Journal'
     assert_text '1× en entier : 1m 0s (sans faute)'
   end
 

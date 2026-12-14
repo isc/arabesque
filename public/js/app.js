@@ -344,6 +344,12 @@ export function midiApp() {
     aboutFailed: false,
 
     showHistoryModal: false,
+    // The history's tab in view: what to work on, the progress, the journal.
+    historyTab: 'work',
+    // Whether it has anything to work on: a status in reach, or bars missed.
+    get historyHasWork() {
+      return this.historyQuests.length > 0 || this.historyHotMeasures.length > 0
+    },
     scoreHistory: [],
     // The session of the run whose delete is being confirmed.
     deletingRunId: null,
@@ -1654,6 +1660,8 @@ export function midiApp() {
       if (!this.scoreUrl) return
       await this.loadScoreHistory()
       this.deletingRunId = null
+      // It opens on what to work on; on the progress once nothing is left.
+      this.historyTab = this.historyHasWork ? 'work' : 'progress'
       this.showHistoryModal = true
     },
 

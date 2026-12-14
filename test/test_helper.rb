@@ -526,6 +526,19 @@ class CapybaraTestBase < Minitest::Test
     seed_store('aggregates', rows.map { |row| { rulesVersion: version }.merge(row) })
   end
 
+  # Opens the score's history, on one of its tabs when named by its label: it
+  # opens on « À travailler », and what another tab holds is not on the page
+  # until that tab is shown. `from` is where the Historique button is, for the
+  # one a result modal has.
+  def open_history(tab = nil, from: nil)
+    from ? within(from) { click_on 'Historique' } : click_on('Historique')
+    show_history_tab(tab) if tab
+  end
+
+  def show_history_tab(label)
+    find('#scoreHistoryModal [data-history-tab]', text: label).click
+  end
+
   # Noon UTC `days` days ago: that and the ten minutes after are the same day
   # in any time zone the browser may run in.
   def noon_days_ago(days)

@@ -150,15 +150,20 @@ class ByHeartTest < CapybaraTestBase
   # The history's memory map, read off the sessions (memory.js): a bar fills
   # with each day it was played from memory, a bar shown again that day stays
   # where it was. Bar 1 is known, bar 2 a day short, and one of the three
-  # runs, with its peek, is no run from memory.
+  # runs, with its peek, is no run from memory. Below Répertoire the map waits
+  # folded under the status the piece is nearer to, one open at a time.
   def test_the_history_maps_each_bar_by_its_days_from_memory
     open_two_measures
     seed_store('sessions', [run_by_heart(3), run_by_heart(2, peeked: [1]), run_by_heart(1)])
     replay_sessions_into_aggregates
 
-    click_on 'Historique'
-    within('[data-testid="history-memory"]') do
-      assert_text 'Pour passer en Par cœur'
+    open_history
+    assert_selector '[data-testid="history-status"][open]'
+    assert_selector '[data-testid="history-memory"]:not([open])', text: 'Pour passer en Par cœur'
+    find('[data-testid="history-memory"] summary').click
+    assert_selector '[data-testid="history-status"]:not([open])'
+
+    within('[data-testid="history-memory"][open]') do
       assert_selector '.pt-quest__count', exact_text: '1/2'
       assert_selector 'button.pt-barmap__bar', count: 2
       assert_selector 'button.pt-barmap__bar.is-done[aria-label="Mesure 1 : 3/3 jours par cœur"]'
@@ -193,8 +198,9 @@ class ByHeartTest < CapybaraTestBase
     wait_for_records('aggregates', where: 'record.memory?.runDays.length === 1')
 
     # The results have a way to the history of their own.
-    within('dialog[open]') { click_on 'Historique' }
-    within('[data-testid="history-memory"]') do
+    open_history from: 'dialog[open]'
+    find('[data-testid="history-memory"] summary').click
+    within('[data-testid="history-memory"][open]') do
       assert_selector '.pt-quest__count', exact_text: '0/2'
       assert_selector 'button.pt-barmap__bar.is-today', count: 2
       assert_selector 'button.pt-barmap__bar[aria-label="Mesure 1 : 1/3 jours par cœur, dont aujourd’hui"]'
