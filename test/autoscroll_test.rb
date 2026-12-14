@@ -189,7 +189,10 @@ class AutoscrollTest < CapybaraTestBase
   def test_a_bar_picked_from_the_history_is_brought_into_view
     page.current_window.resize_to(500, 500)
     fumbled = { totalAttempts: 3, errorRate: 0.5 }
-    seed_aggregates([{ scoreId: '/test-fixtures/high-note-measure.xml', measures: { '2' => fumbled, '20' => fumbled } }])
+    score = '/test-fixtures/high-note-measure.xml'
+    # A piece never played has no history to open: a session, then.
+    seed_store('sessions', [session_record('a-run', 'free', noon_days_ago(1), 60_000, scoreId: score)])
+    seed_aggregates([{ scoreId: score, measures: { '2' => fumbled, '20' => fumbled } }])
     visit '/score.html?url=/test-fixtures/high-note-measure.xml'
     wait_for_score_render(24)
 

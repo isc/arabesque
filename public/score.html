@@ -596,7 +596,7 @@
           <p><strong x-text="scoreTitle"></strong></p>
           <button aria-label="Close" rel="prev" data-icon="x" @click="closeAbout()"></button>
         </header>
-        <div class="pt-segmented" role="group" :aria-label="$t('score.about')">
+        <div class="pt-segmented pt-modal-tabs" role="group" :aria-label="$t('score.about')">
           <template x-for="tab in ['piece', 'composer', 'practice']" :key="tab">
             <button :data-about-tab="tab" @click="aboutTab = tab; $refs.aboutBody.scrollTop = 0" :aria-pressed="aboutTab === tab" x-text="$t(`score.aboutTabs.${tab}`)"></button>
           </template>
@@ -616,162 +616,188 @@
           <button aria-label="Close" rel="prev" data-icon="x" @click="showHistoryModal = false"></button>
         </header>
 
-        <div class="pt-modal-body pt-history">
+        <template x-if="scoreHistory.length > 0">
+          <div class="pt-row-between pt-modal-tabs">
+            <div class="pt-segmented" role="group" :aria-label="$t('score.historyTitle')">
+              <template x-for="tab in ['work', 'progress', 'journal']" :key="tab">
+                <button :data-history-tab="tab" @click="historyTab = tab; $refs.historyBody.scrollTop = 0" :aria-pressed="historyTab === tab" x-text="$t(`score.historyTabs.${tab}`)"></button>
+              </template>
+            </div>
+            <span x-show="historyPieceStatus" class="pt-pill" :class="'pt-pill--' + historyPieceStatus" x-text="statusLabel(historyPieceStatus)"></span>
+          </div>
+        </template>
+
+        <div class="pt-modal-body" x-ref="historyBody">
           <template x-if="scoreHistory.length === 0">
-            <p class="pt-modal-note" x-text="$t('score.noHistory')">Aucun historique pour cette partition.</p>
+            <p class="pt-modal-note pt-modal-note--lead" x-text="$t('score.noHistory')">Aucun historique pour cette partition.</p>
           </template>
 
           <template x-if="scoreHistory.length > 0">
-            <div class="pt-row-between pt-history-summary">
-              <dl class="pt-statrow">
-                <template x-for="figure in historyFigures" :key="figure.label">
-                  <div class="pt-stat">
-                    <dt class="pt-eyebrow" x-text="figure.label"></dt>
-                    <dd x-text="figure.value"></dd>
-                  </div>
-                </template>
-              </dl>
-              <span x-show="historyPieceStatus" class="pt-pill" :class="'pt-pill--' + historyPieceStatus" x-text="statusLabel(historyPieceStatus)"></span>
-            </div>
-          </template>
-
-          <!-- The next status as a map of the piece, one cell a bar, filling up
-               with its clean passes, then the piece by heart as another,
-               filling with the days each bar was played from memory. A bar
-               short of either can be worked from here. -->
-          <template x-for="quest in historyQuests" :key="quest.key">
-            <section class="pt-card pt-quest" :style="`--pt-quest: var(--pt-status-${quest.status})`" :data-testid="`history-${quest.key}`">
-              <div class="pt-row-between">
-                <h3 x-text="quest.heading"></h3>
-                <strong class="pt-quest__count" :class="{ 'is-done': quest.bars.done }" x-text="quest.bars.progress"></strong>
-              </div>
-              <p class="pt-hint" x-text="quest.bars.text"></p>
-              <div class="pt-barmap">
-                <template x-for="cell in quest.map" :key="cell.bar">
-                  <button
-                    type="button"
-                    class="pt-barmap__bar"
-                    :class="{ 'is-done': cell.done, 'is-today': cell.today }"
-                    :style="`--fill: ${cell.fill}`"
-                    :disabled="cell.done"
-                    :title="cell.label"
-                    :aria-label="cell.label"
-                    @click="workOnBar(cell.bar, quest)"
-                    x-text="cell.done ? '' : cell.bar + 1"
-                  ></button>
-                </template>
-              </div>
-              <ul class="pt-quest__rules">
-                <template x-for="rule in quest.rules" :key="rule.text">
-                  <li :class="{ 'is-done': rule.done }">
-                    <span x-text="rule.text"></span>
-                    <small x-text="rule.progress"></small>
-                  </li>
-                </template>
-              </ul>
-              <template x-if="quest.hint">
-                <div class="pt-quest__work">
-                  <template x-if="quest.closest">
-                    <button type="button" class="pt-chip pt-action-button is-primary" @click="workOnBar(quest.closest.bar, quest)" x-text="quest.closest.label"></button>
-                  </template>
-                  <p class="pt-hint" x-text="quest.hint"></p>
-                </div>
-              </template>
-            </section>
-          </template>
-
-          <template x-if="historyGoals.length > 0">
-            <section data-testid="history-goals">
-              <h3 x-text="$t('goals.title')">Objectifs</h3>
-              <div class="pt-goals">
-                <template x-for="goal in historyGoals" :key="goal.key">
-                  <div class="pt-card pt-goal">
-                    <div class="pt-row-between">
-                      <strong x-text="goal.title"></strong>
-                      <span class="pt-goal__stars"><span class="is-earned" x-text="goal.earned"></span><span x-text="goal.left"></span></span>
-                    </div>
-                    <div>
-                      <div class="pt-eyebrow" x-text="goal.caption"></div>
-                      <div class="pt-goal__value" x-text="goal.value"></div>
-                    </div>
-                    <div class="pt-meter"><span :style="`width: ${goal.progress * 100}%`"></span></div>
-                    <small class="pt-goal__note" x-text="goal.note"></small>
-                  </div>
-                </template>
-              </div>
-              <p class="pt-modal-note" x-text="goalsHint()"></p>
-            </section>
-          </template>
-
-          <template x-if="historyCharts.length > 0">
-            <div class="pt-history-charts">
-              <template x-for="chart in historyCharts" :key="chart.key">
-                <section>
-                  <div class="pt-row-between">
-                    <h3 x-text="chart.title">Évolution du temps de jeu</h3>
-                    <small class="pt-history-chart__best" x-text="chart.best"></small>
-                  </div>
-                  <div x-data="{ width: 0 }" x-init="new ResizeObserver(([box]) => { width = Math.round(box.contentRect.width) }).observe($el)" x-html="chart.draw(width)"></div>
-                </section>
-              </template>
-            </div>
-          </template>
-
-          <template x-if="historyHotMeasures.length > 0">
-            <section>
-              <h3 x-text="$t('score.measuresToWork')">Mesures à travailler</h3>
-              <ul class="pt-hot-measures">
-                <template x-for="m in historyHotMeasures" :key="m.index">
-                  <li>
-                    <button type="button" class="pt-hot-measure" @click="workOnBar(m.index)">
-                      <span><span x-text="$t('score.measureLabel')">Mesure</span> <strong x-text="m.index + 1"></strong></span>
-                      <span class="pt-meter pt-meter--error"><span :style="`width: ${m.errorRate * 100}%`"></span></span>
-                      <small>
-                        <span x-text="Math.round(m.errorRate * 100)"></span><span x-text="$t('score.errorPercent')">% d'erreur</span> · <span x-text="m.attempts"></span> <span x-text="$t('score.attempts')">tentatives</span>
-                      </small>
-                    </button>
-                  </li>
-                </template>
-              </ul>
-            </section>
-          </template>
-
-          <template x-if="scoreHistory.length > 0">
-            <section>
-              <h3 x-text="$t('score.dailyJournal')">Journal jour par jour</h3>
-              <template x-for="day in scoreHistory" :key="day.date">
-                <div class="pt-history-day">
-                  <div class="pt-history-day__header">
-                    <strong x-text="formatDate(day.date)"></strong>
-                    <small x-text="formatDuration(day.totalPracticeTimeMs)"></small>
-                  </div>
-                  <div class="pt-history-day__body">
-                    <small x-show="day.fullPlaythroughs.length === 0 && day.measuresWorked.length > 0" x-text="$tn('score.measuresPlayed', day.measuresWorked.length)"></small>
-                    <small x-show="day.measuresReinforced.length > 0" x-text="$tn('score.measuresReinforced', day.measuresReinforced.length)"></small>
-                    <template x-for="line in day.runLines" :key="line.key">
-                      <details class="pt-history-runs">
-                        <summary x-text="line.text"></summary>
-                        <ul>
-                          <template x-for="run in line.runs" :key="run.sessionId">
-                            <li class="pt-history-run">
-                              <small x-text="`${run.time} · ${run.label}`"></small>
-                              <button type="button" class="pt-chip" x-show="deletingRunId !== run.sessionId" @click="deletingRunId = run.sessionId" x-text="$t('score.deleteRun')">Supprimer</button>
-                              <div class="pt-history-run__confirm pt-stack pt-stack--tight" x-show="deletingRunId === run.sessionId">
-                                <p role="alert" class="pt-feedback-error" x-text="$t('score.deleteRunWarning')"></p>
-                                <div class="pt-data-actions">
-                                  <button type="button" class="pt-chip danger" @click="deleteRun(run.sessionId)" x-text="$t('score.deleteRunConfirm')">Oui, supprimer</button>
-                                  <button type="button" class="pt-chip" @click="deletingRunId = null" x-text="$t('common.cancel')">Annuler</button>
-                                </div>
-                              </div>
-                            </li>
+            <div>
+              <!-- What to take up next: the status above as a map of the
+                   piece, one cell a bar, filling up with its clean passes, and
+                   the piece by heart as another, filling with the days each bar
+                   was played from memory — one open at a time, the nearer
+                   status first. A bar short of either can be worked from here,
+                   as can the bars missed most often. -->
+              <div class="pt-history" x-show="historyTab === 'work'">
+                <template x-for="(quest, index) in historyQuests" :key="quest.key">
+                  <details
+                    class="pt-card pt-quest"
+                    name="history-quest"
+                    :open="index === 0"
+                    :style="`--pt-quest: var(--pt-status-${quest.status})`"
+                    :data-testid="`history-${quest.key}`"
+                  >
+                    <summary class="pt-row-between" @click="historyQuests.length < 2 && $event.preventDefault()">
+                      <h3 x-text="quest.heading"></h3>
+                      <strong class="pt-quest__count" :class="{ 'is-done': quest.bars.done }" x-text="quest.bars.progress"></strong>
+                    </summary>
+                    <div class="pt-stack pt-stack--tight">
+                      <p class="pt-hint" x-text="quest.bars.text"></p>
+                      <div class="pt-barmap">
+                        <template x-for="cell in quest.map" :key="cell.bar">
+                          <button
+                            type="button"
+                            class="pt-barmap__bar"
+                            :class="{ 'is-done': cell.done, 'is-today': cell.today }"
+                            :style="`--fill: ${cell.fill}`"
+                            :disabled="cell.done"
+                            :title="cell.label"
+                            :aria-label="cell.label"
+                            @click="workOnBar(cell.bar, quest)"
+                            x-text="cell.done ? '' : cell.bar + 1"
+                          ></button>
+                        </template>
+                      </div>
+                      <ul class="pt-quest__rules">
+                        <template x-for="rule in quest.rules" :key="rule.text">
+                          <li :class="{ 'is-done': rule.done }">
+                            <span x-text="rule.text"></span>
+                            <small x-text="rule.progress"></small>
+                          </li>
+                        </template>
+                      </ul>
+                      <template x-if="quest.hint">
+                        <div class="pt-quest__work">
+                          <template x-if="quest.closest">
+                            <button type="button" class="pt-chip pt-action-button is-primary" @click="workOnBar(quest.closest.bar, quest)" x-text="quest.closest.label"></button>
                           </template>
-                        </ul>
-                      </details>
+                          <p class="pt-hint" x-text="quest.hint"></p>
+                        </div>
+                      </template>
+                    </div>
+                  </details>
+                </template>
+
+                <template x-if="historyHotMeasures.length > 0">
+                  <section>
+                    <h3 x-text="$t('score.measuresToWork')">Mesures à travailler</h3>
+                    <ul class="pt-hot-measures">
+                      <template x-for="m in historyHotMeasures" :key="m.index">
+                        <li>
+                          <button type="button" class="pt-hot-measure" @click="workOnBar(m.index)">
+                            <span><span x-text="$t('score.measureLabel')">Mesure</span> <strong x-text="m.index + 1"></strong></span>
+                            <span class="pt-meter pt-meter--error"><span :style="`width: ${m.errorRate * 100}%`"></span></span>
+                            <small>
+                              <span x-text="Math.round(m.errorRate * 100)"></span><span x-text="$t('score.errorPercent')">% d'erreur</span> · <span x-text="m.attempts"></span> <span x-text="$t('score.attempts')">tentatives</span>
+                            </small>
+                          </button>
+                        </li>
+                      </template>
+                    </ul>
+                  </section>
+                </template>
+
+                <template x-if="!historyHasWork">
+                  <p class="pt-modal-note pt-modal-note--lead" x-text="$t('score.nothingToWork')"></p>
+                </template>
+              </div>
+
+              <!-- How the runs are going: the goals, then the charts. -->
+              <div class="pt-history" x-show="historyTab === 'progress'">
+                <template x-if="historyGoals.length > 0">
+                  <section data-testid="history-goals">
+                    <h3 x-text="$t('goals.title')">Objectifs</h3>
+                    <div class="pt-goals">
+                      <template x-for="goal in historyGoals" :key="goal.key">
+                        <div class="pt-card pt-goal">
+                          <div class="pt-row-between">
+                            <strong x-text="goal.title"></strong>
+                            <span class="pt-goal__stars"><span class="is-earned" x-text="goal.earned"></span><span x-text="goal.left"></span></span>
+                          </div>
+                          <div>
+                            <div class="pt-eyebrow" x-text="goal.caption"></div>
+                            <div class="pt-goal__value" x-text="goal.value"></div>
+                          </div>
+                          <div class="pt-meter"><span :style="`width: ${goal.progress * 100}%`"></span></div>
+                          <small class="pt-goal__note" x-text="goal.note"></small>
+                        </div>
+                      </template>
+                    </div>
+                    <p class="pt-modal-note" x-text="goalsHint()"></p>
+                  </section>
+                </template>
+
+                <template x-if="historyCharts.length > 0">
+                  <div class="pt-history-charts">
+                    <template x-for="chart in historyCharts" :key="chart.key">
+                      <section>
+                        <div class="pt-row-between">
+                          <h3 x-text="chart.title">Évolution du temps de jeu</h3>
+                          <small class="pt-history-chart__best" x-text="chart.best"></small>
+                        </div>
+                        <div x-data="{ width: 0 }" x-init="new ResizeObserver(([box]) => { width = Math.round(box.contentRect.width) }).observe($el)" x-html="chart.draw(width)"></div>
+                      </section>
                     </template>
                   </div>
+                </template>
+              </div>
+
+              <!-- What was played: the totals, then day by day. -->
+              <div class="pt-history" x-show="historyTab === 'journal'">
+                <dl class="pt-statrow pt-history-summary">
+                  <template x-for="figure in historyFigures" :key="figure.label">
+                    <div class="pt-stat">
+                      <dt class="pt-eyebrow" x-text="figure.label"></dt>
+                      <dd x-text="figure.value"></dd>
+                    </div>
+                </template>
+                </dl>
+                <div class="pt-history-days">
+                  <template x-for="day in scoreHistory" :key="day.date">
+                    <div class="pt-history-day">
+                      <strong class="pt-history-day__date" x-text="formatDate(day.date)"></strong>
+                      <div class="pt-history-day__body pt-stack">
+                        <small x-show="day.fullPlaythroughs.length === 0 && day.measuresWorked.length > 0" x-text="$tn('score.measuresPlayed', day.measuresWorked.length)"></small>
+                        <small x-show="day.measuresReinforced.length > 0" x-text="$tn('score.measuresReinforced', day.measuresReinforced.length)"></small>
+                        <template x-for="line in day.runLines" :key="line.key">
+                          <details class="pt-history-runs">
+                            <summary x-text="line.text"></summary>
+                            <ul>
+                              <template x-for="run in line.runs" :key="run.sessionId">
+                                <li class="pt-history-run">
+                                  <small x-text="`${run.time} · ${run.label}`"></small>
+                                  <button type="button" class="pt-chip" x-show="deletingRunId !== run.sessionId" @click="deletingRunId = run.sessionId" x-text="$t('score.deleteRun')">Supprimer</button>
+                                  <div class="pt-history-run__confirm pt-stack pt-stack--tight" x-show="deletingRunId === run.sessionId">
+                                    <p role="alert" class="pt-feedback-error" x-text="$t('score.deleteRunWarning')"></p>
+                                    <div class="pt-data-actions">
+                                      <button type="button" class="pt-chip danger" @click="deleteRun(run.sessionId)" x-text="$t('score.deleteRunConfirm')">Oui, supprimer</button>
+                                      <button type="button" class="pt-chip" @click="deletingRunId = null" x-text="$t('common.cancel')">Annuler</button>
+                                    </div>
+                                  </div>
+                                </li>
+                              </template>
+                            </ul>
+                          </details>
+                        </template>
+                      </div>
+                      <small class="pt-history-day__time" x-text="formatDuration(day.totalPracticeTimeMs)"></small>
+                    </div>
+                  </template>
                 </div>
-              </template>
-            </section>
+              </div>
+            </div>
           </template>
         </div>
       </article>

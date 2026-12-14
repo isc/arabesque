@@ -745,6 +745,17 @@ class CapybaraTestBase < Minitest::Test
     wait_for_score_render(2)
   end
 
+  # Opens the score's history, on one of its tabs when named by its label:
+  # what a tab holds is not on the page until that tab is shown.
+  def open_history(tab = nil)
+    click_on 'Historique'
+    show_history_tab(tab) if tab
+  end
+
+  def show_history_tab(label)
+    find('#scoreHistoryModal [data-history-tab]', text: label).click
+  end
+
   # The same score uploaded: no score id, so nothing is filed under one.
   def upload_two_measures
     visit '/score.html'

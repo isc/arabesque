@@ -143,8 +143,11 @@ class StrictPlaythroughTest < CapybaraTestBase
     # free run whose time would rank against the player's own. The result
     # modal is still up; its own button leads to the history.
     within('dialog.pt-result-dialog') { click_on 'Historique' }
+    show_history_tab 'Journal'
     within '#scoreHistoryModal' do
       assert_text '1× en entier : 100 % à 120 BPM · mode strict'
+      show_history_tab 'Progrès'
+      assert_text 'Objectifs'
       assert_no_text 'Évolution'
     end
 
@@ -202,6 +205,7 @@ class StrictPlaythroughTest < CapybaraTestBase
     wait_for_records('sessions', where: 'record.completedAt && record.measures.length === 1')
 
     within('dialog.pt-result-dialog') { click_on 'Historique' }
+    show_history_tab 'Journal'
     within '#scoreHistoryModal' do
       assert_text '1× en entier : 67 % à 120 BPM (1 note manquée) · mode strict'
     end
