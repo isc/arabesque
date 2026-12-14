@@ -1,5 +1,10 @@
 [
   {
+    "number": 606,
+    "title": "push_listing: submit for review on --submit",
+    "slug": "claude-appstore-submit-flag"
+  },
+  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
