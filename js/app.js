@@ -1,36 +1,36 @@
-import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=db6bbe3d7b20'
-import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=db6bbe3d7b20'
-import { initFingeringEditor } from './fingeringEditor.js?v=db6bbe3d7b20'
-import { fingeringPad } from './fingeringPad.js?v=db6bbe3d7b20'
-import { initNoteCircles } from './noteCircles.js?v=db6bbe3d7b20'
-import { initPracticeTracker } from './practiceTracker.js?v=db6bbe3d7b20'
-import { TWO_HANDS, handsKey } from './hands.js?v=db6bbe3d7b20'
-import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=db6bbe3d7b20'
-import { initStorage } from './storage.js?v=db6bbe3d7b20'
-import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=db6bbe3d7b20'
-import { initFragmentSuggestions } from './fragmentSuggestions.js?v=db6bbe3d7b20'
-import { loadMxlAsXml } from './mxlLoader.js?v=db6bbe3d7b20'
-import { injectFingerings } from './fingeringInjector.js?v=db6bbe3d7b20'
-import { migrateFingeringRecord } from './fingeringKeys.js?v=db6bbe3d7b20'
-import { initPlayback, getBPM } from './playback.js?v=db6bbe3d7b20'
-import { initStrictPlaythrough } from './strictPlaythrough.js?v=db6bbe3d7b20'
-import { initKeyboardHint, C8 } from './keyboardHint.js?v=db6bbe3d7b20'
-import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, GRADUATED, BPM_STEP, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=db6bbe3d7b20'
-import { attemptVerdict } from './attemptVerdict.js?v=db6bbe3d7b20'
-import { BPM_DEFAULT } from './bpmStepper.js?v=db6bbe3d7b20'
-import { bpmField } from './bpmField.js?v=db6bbe3d7b20'
-import { resultModal } from './resultModal.js?v=db6bbe3d7b20'
-import { headerMenu } from './headerMenu.js?v=db6bbe3d7b20'
-import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=db6bbe3d7b20'
-import { scopedKey } from './profiles.js?v=db6bbe3d7b20'
-import { t, tn } from './i18n.js?v=db6bbe3d7b20'
-import { recordError } from './errorLog.js?v=db6bbe3d7b20'
-import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=db6bbe3d7b20'
-import { loadAbout } from './about.js?v=db6bbe3d7b20'
-import { toggleBarExcerpt } from './scoreExcerpt.js?v=db6bbe3d7b20'
-import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=db6bbe3d7b20'
-import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=db6bbe3d7b20'
-import { firstPassIndexOf, runSize } from './noteExtraction.js?v=db6bbe3d7b20'
+import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=3e67fdf53190'
+import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=3e67fdf53190'
+import { initFingeringEditor } from './fingeringEditor.js?v=3e67fdf53190'
+import { fingeringPad } from './fingeringPad.js?v=3e67fdf53190'
+import { initNoteCircles } from './noteCircles.js?v=3e67fdf53190'
+import { initPracticeTracker } from './practiceTracker.js?v=3e67fdf53190'
+import { TWO_HANDS, handsKey } from './hands.js?v=3e67fdf53190'
+import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=3e67fdf53190'
+import { initStorage } from './storage.js?v=3e67fdf53190'
+import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=3e67fdf53190'
+import { initFragmentSuggestions } from './fragmentSuggestions.js?v=3e67fdf53190'
+import { loadMxlAsXml } from './mxlLoader.js?v=3e67fdf53190'
+import { injectFingerings } from './fingeringInjector.js?v=3e67fdf53190'
+import { migrateFingeringRecord } from './fingeringKeys.js?v=3e67fdf53190'
+import { initPlayback, getBPM } from './playback.js?v=3e67fdf53190'
+import { initStrictPlaythrough } from './strictPlaythrough.js?v=3e67fdf53190'
+import { initKeyboardHint, C8 } from './keyboardHint.js?v=3e67fdf53190'
+import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, TARGET, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=3e67fdf53190'
+import { attemptVerdict } from './attemptVerdict.js?v=3e67fdf53190'
+import { BPM_DEFAULT } from './bpmStepper.js?v=3e67fdf53190'
+import { bpmField } from './bpmField.js?v=3e67fdf53190'
+import { resultModal } from './resultModal.js?v=3e67fdf53190'
+import { headerMenu } from './headerMenu.js?v=3e67fdf53190'
+import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=3e67fdf53190'
+import { scopedKey } from './profiles.js?v=3e67fdf53190'
+import { t, tn } from './i18n.js?v=3e67fdf53190'
+import { recordError } from './errorLog.js?v=3e67fdf53190'
+import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=3e67fdf53190'
+import { loadAbout } from './about.js?v=3e67fdf53190'
+import { toggleBarExcerpt } from './scoreExcerpt.js?v=3e67fdf53190'
+import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=3e67fdf53190'
+import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=3e67fdf53190'
+import { firstPassIndexOf, runSize } from './noteExtraction.js?v=3e67fdf53190'
 
 // What the strict and training bands say once a passage's first bar is picked
 // and its last is awaited: to click that bar, while a click would reach the
@@ -40,12 +40,12 @@ function armedRangeText(from, clickIsTheBands) {
   return t(clickIsTheBands ? 'score.loopHintEnd' : 'score.startAt', { n: from })
 }
 
-// What a strict loop does with the tempo after a run, said under its verdict:
-// up a step once the streak is there, down one after as many runs spoiled
-// (the plan's `moved`, `bpm` the tempo it moved to).
-function tempoCall({ moved, bpm }) {
-  if (moved === 0) return null
-  return t(moved > 0 ? 'board.tempoUp' : 'board.tempoDown', { bpm, streak: STREAK })
+// What a strict loop makes of the tempo after a run, said under its verdict:
+// back up a step on a streak played slower, or the slower one worth trying
+// after a string of spoiled runs, which the band's button then offers.
+function tempoCall({ raised, standing, bpm, failStreak }) {
+  if (raised) return t('board.tempoUp', { bpm, streak: STREAK })
+  return standing.slowerBpm ? t('board.trySlower', { n: failStreak }) : null
 }
 
 // A passage as the band names it, by its bars: "8", "8–9".
@@ -231,10 +231,10 @@ export function midiApp() {
     // it ends, null for the end of the score. See `passage` (utils.js).
     strictPassage: passage(null),
     strictBpm: BPM_DEFAULT,
-    // The tempo trainer: strict runs of the passage in a loop, the tempo moving
-    // between runs (see tempoTrainer.js). Armed by the loop button
+    // The tempo trainer: strict runs of the passage in a loop, at the tempo
+    // asked for or at varied ones (see tempoTrainer.js). Armed by the loop button
     // (strictPassage.loop) in place of a single run.
-    trainerMode: GRADUATED,
+    trainerMode: TARGET,
     // What the band says about the loop under way.
     trainerStatus: null,
     // Training mode works a passage: one measure by default — the measure
@@ -1096,22 +1096,21 @@ export function midiApp() {
       this.showScoreComplete(runs, goalNews(runs, runSize(musicxml.getAllNotes())), strictRun)
     },
 
-    // Runs the passage in a loop until the session ends (endStrictSession),
-    // the plan moving the tempo between runs, then sums it up in the result
-    // modal.
+    // Runs the passage in a loop until it has come out clean at its tempo or
+    // the session ends (endStrictSession), then sums it up in the result modal.
     async startTempoTrainer() {
       const plan = createTempoPlan({ mode: this.trainerMode, bpm: this.strictBpm })
       const trainer = createTempoTrainer({
         plan,
         runOnce: (bpm) => {
-          this.trainerStatus = { bpm, run: plan.runs.length + 1, cleanStreak: plan.cleanStreak }
+          this.trainerStatus = { bpm, run: plan.runs.length + 1, ...plan.standing }
           return this.startStrictRun(bpm)
         },
         abortRun: stopStrictRun,
         // The streak moves as soon as the run is judged, not a pause later, and
-        // the band says what the run came to and where it takes the tempo.
+        // the band says what the run came to and what it calls for.
         onRun: ({ faults }, clean) => {
-          this.trainerStatus = { ...this.trainerStatus, cleanStreak: plan.cleanStreak }
+          this.trainerStatus = { ...this.trainerStatus, ...plan.standing }
           this.judgeAttempt({ clean, faults }, tempoCall(plan))
         },
       })
@@ -1120,6 +1119,13 @@ export function midiApp() {
       this.trainerStatus = null
       this.showTrainerSummary({ ...trainer.summary(), runs: plan.runs })
       await this.settleStrictRuns()
+    },
+
+    // The slower tempo the band offers, taken: the run under way starts over at
+    // it, and a paused loop goes on at it.
+    slowLoopDown() {
+      this.trainerStatus = { ...this.trainerStatus, ...runLoop.slowDown() }
+      this.attempt = null
     },
 
     // ▶ on a drill's step to the click (ladder.js): strict runs of its
@@ -1414,8 +1420,8 @@ export function midiApp() {
     },
 
     // A strict loop's: the passage looped, the run under way and its tempo,
-    // the streak that takes the tempo up a step — a graduated climb's — and
-    // what the last run did to the tempo.
+    // the streak that ends it — or, slowed down, takes it back up a step — and
+    // what the last run calls for.
     strictBoard() {
       const { start, end, loop } = this.strictPassage
       const status = this.trainerStatus
@@ -1426,8 +1432,8 @@ export function midiApp() {
           label: status ? t('board.run', { n: status.run, bpm: status.bpm }) : t('board.loop'),
           value: barsLabel(bars[start].sourceMeasureIndex, bars[end].sourceMeasureIndex),
         },
-        goal: looped && this.trainerMode === GRADUATED && {
-          label: t('board.towards', { bpm: (status?.bpm ?? this.strictBpm) + BPM_STEP }),
+        goal: looped && this.trainerMode === TARGET && {
+          label: status?.towardsBpm ? t('board.towards', { bpm: status.towardsBpm }) : t('board.clean'),
           dots: goalDots(status?.cleanStreak ?? 0, STREAK, true),
         },
         call: this.attempt?.call,
@@ -1470,7 +1476,7 @@ export function midiApp() {
       }
       if (this.strictPassage.armed) return armedRangeText(from, clickIsStrict)
       if (this.strictPassage.end != null) {
-        return t(`board.ready.${this.trainerMode}`, { streak: STREAK, step: BPM_STEP, from: percent(RANDOM_RATIOS[0]), to: percent(RANDOM_RATIOS.at(-1)) })
+        return t(`board.ready.${this.trainerMode}`, { streak: STREAK, bpm: this.strictBpm, from: percent(RANDOM_RATIOS[0]), to: percent(RANDOM_RATIOS.at(-1)) })
       }
       if (from > 1) return t('score.loopRangeOpen', { from })
       return clickIsStrict ? t('score.loopHint') : ''

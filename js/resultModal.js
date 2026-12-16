@@ -4,11 +4,11 @@
 // component spreads (app.js), as it does headerMenu(). It reads nothing of the
 // component's: each end hands over what the modal reports, through the show…
 // method made for it.
-import { t } from './i18n.js?v=db6bbe3d7b20'
-import { TWO_HANDS } from './hands.js?v=db6bbe3d7b20'
-import { withHands, passageText } from './utils.js?v=db6bbe3d7b20'
-import { CLEAN_RATE } from './tempoTrainer.js?v=db6bbe3d7b20'
-import { crotchetsPerMinute } from './noteLogAnalysis.js?v=db6bbe3d7b20'
+import { t, tn } from './i18n.js?v=3e67fdf53190'
+import { TWO_HANDS } from './hands.js?v=3e67fdf53190'
+import { withHands, passageText } from './utils.js?v=3e67fdf53190'
+import { CLEAN_RATE, STREAK } from './tempoTrainer.js?v=3e67fdf53190'
+import { crotchetsPerMinute } from './noteLogAnalysis.js?v=3e67fdf53190'
 import {
   strictAccuracy,
   strictRunLabel,
@@ -20,7 +20,7 @@ import {
   runRecords,
   faultChips,
   resultCharts,
-} from './playthroughHistory.js?v=db6bbe3d7b20'
+} from './playthroughHistory.js?v=3e67fdf53190'
 
 // `onOpen` runs as the modal opens.
 export function resultModal({ onOpen }) {
@@ -169,9 +169,15 @@ export function resultModal({ onOpen }) {
     },
 
     trainerTempoLine() {
-      const { fromBpm, toBpm, earnedBpm } = this.trainerSummary
-      const line = fromBpm === toBpm ? t('score.trainerTempoSame', { from: fromBpm }) : t('score.trainerTempo', { from: fromBpm, to: toBpm })
-      return earnedBpm ? `${line} · ${t('score.trainerEarned', { bpm: earnedBpm })}` : line
+      const { fromBpm, toBpm } = this.trainerSummary
+      return fromBpm === toBpm ? t('score.trainerTempoSame', { from: fromBpm }) : t('score.trainerTempo', { from: fromBpm, to: toBpm })
+    },
+
+    // The goal reached, or how far the loop got.
+    trainerLeadLine() {
+      const { reached, toBpm, cleanCount, bestStreak } = this.trainerSummary
+      if (reached) return t('score.trainerReached', { n: STREAK, bpm: toBpm })
+      return `${tn('score.trainerClean', cleanCount)} · ${tn('score.trainerBestStreak', bestStreak)}`
     },
 
     trainerRunLine(run) {
