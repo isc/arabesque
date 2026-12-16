@@ -1,10 +1,5 @@
 [
   {
-    "number": 607,
-    "title": "Metronome loop: stay at the player's tempo, stop once clean, offer to slow down",
-    "slug": "claude-metronome-piano-mode-d71d21"
-  },
-  {
     "number": 217,
     "title": "Add mic mode (beta): play without MIDI via microphone pitch detection",
     "slug": "claude-micro-mode-non-midi-9j1r2l"
