@@ -5,10 +5,10 @@ import {
   BPM_MIN,
   BPM_MAX,
   BPM_DEFAULT,
+  BPM_STEP,
   HOLD_DELAY,
   HOLD_INTERVAL,
 } from '../../public/js/bpmStepper.js'
-import { BPM_STEP } from '../../public/js/tempoTrainer.js'
 
 describe('stepBpm', () => {
   it('moves the tempo a notch either way', () => {

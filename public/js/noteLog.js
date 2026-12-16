@@ -87,10 +87,6 @@ export const PENDING_NOTE_LOG_KEY = scopedKey('arabesque:pending-note-log')
 // The session a segment id belongs to.
 export const sessionOfSegment = (id) => id.slice(0, id.lastIndexOf(':'))
 
-// When the note log shipped (#479): a session started before has none, here
-// or on the server, and is not asked for. Moot once it is RETENTION_DAYS old,
-// in December 2026, and to go then.
-export const NOTE_LOG_SINCE = Date.parse('2026-10-17T13:00:00Z')
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // The sessions of a score whose note logs are kept at hand and read back
@@ -110,7 +106,7 @@ export async function keepScoreNoteLogs({ storage, sessions, pull }) {
   const held = new Set((await storage.getHeldNoteLogIds()).map(sessionOfSegment))
   const left = sessions.filter((s) => s.endedAt && !window.has(s) && held.has(s.id)).map((s) => s.id)
   if (left.length > 0) await storage.deleteKeptNoteLogsOfSessions(left)
-  const since = Math.max(NOTE_LOG_SINCE, Date.now() - RETENTION_DAYS * DAY_MS)
+  const since = Date.now() - RETENTION_DAYS * DAY_MS
   const missing = [...window].filter((s) => !held.has(s.id) && Date.parse(s.startedAt) >= since).map((s) => s.id)
   if (missing.length > 0) await pull(missing)
 }

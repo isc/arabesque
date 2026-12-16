@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { installLocalStorage } from './support/browserGlobals.js'
-import { initNoteLog, keepScoreNoteLogs, sessionOfSegment, NOTE_LOG_SINCE, SEGMENT_EVENTS, PENDING_NOTE_LOG_KEY } from '../../public/js/noteLog.js'
+import { initNoteLog, keepScoreNoteLogs, sessionOfSegment, RETENTION_DAYS, SEGMENT_EVENTS, PENDING_NOTE_LOG_KEY } from '../../public/js/noteLog.js'
 import { REINFORCEMENT_WINDOW_SESSIONS } from '../../public/js/reinforcement.js'
 import { CLASSIFICATION } from '../../public/js/strictMatching.js'
 
@@ -176,7 +176,7 @@ describe('the note log', () => {
 describe('keepScoreNoteLogs', () => {
   const DAY = 24 * 60 * 60 * 1000
   // Ended sessions of one score, a day apart from `from` on.
-  const sessions = (count, from = NOTE_LOG_SINCE) =>
+  const sessions = (count, from = Date.now() - 20 * DAY) =>
     Array.from({ length: count }, (_, i) => {
       const startedAt = new Date(from + i * DAY).toISOString()
       return { id: `s${i}`, startedAt, endedAt: startedAt }
@@ -203,16 +203,17 @@ describe('keepScoreNoteLogs', () => {
     expect(pulled.sort()).toEqual(['s10', 's2', 's3', 's4', 's6', 's7', 's8', 's9'])
   })
 
-  it('asks for nothing played before the note log, nor for the session under way', async () => {
+  it('asks for nothing past the retention, nor for the session under way', async () => {
+    const since = Date.now() - RETENTION_DAYS * DAY
     const all = [
-      ...sessions(3, NOTE_LOG_SINCE - 2 * DAY),
-      { id: 'live', startedAt: new Date(NOTE_LOG_SINCE).toISOString(), endedAt: null },
+      ...sessions(3, since - 2 * DAY + 60 * 1000),
+      { id: 'live', startedAt: new Date().toISOString(), endedAt: null },
     ]
     const pulled = []
 
     await keepScoreNoteLogs({ storage: aStorage([]), sessions: all, pull: async (ids) => pulled.push(...ids) })
 
-    // s2 started the instant the log shipped; s0 and s1 before it.
+    // s2 started just inside the retention; s0 and s1 past it.
     expect(pulled).toEqual(['s2'])
   })
 })

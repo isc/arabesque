@@ -6,8 +6,9 @@
 //
 // Pure: the arithmetic and the repeat timer, nothing about the DOM. app.js
 // wires them to both fields (the strict tempo and the playback one).
-import { BPM_STEP } from './tempoTrainer.js'
 
+// One notch of tempo.
+export const BPM_STEP = 5
 // What the fields accept. app.js exposes them to the markup, which binds them
 // as the inputs' min/max, so a typed tempo and a pressed one have one range.
 export const BPM_MIN = 20
@@ -16,7 +17,7 @@ export const BPM_MAX = 300
 // or half-typed. Also the tempo a score that marks none is read at (getBPM).
 export const BPM_DEFAULT = 120
 
-// One press, one notch — the same notch the tempo trainer climbs by, so "a
+// One press, one notch — the same notch the tempo trainer moves by, so "a
 // step of tempo" means one thing in the app. `direction` is -1 or +1.
 export function stepBpm(current, direction) {
   const from = Number.isFinite(current) ? Math.round(current) : BPM_DEFAULT

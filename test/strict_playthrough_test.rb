@@ -317,14 +317,13 @@ class StrictPlaythroughTest < CapybaraTestBase
   end
 
   # The tempo trainer: the passage between two clicked measures, run after run
-  # with a pause between them, the tempo moving with the results — and a
-  # summary of the runs when ⏹ ends it.
+  # with a pause between them — and a summary of the runs when ⏹ ends it.
   def test_loop_replays_the_passage_and_sums_the_runs_up
     load_score('two-measures.xml', 2)
     start_strict_mode
     pick_passage(1, 1)
     assert_selector '[data-testid=board-passage]', text: /Boucle\s+1/i
-    assert_text 'Prêt : 3 passages propres d’affilée font monter le tempo de 5 BPM.'
+    assert_text 'Prêt : la boucle s’arrête après 3 passages propres d’affilée à 120 BPM.'
 
     with_clock_control do
       trigger_click_on('Démarrer')
@@ -355,6 +354,54 @@ class StrictPlaythroughTest < CapybaraTestBase
     # The run's own line, which the tempo line above would not stand in for.
     assert_selector 'li.is-clean', text: '100 % à 120 BPM'
     assert_text 'meilleure série : 1 propre'
+  end
+
+  # Three clean runs in a row are the end of the work: the loop stops there of
+  # itself, at the tempo asked for — it used to go on 5 BPM faster.
+  def test_the_loop_ends_once_the_passage_came_out_clean
+    load_score('two-measures.xml', 2)
+    start_strict_mode
+    pick_passage(1, 1)
+
+    with_clock_control do
+      trigger_click_on('Démarrer')
+      play_loop_runs('C4', 2) { |run| assert_loop_board run:, streak: run, verdict: 'Propre' }
+      play_loop_runs('C4', 1, first_after: NEXT_RUN_MS)
+      assert_text 'Boucle terminée'
+    end
+
+    assert_text 'Objectif atteint : 3 propres d’affilée à 120 BPM.'
+    assert_selector 'li.is-clean', count: 3
+    within('dialog.pt-result-dialog') { click_on 'Fermer' }
+    assert_button 'Démarrer'
+  end
+
+  # Three spoiled in a row and the band offers to slow down, the loop going on
+  # at its tempo until the button is pressed: the run under way then starts
+  # over slower, the way back up as its goal.
+  def test_a_slower_tempo_is_offered_after_three_spoiled_runs
+    load_score('two-measures.xml', 2)
+    start_strict_mode
+    pick_passage(1, 1)
+
+    with_clock_control do
+      trigger_click_on('Démarrer')
+      play_loop_runs('D4', 3) do |run|
+        assert_loop_board run:, streak: 0, verdict: '1 fausse note'
+        assert_no_button 'Ralentir à 115' if run < 3
+      end
+      assert_text '3 ratés d’affilée : essayez plus lentement.'
+
+      # Into the next run's count-in, still at the loop's tempo.
+      advance_clock(1000)
+      assert_selector '[data-testid=board-passage]', text: /Passage 4 · 120 BPM/i
+      trigger_click_on('Ralentir à 115')
+      advance_clock(100)
+      assert_selector '[data-testid=board-passage]', text: /Passage 4 · 115 BPM/i
+      assert_selector '[data-testid=board-goal]', text: /Vers 120 BPM/i
+      assert_no_button 'Ralentir à 115'
+      trigger_click_on('Pause')
+    end
   end
 
   # A loop stops at its passage's last bar line, and a player who plays on
@@ -432,10 +479,7 @@ class StrictPlaythroughTest < CapybaraTestBase
 
     with_clock_control do
       trigger_click_on('Démarrer')
-      advance_clock(COUNT_IN_MS)
-      assert_selector 'svg .vf-notehead.expected-note', count: 1, wait: 4
-      play_chord(%w[C4])
-      advance_clock(END_OF_RUN_MS)
+      play_loop_runs('C4', 1)
       assert_loop_board run: 1, streak: 1, verdict: 'Propre'
 
       # Paused in the next run's count-in.
@@ -452,10 +496,7 @@ class StrictPlaythroughTest < CapybaraTestBase
 
     with_clock_control do
       trigger_click_on('Reprendre')
-      advance_clock(COUNT_IN_MS)
-      assert_selector 'svg .vf-notehead.expected-note', count: 1, wait: 4
-      play_chord(%w[C4])
-      advance_clock(END_OF_RUN_MS)
+      play_loop_runs('C4', 1)
       assert_loop_board run: 2, streak: 2, verdict: 'Propre'
       trigger_click_on('Pause')
     end
@@ -833,6 +874,23 @@ class StrictPlaythroughTest < CapybaraTestBase
 
   def score_top
     page.evaluate_script("document.querySelector('.pt-score-main').getBoundingClientRect().top")
+  end
+
+  # From one run of two-measures.xml's bar 1 judged to the downbeat of the next:
+  # what is left of the second's pause — the run ended 0.75s after its note —
+  # then the count-in.
+  NEXT_RUN_MS = 750 + COUNT_IN_MS
+
+  # `times` runs in a row of that bar, a whole note struck as `note`, each
+  # judged as it is yielded.
+  def play_loop_runs(note, times, first_after: COUNT_IN_MS)
+    1.upto(times) do |run|
+      advance_clock(run == 1 ? first_after : NEXT_RUN_MS)
+      assert_selector 'svg .vf-notehead.expected-note', count: 1, wait: 4
+      play_chord([note])
+      advance_clock(END_OF_RUN_MS)
+      yield run if block_given?
+    end
   end
 
   # The board after a run of the loop at 120 BPM: which run it was, the

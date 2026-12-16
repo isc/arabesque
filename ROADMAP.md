@@ -30,8 +30,8 @@ dans le `CHANGELOG`.
   difficiles d'un morceau, afin d'attirer l'attention dessus et d'y revenir.
 
 - **Du renforcement à la boucle au métronome** — le tempo trainer est livré
-  (voir `CHANGELOG` : 🔁 Boucle du mode strict sur un passage choisi, tempo qui
-  monte après des passages propres, passages stricts consignés à part dans le
+  (voir `CHANGELOG` : 🔁 Boucle du mode strict sur un passage choisi, jusqu'à
+  trois passages propres d'affilée au tempo visé, passages stricts consignés à part dans le
   journal). Reste le pont avec le renforcement : une mesure à renforcer
   pourrait lancer d'elle-même une boucle à tempo réduit sur le passage
   concerné, plutôt que d'attendre qu'on la délimite à la main.

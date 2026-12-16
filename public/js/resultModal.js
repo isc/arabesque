@@ -4,10 +4,10 @@
 // component spreads (app.js), as it does headerMenu(). It reads nothing of the
 // component's: each end hands over what the modal reports, through the show…
 // method made for it.
-import { t } from './i18n.js'
+import { t, tn } from './i18n.js'
 import { TWO_HANDS } from './hands.js'
 import { withHands, passageText } from './utils.js'
-import { CLEAN_RATE } from './tempoTrainer.js'
+import { CLEAN_RATE, STREAK } from './tempoTrainer.js'
 import { crotchetsPerMinute } from './noteLogAnalysis.js'
 import {
   strictAccuracy,
@@ -169,9 +169,15 @@ export function resultModal({ onOpen }) {
     },
 
     trainerTempoLine() {
-      const { fromBpm, toBpm, earnedBpm } = this.trainerSummary
-      const line = fromBpm === toBpm ? t('score.trainerTempoSame', { from: fromBpm }) : t('score.trainerTempo', { from: fromBpm, to: toBpm })
-      return earnedBpm ? `${line} · ${t('score.trainerEarned', { bpm: earnedBpm })}` : line
+      const { fromBpm, toBpm } = this.trainerSummary
+      return fromBpm === toBpm ? t('score.trainerTempoSame', { from: fromBpm }) : t('score.trainerTempo', { from: fromBpm, to: toBpm })
+    },
+
+    // The goal reached, or how far the loop got.
+    trainerLeadLine() {
+      const { reached, toBpm, cleanCount, bestStreak } = this.trainerSummary
+      if (reached) return t('score.trainerReached', { n: STREAK, bpm: toBpm })
+      return `${tn('score.trainerClean', cleanCount)} · ${tn('score.trainerBestStreak', bestStreak)}`
     },
 
     trainerRunLine(run) {
