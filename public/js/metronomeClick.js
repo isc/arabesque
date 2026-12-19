@@ -143,6 +143,10 @@ const CLICK_SOUNDS = {
   subdivision: { frequency: 2400, peak: 0.35 },
 }
 
+// What mic mode filters out of the microphone (micInput.js), which hears the
+// click come back from the speakers.
+export const CLICK_FREQUENCIES = [...new Set(Object.values(CLICK_SOUNDS).map(({ frequency }) => frequency))]
+
 // Call on the gesture that starts a run: an AudioContext created outside a user
 // gesture starts suspended and stays silent.
 export function prepareClick() {
