@@ -678,16 +678,21 @@ export function libraryApp() {
     // can hide the sub-line entirely instead of leaving an empty row. Runs
     // played with one hand are counted apart: they are not the piece played
     // in full, and they don't move "last played in full".
+    //
+    // The line may break before the date and nowhere else. Kept on one line,
+    // "153× joué · 28× une main · il y a 2 mois" made the table wider than
+    // its column beside the journal on a 1024px iPad, and the list scrolled
+    // sideways (feedback ab578a85).
     getPracticeSubline(score) {
       const agg = this.aggregateFor(score)
       const last = agg?.lastCompletedAt || agg?.lastPlayedAt
       const times = agg?.timesCompleted || 0
       const oneHand = agg?.timesCompletedOneHand || 0
-      const parts = []
-      if (times > 0) parts.push(t('library.timesPlayed', { n: times }))
-      if (oneHand > 0) parts.push(t('library.timesPlayedOneHand', { n: oneHand }))
-      if (last) parts.push(formatRelativeDate(last))
-      return parts.join(' · ')
+      const counts = []
+      if (times > 0) counts.push(t('library.timesPlayed', { n: times }))
+      if (oneHand > 0) counts.push(t('library.timesPlayedOneHand', { n: oneHand }))
+      const parts = [counts.join(' · '), last && formatRelativeDate(last)].filter(Boolean)
+      return parts.map((part) => part.replaceAll(' ', ' ')).join(' · ')
     },
 
     formatDate,
