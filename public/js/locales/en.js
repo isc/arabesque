@@ -647,6 +647,9 @@ export default {
     back: 'Back to the published version',
     shown: 'previews shown in the menu',
     hidden: 'previews hidden',
+    // A developer's page (dev/mic-capture.html), reached from here because
+    // the iOS app has no address bar.
+    micCapture: 'Mic-mode capture',
   },
   notFound: {
     heading: 'Page not found',

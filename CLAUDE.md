@@ -355,11 +355,16 @@ next one starts from there.
 ## Mic-mode captures
 
 Mic mode is tuned against real takes, not guesses. `public/dev/mic-capture.html`
-(linked from nowhere, on every preview at `previews/<slug>/dev/mic-capture.html`)
-records, on one clock, the microphone, the MIDI of a keyboard that sounds
-through its own speakers — a digital or hybrid piano — and what mic mode heard
-live, into one WAV. Signed in, it lands in the private `mic-captures` bucket
-(`supabase/mic-captures.sql`); otherwise it downloads.
+(on every preview at `previews/<slug>/dev/mic-capture.html`, and in the
+previews section of the ⚙️ menu, which is how the iOS app reaches it) records,
+on one clock, the microphone, the MIDI of a piano that sends it while it sounds
+— a hybrid through its strings, muted or not, or its speakers; a digital one
+through its speakers — and what mic mode heard live, into one WAV, labelled
+with how the piano was sounding. Signed in, it lands in the private
+`mic-captures` bucket (`supabase/mic-captures.sql`); otherwise it downloads,
+except in the iOS app, which cannot download and so will not record signed
+out. The app needs a build carrying `NSMicrophoneUsageDescription` for any of
+it.
 
 ```bash
 node scripts/mic-captures.mjs list          # takes in the bucket

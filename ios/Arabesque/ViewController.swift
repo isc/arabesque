@@ -429,6 +429,19 @@ extension ViewController: WKNavigationDelegate {
 // MARK: - JS dialogs (alert / confirm / prompt), silently dropped by WKWebView otherwise
 
 extension ViewController: WKUIDelegate {
+  /// Mic mode (micInput.js) and the capture page (dev/mic-capture.html) ask for
+  /// the microphone. Left to itself, WebKit puts a prompt of its own in front of
+  /// the system's, and puts it up again on later visits; the app's own pages
+  /// are granted it, and iOS still asks the player once, with
+  /// NSMicrophoneUsageDescription. The camera, which nothing asks for, is not.
+  func webView(
+    _ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+    initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+    decisionHandler: @escaping (WKPermissionDecision) -> Void
+  ) {
+    decisionHandler(type == .microphone && origin.host == appURL.host ? .grant : .deny)
+  }
+
   func webView(
     _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void

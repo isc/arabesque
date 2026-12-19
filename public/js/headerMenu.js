@@ -253,6 +253,7 @@ const TRIGGER_HTML = `
         </button>
       </template>
       <small class="pt-hint" x-show="previewList?.length === 0" x-text="$t('previews.none')"></small>
+      <a href="dev/mic-capture.html" class="pt-menu-item" data-icon="mic" x-text="$t('previews.micCapture')">Prise pour le mode micro</a>
       <small class="pt-hint" x-show="previewList === null" x-text="$t('previews.unavailable')"></small>
     </div>
   </div>

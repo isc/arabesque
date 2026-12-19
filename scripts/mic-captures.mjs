@@ -95,6 +95,8 @@ function replay(path) {
   const live = capture.heard.filter((e) => isNoteOn(e.data)).map((e) => ({ t: e.t, note: e.data[1] }))
 
   console.log(`${capture.recordedAt}  ${(samples.length / sampleRate).toFixed(0)} s at ${sampleRate} Hz`)
+  const sounding = { strings: 'the strings', 'strings-muted': 'the strings, muted', speakers: 'the speakers' }[capture.source]
+  if (sounding) console.log(`Piano sounding through ${sounding}${capture.note ? ` — ${capture.note}` : ''}`)
   console.log(`Microphone: ${capture.settings.label} ${JSON.stringify(capture.settings)}`)
   console.log(`${capture.userAgent}\n`)
   report('Replay', played, heard, frames, rawPitch)
