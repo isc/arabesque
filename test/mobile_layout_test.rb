@@ -167,6 +167,32 @@ class MobileLayoutTest < CapybaraTestBase
     end
   end
 
+  # Beside the journal on a 1024px iPad, the score list has 688px. A piece played
+  # a lot put "153× joué · 28× une main · il y a 2 mois" on one line under its
+  # time, the table came out wider than that, and the list scrolled sideways
+  # (feedback ab578a85). The date goes under the counts instead.
+  def test_a_piece_played_a_lot_keeps_the_tablet_list_from_scrolling_sideways
+    page.current_window.resize_to(*IPAD)
+    visit '/library.html'
+    assert_selector 'tbody tr'
+    seed_aggregates([{
+      scoreId: SCORE_URL,
+      status: 'perfectionnement',
+      totalPracticeTimeMs: 83_520_000,
+      timesCompleted: 153,
+      timesCompletedOneHand: 28,
+      lastCompletedAt: noon_days_ago(75).iso8601,
+      practiceDays: [noon_days_ago(75).strftime('%F')],
+    }])
+    visit '/library.html'
+    assert_selector '.pt-row__time small', text: '153×'
+
+    overflow = page.evaluate_script(<<~JS)
+      (list => list.scrollWidth - list.clientWidth)(document.querySelector('.pt-library__main'))
+    JS
+    assert_operator overflow, :<=, 0, "the score list scrolls #{overflow}px sideways at #{IPAD.first}px"
+  end
+
   # A score title and a journal line sit one above the other on a phone; 8px of
   # drift between their left edges reads as a misalignment.
   def test_score_titles_line_up_with_the_journal
