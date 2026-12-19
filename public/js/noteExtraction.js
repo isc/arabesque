@@ -2,7 +2,7 @@ import { barCounter, fingeringKey, legacyFingeringKey, nextNoteIndex } from './f
 import { t } from './i18n.js'
 import { withHands } from './utils.js'
 import { GRACE_NOTE_OFFSET_WN } from './playbackTiming.js'
-import { roundPosition } from './noteLogAnalysis.js'
+import { POSITION_EPSILON, roundPosition } from './noteLogAnalysis.js'
 
 // Ornament types from OSMD
 const OrnamentEnum = {
@@ -41,6 +41,9 @@ const DIATONIC_NOTES = [0, 2, 4, 5, 7, 9, 11] // C, D, E, F, G, A, B
 function getDiatonicIndex(fundamentalNote) {
   return DIATONIC_NOTES.indexOf(fundamentalNote)
 }
+
+// The seven letters in the player's language, from C: do ré mi…, C D E….
+const noteLetters = () => t('score.noteLetters').split(' ')
 
 // The octave numbering everything the player sees goes by: middle C (MIDI 60)
 // is C4. OSMD's own Pitch.Octave counts three octaves lower, which is why note
@@ -120,7 +123,7 @@ export function noteLabel(noteData) {
 
 // A C key by name, "do4": the landmark the on-screen keyboard labels.
 export function cLabel(midiNumber) {
-  return `${t('score.noteLetters').split(' ')[0]}${octaveOfMidi(midiNumber)}`
+  return `${noteLetters()[0]}${octaveOfMidi(midiNumber)}`
 }
 
 // The same without the hand: "sol♯4".
@@ -133,7 +136,7 @@ export function spelledNote(noteData) {
 // carries, where the key's place already says the octave.
 export function noteName({ note }) {
   const pitch = note?.pitch
-  const letter = t('score.noteLetters').split(' ')[getDiatonicIndex(pitch?.fundamentalNote)]
+  const letter = noteLetters()[getDiatonicIndex(pitch?.fundamentalNote)]
   return letter ? `${letter}${ACCIDENTAL_SIGNS[pitch.accidental] ?? ''}` : ''
 }
 
@@ -514,12 +517,7 @@ function extractNotesFromBars(bars) {
       for (const container of measure.verticalSourceStaffEntryContainers) {
         for (const [staffIndex, staffEntry] of (container.staffEntries ?? []).entries()) {
           if (!staffEntry?.voiceEntries) continue
-          // Counted within the note's own part: a second piano part (Chopin's
-          // first Ballade carries one) must not make the first one's bass staff
-          // a middle staff.
-          const partStaves = staffEntry.ParentStaff?.ParentInstrument?.Staves ?? []
-          const staffInPart = partStaves.indexOf(staffEntry.ParentStaff)
-          const innerStaff = staffInPart > 0 && staffInPart < partStaves.length - 1
+          const innerStaff = isInnerStaff(staffEntry.ParentStaff)
           for (const voiceEntry of staffEntry.voiceEntries) {
             if (!voiceEntry.notes) continue
             // Get voice ID from OSMD (1-based in MusicXML), convert to 0-indexed
@@ -643,6 +641,10 @@ export function isOrnamentOrGrace(noteData) {
   )
 }
 
+// A note a key strikes: not one that decorates another, nor a tie holding on
+// what was struck before it.
+export const isStruck = (noteData) => !isOrnamentOrGrace(noteData) && !noteData.isTieContinuation
+
 // What this note asks the player for, in whole-note fractions throughout: the
 // pitches in order, how long after its own timestamp the first of them is due,
 // how long the whole of it has to be played in, and whether it may go on
@@ -670,22 +672,35 @@ export function isOrnamentOrGrace(noteData) {
 // its own change; until then the divergence is deliberate, not overlooked.
 export function requiredSequence(noteData) {
   if (noteData.ornamentAsk) return noteData.ornamentAsk
-  const held = isOrnamentOrGrace(noteData) || noteData.isTieContinuation
-  return { sequence: held ? [] : [noteData.midiNumber], delayTs: 0, holdTs: 0, alternating: false }
+  return { sequence: isStruck(noteData) ? [noteData.midiNumber] : [], delayTs: 0, holdTs: 0, alternating: false }
 }
 
 // The top staff is the right hand's, every staff below it the left's -- except
-// a staff in the middle of its part, where the stem decides: stem up, right
-// hand. The one place that rule is written: what a hand selection plays reads
-// it, and so does what names a note.
+// a staff in the middle of its part, which holds both, and where the stem
+// decides: stem up, right hand. The one place that rule is written: what a
+// hand selection plays reads it, what names a note, and what fades the staves
+// of a hand left out (musicxml.js).
 //
 // The middle staff is Liszt's: his song transcriptions put the melody on a
 // third staff between the other two, shared by both thumbs, and the footnote
 // to his Ave Maria spells out that stems up are the right hand's, stems down
 // the left's. A stemless note there stays with the left hand, as it would
 // anywhere below the top staff.
+export function handOfStaff(staffIndex, innerStaff) {
+  if (staffIndex === 0) return 'right'
+  return innerStaff ? null : 'left'
+}
+
 export function handOfNote({ staffIndex, innerStaff, stemUp }) {
-  return staffIndex === 0 || (innerStaff && stemUp) ? 'right' : 'left'
+  return handOfStaff(staffIndex, innerStaff) ?? (stemUp ? 'right' : 'left')
+}
+
+// Counted within the staff's own part: a second piano part (Chopin's first
+// Ballade carries one) must not make the first one's bass staff a middle staff.
+export function isInnerStaff(staff) {
+  const partStaves = staff?.ParentInstrument?.Staves ?? []
+  const staffInPart = partStaves.indexOf(staff)
+  return staffInPart > 0 && staffInPart < partStaves.length - 1
 }
 
 export function isNoteActiveForHands(noteData, activeHands) {
@@ -693,50 +708,93 @@ export function isNoteActiveForHands(noteData, activeHands) {
 }
 
 // The score as noteLogAnalysis.js reads it, from the note model: the notes by
-// fingering key, and per source bar its length, tempo, attack positions and
-// beat (fragments.js). A bar is read on its first pass, its positions being
+// fingering key, and per source bar its length, tempo, attack positions, beat,
+// and the notes struck in it with the hand and how long they sound, ties
+// included (fragments.js). A bar is read on its first pass, its positions being
 // the same on every one; a note expanded into an ornament's is read on the
 // note drawn, the ornament's notes making one decorative attack with it.
 export function analysisModel(allNotes) {
   const notes = new Map()
   const bars = []
-  for (const { measureIndex, sourceMeasureIndex: bar, notes: measureNotes, duration } of allNotes) {
+  for (const { measureIndex, sourceMeasureIndex: bar, notes: measureNotes, duration, beat } of allNotes) {
     if (bars[bar]) continue
-    const positions = new Set()
+    const struck = []
     for (const noteData of measureNotes) {
       if (noteData.noteheadIndex < 0 && notes.has(noteData.fingeringKey)) continue
       const position = roundPosition(noteData.timestamp - measureIndex)
-      const decorative = isOrnamentOrGrace(noteData)
       notes.set(noteData.fingeringKey, {
         bar,
         staff: noteData.staffIndex,
         position,
         midi: noteData.midiNumber,
-        grace: decorative,
+        grace: isOrnamentOrGrace(noteData),
         fermata: noteData.fermata,
       })
-      if (!decorative && !noteData.isTieContinuation) positions.add(position)
+      if (isStruck(noteData)) struck.push({ position, until: position + noteData.soundTs, hand: handOfNote(noteData) })
     }
-    const sourceMeasure = measureNotes[0]?.note?.SourceMeasure
     bars[bar] = {
       duration,
-      tempo: sourceMeasure?.TempoInBPM,
-      positions: [...positions].sort((a, b) => a - b),
-      beat: beatLength(sourceMeasure?.ActiveTimeSignature),
+      tempo: measureNotes[0]?.note?.SourceMeasure?.TempoInBPM,
+      positions: positionsOf(struck),
+      beat,
+      struck,
     }
   }
   return { notes, bars }
 }
 
+// What a run through the score holds with both hands, repeats included: the
+// notes it strikes and the attacks they make, a chord being one. And the bars
+// with something to play, each once, in the order of the score.
+export function runSize(allNotes) {
+  const struck = allNotes.flatMap((measure) => measure.notes.filter(isStruck))
+  return {
+    notes: struck.length,
+    attacks: new Set(struck.map((noteData) => roundPosition(noteData.timestamp))).size,
+    bars: [...new Set(allNotes.filter((measure) => measure.notes.some(isStruck)).map((measure) => measure.sourceMeasureIndex))]
+      .sort((a, b) => a - b),
+  }
+}
+
+// The attack positions of a bar, in order: where its struck notes fall.
+export const positionsOf = (struck) => [...new Set(struck.map((n) => n.position))].sort((a, b) => a - b)
+
 // A beat in whole notes: the time signature's unit, or three of them in a
 // compound metre — a dotted crotchet in 6/8. A crotchet when the bar says
-// nothing.
-export function beatLength(signature) {
-  const numerator = signature?.Numerator
-  const denominator = signature?.Denominator
+// nothing. The strict-mode click counts a few metres otherwise (barPulse in
+// metronomeClick.js).
+export function beatLength(timeSignature) {
+  const { numerator, denominator } = timeSignature ?? {}
   if (!numerator || !denominator) return 1 / 4
   const compound = numerator > 3 && numerator % 3 === 0 && denominator >= 8
   return (compound ? 3 : 1) / denominator
+}
+
+// A full bar of the time signature in whole notes; a whole note when the bar
+// says nothing, as barsOf takes a measure OSMD gives no duration for.
+export function barLength(timeSignature) {
+  const { numerator, denominator } = timeSignature ?? {}
+  return numerator > 0 && denominator > 0 ? numerator / denominator : 1
+}
+
+// Where each bar starts in the bar its time signature counts, in whole notes
+// past the downbeat, given the bars' `duration` and `timeSignature` in score
+// order. Past it for the score's pickup, and for a short bar that completes
+// the short one before it: a bar split around a repeat sign, which barsOf
+// cannot join since each half has a number of its own — the Turkish March
+// has one at each repeat. At the downbeat for any other bar, a section ending
+// on part of a bar included. Read in score order rather than playing order,
+// so a bar starts in the same place whatever is played before it.
+export function barOffsets(bars) {
+  let carried = 0
+  return bars.map(({ duration, timeSignature }, index) => {
+    const full = barLength(timeSignature)
+    let offset = 0
+    if (index === 0 && duration < full - POSITION_EPSILON) offset = full - duration
+    else if (carried + duration <= full + POSITION_EPSILON) offset = carried
+    carried = offset + duration < full - POSITION_EPSILON ? offset + duration : 0
+    return offset
+  })
 }
 
 // The first measure at or after `from` that the active hands actually play,
@@ -787,18 +845,19 @@ export function svgNoteheadFor(osmdInstance, noteData) {
 // Returns the set of source measures whose visual state should be reset when
 // the cursor moves from `allNotes[fromIdx]` to `allNotes[toIdx]`.
 //
-// A reset is needed when the next measure's source has already been played
-// (i.e., we're entering a repeat). The section to clear is every previously
-// played source whose index is >= the repeat target AND that lies before the
-// current measure — plus the current measure itself when it will be replayed
-// later in the playback sequence (simple repeat, not a volta-1 ending).
+// A reset is needed when the cursor goes back (i.e., we're entering a repeat),
+// whether or not the bar it goes back to was played: a run started inside the
+// section has not. The section to clear is every previously played source whose
+// index is >= the repeat target AND that lies before the current measure — plus
+// the current measure itself when it will be replayed later in the playback
+// sequence (simple repeat, not a volta-1 ending).
 export function sourceMeasuresToResetOnEntry(allNotes, fromIdx, toIdx, playedSources) {
   if (toIdx >= allNotes.length) return new Set()
 
   const nextSource = allNotes[toIdx].sourceMeasureIndex
-  if (!playedSources.has(nextSource)) return new Set()
-
   const currentSource = allNotes[fromIdx].sourceMeasureIndex
+  if (nextSource > currentSource) return new Set()
+
   const currentWillReplay = allNotes
     .slice(toIdx)
     .some((m) => m.sourceMeasureIndex === currentSource)
@@ -826,6 +885,11 @@ export function extractNotesFromScore(osmdInstance) {
 
   const bars = barsOf(osmdInstance.Sheet.SourceMeasures)
   const { notesByMeasure, pedalEventsByMeasure, cursorStopsByMeasure, legacyKeyMap } = extractNotesFromBars(bars)
+  const meters = bars.map(({ duration, measures }) => {
+    const signature = measures[0]?.measure.ActiveTimeSignature
+    return { duration, timeSignature: signature && { numerator: signature.Numerator, denominator: signature.Denominator } }
+  })
+  const offsets = barOffsets(meters)
 
   const allNotes = []
   playbackSequence(osmdInstance, bars).forEach((barIndex, playbackIndex) => {
@@ -865,6 +929,12 @@ export function extractNotesFromScore(osmdInstance) {
       cursorStops: cursorStopsByMeasure.get(barIndex) ?? [],
       // In whole notes, as the bar's timestamps are.
       duration: bars[barIndex].duration,
+      // How long a beat of it is, in whole notes: what a fragment is cut in
+      // (fragments.js) and what plaqué strikes as one chord (musicxml.js).
+      beat: beatLength(meters[barIndex].timeSignature),
+      // What the strict-mode click counts it in, from where (metronomeClick.js).
+      timeSignature: meters[barIndex].timeSignature,
+      barOffset: offsets[barIndex],
     })
   })
 

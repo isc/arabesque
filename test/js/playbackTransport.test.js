@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { installLocalStorage } from './support/browserGlobals.js'
+import { installLocalStorage, installDocument, installAnimationFrames } from './support/browserGlobals.js'
 
 // The playback transport: ⏸ / ▶, the tempo the piece is heard at, and the bar
 // it is heard from. All three are what feedback 50e2418d asked for, and all
@@ -35,6 +35,7 @@ async function load() {
     steps: 0,
     shown: false,
     cursorElement: null,
+    iterator: { CurrentMeasureIndex: 0 },
     reset() { this.steps = 0 },
     next() { this.steps++ },
     show() { this.shown = true },
@@ -49,9 +50,11 @@ describe('playback transport', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     // isTestEnv() reads document.cookie; scheduleCursorAdvances looks the score
-    // SVG up to scroll it, and finds nothing here.
-    vi.stubGlobal('document', { cookie: '', querySelector: () => null })
-    vi.stubGlobal('window', { scrollY: 0 })
+    // SVG up to scroll it, and finds nothing here, then follows each step to
+    // the screen (cursorLag.js), whose error log listens on the window.
+    installDocument().document.querySelector = () => null
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { scrollY: 0 }))
+    installAnimationFrames()
     installLocalStorage()
   })
 

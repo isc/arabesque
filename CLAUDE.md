@@ -1,17 +1,10 @@
 ## Critical Rules
 
-**IMPORTANT:** Always open a PR to make changes, never commit directly to main.
+Always open a PR to make changes, never commit directly to main.
 
-**IMPORTANT:** When merging PRs, always use squash merge: `gh pr merge --squash`
+When merging PRs, always use squash merge: `gh pr merge --squash`
 
-**IMPORTANT:** Before committing and pushing a code change, run `/simplify`
-(a review on four angles: reuse, simplification, efficiency, altitude). Apply
-the findings that hold, skip the false positives, then commit. Skip the whole
-step for purely trivial changes — docs, this file, a version bump, an isolated
-typo fix. For a very short diff that only reflects code already reviewed, a
-self-review on the four angles is enough; no need to spawn the subagents again.
-
-**IMPORTANT:** When running tests, ALWAYS save output to temp file (never pipe to tail):
+When running tests, save the output to a temp file, never pipe it to `tail`:
 ```bash
 bundle exec rake test:parallel > tmp/test-output.txt 2>&1; cat tmp/test-output.txt
 ```
@@ -44,7 +37,7 @@ Commands go into a container that stays up between runs, one per checkout; the
 script header says why and what it costs. `--stop` drops them all, including
 ones left behind by worktrees that no longer exist.
 
-**IMPORTANT:** A new browser test is not done when it passes. Run it **at least
+A new browser test is not done when it passes. Run it **at least
 five times** — and once through the whole suite, where eight workers contend —
 before believing it. One green run is the single most common way a flake reaches
 `main` from here, because the run that proves the feature is also the run that
@@ -116,9 +109,22 @@ a preview registered before that unregisters itself on its next update
 (`public/sw.js` says why). So a change to the worker is tried locally, as
 "New HTML pages" below describes, not on its preview.
 
+A preview is also played **inside the iOS app**, where the MIDI keyboard works
+(Safari on the iPad has no Web MIDI): the ⚙️ menu lists the open previews and
+opens the page you are on in the one tapped, and a preview's pages carry a strip
+back to the same page in production (`public/js/previews.js`). The list shows on
+a device once the version line at the bottom of the support page has been tapped
+five times (five more hide it again), and always on a preview. It reads
+`previews/index.json`, which `scripts/preview-index.sh` rebuilds from the open
+pull requests and the preview directories on `gh-pages` each time `preview.yml`
+or `preview-cleanup.yml` writes there. A page of a preview that is gone —
+its PR merged under a player still on it — lands on production's same page
+(`public/404.html`). The test server serves the previews listed in
+`test/fixtures/previews-index.json` the same way (`app.rb`).
+
 ## Library
 
-**IMPORTANT:** After adding or removing a score (editing `public/data/scores.json`
+After adding or removing a score (editing `public/data/scores.json`
 and the file in `public/scores/`), regenerate the fingerprints so the score is
 findable by playing its opening notes on the MIDI keyboard, and record its bar
 count (a score removed takes `--accept <file>`, see below):
@@ -183,7 +189,7 @@ node scripts/import-fingerings.mjs --player <email> --score Canon_in_D          
 `--player` reads the fingerings Supabase keeps for a signed-in player
 (`--profile` for another of their profiles), with the token
 `scripts/lib/supabase.mjs` uses. `backup.json` is what the app's own
-**📤 Exporter sauvegarde** button (data page) writes, for a player who never
+**Exporter sauvegarde** button (data page) writes, for a player who never
 signed in — its `fingerings` array is the input, one record per score file,
 collections included. A record still keyed the way fingerings were before
 #350 is converted as the app converts it; the script header has the rest of
@@ -203,6 +209,37 @@ overwrite anybody's work. The one exception: a note where a player *cleared*
 their fingering with the × stores nothing, so a fingering shipped there later
 does appear for them.
 
+### Notes on pieces (the About window)
+
+A score file listed with `"about": "<slug>"` (an entry, or a part of a
+collection) gets an **About** button on its score page: three tabs, the piece, its composer, how to practise it. The text is
+Markdown under `public/data/about/` — `works/<slug>.md`, and
+`composers/<slug>.md` named after the entry's `composer` (`composerSlug` in
+`public/js/about.js`, whose header has the format). A bar link,
+`[m. 28](#m28)` or `[m. 21–27](#m21-27)`, unfolds those bars drawn under its
+sentence (`public/js/scoreExcerpt.js`).
+
+A note is read as fact by a player, so it is written like one:
+
+- **Check every claim** against a source and list the sources in the note's
+  `# sources` section, which the page never shows. Practice advice is the
+  mainstream teaching, not a personal reading.
+- **Check every bar against the file**, not against a recording or another
+  edition: links use the numbers the file gives its bars (a pickup is often
+  0), and what the text says happens there must be what that file has. A
+  link from the first full bar is drawn from the pickup before it, so a
+  theme is heard from its upbeat without naming bar 0 (`drawExcerpt` in
+  `public/js/scoreExcerpt.js`).
+  `test/js/about.test.js` fails on a bar the score does not have or gives the
+  same number to twice (the Gnossienne numbers all its bars 0), on a link one
+  language has and the other lacks, and on a tab past its length cap. The
+  band and the verdicts count bars from 1 by position instead, so on a score
+  with a pickup bar the two are one apart.
+- An arrangement or an easy version does not share the original's note: its
+  bars are not the same bars.
+- The French addresses the player as *vous*, as the rest of the app does:
+  « Jouez chaque mesure plaquée », never « Joue ».
+
 ## Changelog in-app
 
 The "Nouveautés" modal on the library page and the `CHANGELOG` file are two
@@ -212,7 +249,7 @@ change, a fix the player would have noticed. Do NOT add per-score notation
 fixes, refactors, CI, lint, or purely technical changes. When in doubt, leave it
 out.
 
-**IMPORTANT:** Never edit `public/js/changelog.js` or `CHANGELOG` by hand. One
+Never edit `public/js/changelog.js` or `CHANGELOG` by hand. One
 entry is **one new file** in `changelog.d/`, named `YYYY-MM-DD-a-short-slug.md`
 for the day it is meant to ship, holding the item in both languages:
 
@@ -226,7 +263,7 @@ The strict-mode count-in can be seen. The band shows the beats of the count-in
 bar, the one sounding picked out.
 ```
 
-**IMPORTANT:** That length is the point of the example, not an accident. An
+That length is the point of the example, not an accident. An
 entry is read in a modal, one of forty, by someone who wants to know what
 changed — **a title sentence, then one or two sentences, and never more than
 320 characters per section**. Cut the justification, the implementation, the
@@ -301,7 +338,11 @@ toggled leaves no trace there.
 node scripts/practice-report.mjs sessions --score BWV_847 --days 7  # ids, modes, counts
 node scripts/practice-report.mjs session <id>        # every bar or repetition: holes, wrong notes
 node scripts/practice-report.mjs trend --score BWV_847               # last full runs, bar by bar
-node scripts/practice-report.mjs repeats --score BWV_847             # wrong notes made the same way again and again
+node scripts/practice-report.mjs losses --score BWV_847              # time each beat lost those runs, and what reinforcement offers now
+node scripts/practice-report.mjs repeats --score BWV_847             # wrong notes made the same way again and again, and when last
+node scripts/practice-report.mjs pace --score BWV_847 --runs 14      # each run's pace and what it cost, faster half against slower
+node scripts/practice-report.mjs halves --score BWV_847              # the same notes the first time a bar plays them and the second
+node scripts/practice-report.mjs progress --score BWV_847 --before 16 # each bar in the last runs against those before, and its drills
 ```
 
 The player defaults to git's `user.email` (`--player`, `--profile` otherwise).
@@ -357,15 +398,17 @@ Use the **Playwright CLI** (`@playwright/cli`, already a devDependency — binar
 console logs are written to disk under `.playwright-cli/` instead of being streamed into
 context (~4× fewer tokens), and the browser session persists between Bash commands.
 
-Pass `-s=<session>` to keep a named, persistent session across commands:
+Pass `-s=<session>` on every command, with a name of your own (your worktree's, for
+instance): two conversations using the same name drive the same browser tab, and one's
+`close` shuts the other's browser.
 
 ```bash
-playwright-cli -s=pt open http://localhost:4567/   # open + navigate
-playwright-cli -s=pt goto http://localhost:4567/score.html
-playwright-cli -s=pt snapshot                        # writes ref-annotated snapshot to disk
-playwright-cli -s=pt eval "() => document.title" --raw
-playwright-cli -s=pt click e15                       # interact via refs from the snapshot
-playwright-cli -s=pt close
+playwright-cli -s=<session> open http://localhost:4567/   # open + navigate
+playwright-cli -s=<session> goto http://localhost:4567/score.html
+playwright-cli -s=<session> snapshot                        # writes ref-annotated snapshot to disk
+playwright-cli -s=<session> eval "() => document.title" --raw
+playwright-cli -s=<session> click e15                       # interact via refs from the snapshot
+playwright-cli -s=<session> close
 ```
 
 `--raw` prints only the result value (no status banner). Run `playwright-cli --help` for the
@@ -395,12 +438,15 @@ and ffmpeg. `tmp/cap/`, if a checkout has one, is a superseded prototype.
 `scripts/appstore/push_listing.py` writes the listing itself — description,
 keywords, URLs, categories, age rating, screenshots — through the App Store
 Connect API, from the copy in `scripts/appstore/listing_fr.py`. It never
-submits for review, and App Privacy has no API and stays manual.
+submits for review unless given `--submit`, which is only ever passed on the
+owner's word for that version, and App Privacy has no API and stays manual.
 
 `scripts/appstore/testflight_invite.py <email>` invites a TestFlight tester,
 making the external group, build attachment and beta review submission it needs
-on the way; `--status` reports where the review is. Credentials for both live
-outside the repo; see `scripts/appstore/README.md`.
+on the way; `--status` reports where the review is.
+`scripts/appstore/downloads.py` counts the App Store downloads, day by day
+(`--since`, `--by-country`). Credentials live outside the repo;
+see `scripts/appstore/README.md`.
 
 ## New HTML pages
 
@@ -435,6 +481,13 @@ new page goes into one of its two lists. The precache list is generated from
 listed anywhere; add a new top-level directory to `SHELL_SKIP` in
 `scripts/stamp-version.mjs` if it must stay out.
 
+The stamp also puts `?v=<version>` on the URL of the app's own scripts and
+stylesheet, `js/version.js` excepted, wherever a page or a module names them
+(`withVersionedUrls` in `scripts/stamp-version.mjs` says why). A module is only
+ever imported by a relative path, statically or with `import()`:
+`test/js/stampVersion.test.js` fails on a reference the stamp would miss, which
+would load that module twice.
+
 Neither mechanism runs from a checkout: both sides say `dev` there, so the
 version check never fires and the worker is never registered. To exercise the
 worker, stamp a version in (`node scripts/stamp-version.mjs testsha`), serve
@@ -454,3 +507,9 @@ committed.
   bordered control in a row of others is a `.pt-chip` — and each page's own
   rules follow under its banner. A font size is one of the `--pt-font-size-*`
   steps, never a new rem.
+- Never size a page or a full-screen box with `100vh`, `100dvh`, `svh` or
+  `lvh`, nor anything computed from them: in the app installed on Android,
+  Chrome counts the status bar in all of them, so the page runs 58–72px past
+  the screen and scrolls. Take the height from percentages — `height: 100%`
+  down from `<html>`, as the library does (`.pt-app-shell`), or, on a fixed
+  box or a dialog, a percentage of the viewport it is laid out in.

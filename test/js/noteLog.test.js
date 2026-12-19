@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { installLocalStorage } from './support/browserGlobals.js'
-import { initNoteLog, keepScoreNoteLogs, sessionOfSegment, NOTE_LOG_SINCE, SEGMENT_EVENTS, PENDING_NOTE_LOG_KEY } from '../../public/js/noteLog.js'
+import { initNoteLog, keepScoreNoteLogs, sessionOfSegment, RETENTION_DAYS, SEGMENT_EVENTS, PENDING_NOTE_LOG_KEY } from '../../public/js/noteLog.js'
 import { REINFORCEMENT_WINDOW_SESSIONS } from '../../public/js/reinforcement.js'
+import { CLASSIFICATION } from '../../public/js/strictMatching.js'
 
 // A storage that keeps what is written, and a session the page can switch.
 function aPage(held = new Map()) {
@@ -51,6 +52,36 @@ describe('the note log', () => {
     })
     expect(segment.t).toHaveLength(7)
     expect(Date.parse(segment.startedAt)).not.toBeNaN()
+    // Free play puts no time against the beat on a key.
+    expect(segment.o).toBeUndefined()
+  })
+
+  // In codes of its own, which free play's readers pass over (noteLog.js).
+  it('writes strict mode’s verdict on each key, and how far from its note’s beat it came', async () => {
+    const { log } = page
+    const judged = (key, measureIndex, verdict, offsetMs) => ({ noteData: note(key), measureIndex, verdict, offsetMs })
+    log.keyUp(60)
+    log.strictKeyDown(60, 70, judged('m1:0:0:0', 0, CLASSIFICATION.HIT, 12))
+    log.strictKeyDown(62, 64, judged('m1:0:0:1', 0, CLASSIFICATION.OFFTEMPO_LATE, 230))
+    log.strictKeyDown(65, 50, judged('m1:0:0:2', 0, 'wrong', -40))
+    // A key in a rest: no note was due to put it against.
+    log.strictKeyDown(66, 50, { noteData: null, measureIndex: 1, verdict: 'wrong' })
+    log.missed({ noteData: { fingeringKey: 'm1:0:0:2', midiNumber: 64 }, measureIndex: 0, verdict: 'missed', offsetMs: 450 })
+    log.strictKeyDown(59, 30, judged('m2:0:0:0', 1, CLASSIFICATION.OFFTEMPO_EARLY, -200))
+    // Let through: a grace note, a key past the run's end.
+    log.strictKeyDown(61, 30, null)
+    await log.flush()
+
+    const [segment] = page.saved()
+    expect(segment).toMatchObject({
+      keys: ['m1:0:0:0', 'm1:0:0:1', 'm1:0:0:2', 'm2:0:0:0'],
+      e: 'huDLWWMEx',
+      p: [3, 60, 60, 62, 65, 66, 64, 59, 61],
+      n: [-1, -1, 0, 1, 2, -1, 2, 3, -1],
+      b: [-1, -1, 0, 0, 0, 1, 0, 1, -1],
+      // Opened with the first key that has one, the events before it at 0.
+      o: [0, 0, 12, 230, -40, 0, 450, -200, 0],
+    })
   })
 
   it('writes nothing while no session is under way', async () => {
@@ -93,6 +124,23 @@ describe('the note log', () => {
     ])
   })
 
+  it('writes block chords as they change, and at the head of every segment while they are on', async () => {
+    page.log.keyDown(60, 70)
+    page.log.blockChords(true)
+    page.log.keyDown(62, 70)
+    await page.log.flush()
+    page.log.keyDown(64, 70)
+    page.log.blockChords(false)
+    await page.log.flush()
+    page.log.keyDown(65, 70)
+    await page.log.flush()
+    expect(page.saved().map((s) => [s.e, s.p])).toEqual([
+      ['hxcx', [3, 60, 1, 62]],
+      ['hcxc', [3, 1, 64, 0]],
+      ['hx', [3, 65]],
+    ])
+  })
+
   // A continuous pedal sends dozens of values a press.
   it('keeps the pedal from one band to the next, and at both ends', async () => {
     for (const value of [0, 3, 9, 20, 25, 70, 126, 127, 127, 60, 1, 0]) page.log.pedal(value)
@@ -128,7 +176,7 @@ describe('the note log', () => {
 describe('keepScoreNoteLogs', () => {
   const DAY = 24 * 60 * 60 * 1000
   // Ended sessions of one score, a day apart from `from` on.
-  const sessions = (count, from = NOTE_LOG_SINCE) =>
+  const sessions = (count, from = Date.now() - 20 * DAY) =>
     Array.from({ length: count }, (_, i) => {
       const startedAt = new Date(from + i * DAY).toISOString()
       return { id: `s${i}`, startedAt, endedAt: startedAt }
@@ -155,16 +203,17 @@ describe('keepScoreNoteLogs', () => {
     expect(pulled.sort()).toEqual(['s10', 's2', 's3', 's4', 's6', 's7', 's8', 's9'])
   })
 
-  it('asks for nothing played before the note log, nor for the session under way', async () => {
+  it('asks for nothing past the retention, nor for the session under way', async () => {
+    const since = Date.now() - RETENTION_DAYS * DAY
     const all = [
-      ...sessions(3, NOTE_LOG_SINCE - 2 * DAY),
-      { id: 'live', startedAt: new Date(NOTE_LOG_SINCE).toISOString(), endedAt: null },
+      ...sessions(3, since - 2 * DAY + 60 * 1000),
+      { id: 'live', startedAt: new Date().toISOString(), endedAt: null },
     ]
     const pulled = []
 
     await keepScoreNoteLogs({ storage: aStorage([]), sessions: all, pull: async (ids) => pulled.push(...ids) })
 
-    // s2 started the instant the log shipped; s0 and s1 before it.
+    // s2 started just inside the retention; s0 and s1 past it.
     expect(pulled).toEqual(['s2'])
   })
 })

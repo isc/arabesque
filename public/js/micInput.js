@@ -5,18 +5,14 @@
 // callback — the path a keyboard's own messages take — so validation,
 // training and strict mode all work unchanged.
 
-import { readFrame, freqToMidi, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js'
+import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js'
 import { NOTE_ON, NOTE_OFF } from './midi.js'
-import { lastClick } from './metronomeClick.js'
+import { CLICK_FREQUENCIES } from './metronomeClick.js'
 import { recordError } from './errorLog.js'
 import { t } from './i18n.js'
 
-// How long after a metronome click its pitch is taken for the click rather
-// than the piano: the click itself (60 ms), the analysis window it lingers in,
-// and the trip from speaker to microphone.
-const CLICK_ECHO_MS = 250
-
-// Nothing downstream reads velocity; a Note On only needs it above zero.
+// The microphone hears loudness, not how fast a key went down: every note
+// gets the middle velocity, which is what the note log records for it.
 const VELOCITY = 64
 
 // Voice-call processing (echo cancellation & co) eats piano partials — ask
@@ -62,7 +58,22 @@ export async function start({ onMessage, onEnded, isPageSounding }) {
   audioContext.resume()
   const analyser = audioContext.createAnalyser()
   analyser.fftSize = FFT_SIZE
-  audioContext.createMediaStreamSource(mediaStream).connect(analyser)
+  // The metronome comes back through the microphone near full scale. Its
+  // pitch is above the range mic mode reads, but its burst of loudness on a
+  // decaying note reads as the key struck again, and doubled one note in
+  // three in a replay of piano notes under a click. A notch per click pitch
+  // takes it out before anything reads the signal — wide (Q 2), because a
+  // narrow one (Q 10) let the click's 2 ms attack through and still doubled
+  // notes; C7, the top of the range, is still heard through it.
+  let signal = audioContext.createMediaStreamSource(mediaStream)
+  for (const frequency of CLICK_FREQUENCIES) {
+    const notch = audioContext.createBiquadFilter()
+    notch.type = 'notch'
+    notch.frequency.value = frequency
+    notch.Q.value = 2
+    signal = signal.connect(notch)
+  }
+  signal.connect(analyser)
   mediaStream.getAudioTracks()[0].onended = () => {
     stop()
     onEnded()
@@ -79,9 +90,7 @@ export async function start({ onMessage, onEnded, isPageSounding }) {
     // the player is holding.
     if (isPageSounding()) return
     analyser.getFloatTimeDomainData(samples)
-    const { rms, midi } = readFrame(samples, audioContext.sampleRate)
-    if (isClickEcho(midi)) return
-    tracker.push({ midi, rms })
+    tracker.push(readFrame(samples, audioContext.sampleRate))
   }, FRAME_MS)
 
   console.log('Microphone listening (mic mode)')
@@ -99,8 +108,4 @@ export function stop() {
   audioContext.close()
   audioContext = null
   console.log('Microphone stopped')
-}
-
-function isClickEcho(midi) {
-  return performance.now() - lastClick.at < CLICK_ECHO_MS && midi === freqToMidi(lastClick.frequency)
 }

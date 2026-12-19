@@ -8,14 +8,22 @@ import {
   svgNoteheadFor,
   carryOverNoteStates,
   isOrnamentOrGrace,
+  isStruck,
+  handOfNote,
+  handOfStaff,
+  isInnerStaff,
 } from './noteExtraction.js'
-import { scrollSystemIntoView, isUnderStickyBars } from './utils.js'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js'
+import { placeChordFingerings } from './chordFingerings.js'
 import { arrayBufferToXml, isMusicXml } from './mxlLoader.js'
 import { stripPlaybackTempoMarks } from './tempoMarks.js'
 import { recordError } from './errorLog.js'
+import { tempoRatioAt } from './playbackTiming.js'
 import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js'
-import { POSITION_EPSILON } from './noteLogAnalysis.js'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js'
 import { createSteadiness } from './steadiness.js'
+import { handsKey, handsOfKey } from './hands.js'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
@@ -33,6 +41,14 @@ const score = {
   // Map<the key a note used to be filed under, the keys it is filed under now>,
   // built by the same walk that names the notes -- see migrateLegacyFingerings.
   legacyKeyMap: new Map(),
+  // The bars whose tempo the catalog changes (tempoRatioAt in playbackTiming.js), set
+  // when it answers (setTempi) and put on each bar of the note model as its
+  // `tempoRatio`, for strict mode and listening to play it at.
+  tempi: [],
+}
+
+function applyTempi() {
+  for (const bar of score.allNotes) bar.tempoRatio = tempoRatioAt(score.tempi, bar.sourceMeasureIndex)
 }
 
 // The played/active marks free play and training leave on the noteheads, by
@@ -100,22 +116,44 @@ const training = {
   // Whether the traversal of the passage under way is still flawless — one
   // measure's worth of it by default, the whole passage when a range is picked.
   clean: true,
+  // Block chords, plaqué: the notes of each beat owed as one (inBlockChords).
+  blockChords: false,
 }
 
-// Reinforcement: the passages it drills one after the other, each worked as a
-// picked training passage is — a fragment, or else a bar alone or the two bars
-// of a join — as playback indices, and which of them is under way.
+// Reinforcement: the passages it drills, each worked as a picked training
+// passage is — a fragment, or else a bar alone or the two bars of a join — as
+// playback indices, with the dots it has banked, and the one whose turn it is.
+// They take turns, a dot earned moving the drill on to the next (passTheTurn):
+// three clean repetitions in a row only ever showed what the hand had just
+// played, and the runs went on stalling where the drill had been clean. Each
+// passage now comes back to it cold, the way a run does.
+//
+// A turn is climbed in steps, the passage's ladder (ladder.js): each hand
+// alone before the two, then to the click. Each passage keeps its
+// `ladder`, a turn's steps per dot, and its `climb`, where it stands on the
+// turn under way; the hands a step is played with are the engine's to set
+// (playWith), and `hands` holds those the drill was started with (handsKey),
+// which it gives back as it ends.
 const reinforcement = {
   on: false,
   passages: [],
   index: 0,
+  hands: null,
+  // The first repetition of each turn, the one played cold: how many there
+  // were and how many came out clean, which the drill reports at its end. A
+  // dot earned after three misses says the passage is not there yet.
+  firstTries: { played: 0, clean: 0 },
+  // Whether the repetition under way is the first of its turn.
+  firstTry: false,
 }
 
 // Whether the journal's attempt at the measure under the cursor is open
 // (onMeasureStarted, onMeasureCompleted). The tracker keeps the attempt itself —
 // its clock, its wrong notes, its verdict — and the engine only says when it
-// opens and closes. Free play opens one with the first thing played in a
-// measure.
+// opens and closes. It opens with the first thing played in the measure, in
+// every mode: a drill used to open it as the passage came up, and the minutes
+// spent looking at a passage before playing a note of it went into the journal
+// as practice — nine of them in a session of ten seconds' playing.
 const attempt = {
   open: false,
 }
@@ -125,23 +163,65 @@ const attempt = {
 // over starts this over too (startRepetition).
 const steadiness = createSteadiness()
 
+// What a drill's ladder weighs a repetition by, besides training.clean: its
+// faults as they came — a wrong key, owed by one hand or the other, or a hole
+// — which the page says too (attemptVerdict.js).
+const repetition = {
+  faults: [],
+}
+
+// By heart: the notes masked (#score.is-by-heart, styles.css) for the piece
+// to be played from memory — a run, a passage, a drill. Where memory fails,
+// the bar under the cursor is shown again, a peek: after a blank — BLANK_MS
+// with no right note, past when the next one was due at the pace held — or when
+// asked for (peek). Wrong keys alone show nothing: two used to, which one slip
+// of both hands is, and in the C minor prelude most peeks came within a second
+// of the last right note, on a player already finding it again. It stays up
+// until the cursor leaves the bar or its repetition is over, spoils the
+// repetition as a wrong note does, is told to the page (onPeek) and filed with
+// the bar's attempt (onMeasureCompleted): masking the score is the only way the
+// app has to witness what was played without it.
+const BLANK_MS = 4000
+const BY_HEART = 'is-by-heart'
+const PEEKED = 'is-peeked'
+const byHeart = {
+  on: false,
+  // The bar shown again, as a playback index, or null.
+  peeked: null,
+  // The timer of the blank under way, or null.
+  blank: null,
+}
+
+// The notes each hand got wrong in a go, or missed — a strict run's notes the
+// click went past — as the ladder weighs them.
+function wrongByHand(faults) {
+  const wrong = { right: 0, left: 0 }
+  for (const { kind, hand } of faults) if ((kind === 'wrong' || kind === 'missed') && hand) wrong[hand]++
+  return wrong
+}
+
 // The verdict a traversal leaves on the sheet: LATE on a note that came after
-// a hole, as it comes, and FUMBLED, once the traversal is over, on each note a
-// wrong key was played for. Not as the wrong key comes: the note then turns
-// green when the right key is played, which is how the player knows it was
-// taken (the flash says the mistake at the time). Unlike the played marks the
-// verdict outlives the traversal, the run's end and the beat before a
-// repetition starts over included — what went wrong is what the player looks
-// at before going again — and goes, all of it, with the first note of the
-// next traversal: left up through it, the last repetition's marks ahead of
-// the player read as faults of the one under way. Strict mode, whose own
-// verdict has the same colours, puts it away (clearVerdictMarks).
+// a hole, as it comes, and FUMBLED, once its bar is over, on each note a wrong
+// key was played for. Not as the wrong key comes: the note then turns green
+// when the right key is played, which is how the player knows it was taken
+// (the flash says the mistake at the time). Nor only once the traversal is
+// over: a run is the whole score, and one broken off at bar 6 to go again —
+// what a lesson does with a passage — showed none of its wrong notes, nor the
+// hesitations that went with them, which steadiness.js leaves to the wrong
+// note. Unlike the played marks the verdict outlives the traversal, the run's
+// end and the beat before a repetition starts over included — what went wrong
+// is what the player looks at before going again — and goes, all of it, with
+// the first note of the next traversal: left up through it, the last
+// repetition's marks ahead of the player read as faults of the one under way.
+// A repeat is the same thing inside a traversal: the bars it plays again lose
+// theirs with the played marks. Strict mode, whose own verdict has the same
+// colours, puts it away (clearVerdictMarks).
 const LATE = 'late-note'
 const FUMBLED = 'fumbled-note'
 const VERDICT_MARKS = [LATE, FUMBLED]
 
-// The notes a wrong key was played for in the traversal under way, for
-// FUMBLED once it is over.
+// The notes a wrong key was played for in the bar under way, for FUMBLED once
+// it is over.
 const fumbled = new Set()
 
 // Padding around measure notes for clickable area
@@ -205,6 +285,9 @@ let callbacks = {
   onPlaythroughRestart: null,
   onReinforcementComplete: null,
   onBackToTop: null,
+  // Whether the passage under way suits block chords, whether its stalls call
+  // for them, and whether they are on (sayBlockChords).
+  onBlockChords: null,
   // A join between two bars, or a hole, judged (steadiness.js): `entry` and
   // `hole` say which, `ratio` how long the interval was against the pace;
   // `joined` says a bar was just entered from the one before.
@@ -212,9 +295,29 @@ let callbacks = {
   // Return true from this callback to bypass the default jumpToMeasure
   // (strict mode uses it to set its start point instead).
   onMeasureClicked: null,
+  // Where a drill stands on its ladder (sayLadder), or null once it is over.
+  onLadder: null,
+  // The engine changed the hands played, { right, left }: a step of the ladder
+  // taken with one hand, or a drill giving back those it was started with.
+  onHandsChanged: null,
+  // A repetition of the training passage is over: { clean, faults }, what it
+  // came to (attemptVerdict.js). And the first note of the next one, which
+  // puts that verdict behind the player.
+  onAttemptJudged: null,
+  onAttemptStarted: null,
+  // The passage under work and its dots, for the band: { from, to } as bars
+  // (sourceMeasureIndex), { banked, clean, target } as repeatIndicatorClass
+  // reads them. Null outside training.
+  onPassage: null,
+  // By heart, a bar shown again (peek): its playback index.
+  onPeek: null,
+  // Whether the page is asking for notes, which a blank by heart is only a
+  // blank in: not while the piece is listened to, nor in the background.
+  askingForNotes: null,
 }
 
-// Hand selection: by default both hands are active
+// The hands played: those ticked, or in a drill those its step asks for
+// (playWith). Both by default.
 let activeHands = { right: true, left: true }
 
 export function initMusicXML() {
@@ -227,8 +330,11 @@ export function initMusicXML() {
     deactivateNote,
     setCallbacks,
     clearVerdictMarks,
+    setByHeart,
+    peek,
     setActiveHands: (hands) => {
       activeHands = { ...activeHands, ...hands }
+      fadeHandsLeftOut()
       steadiness.discard()
       // The measure under way starts over with the new hands: a hand ticked
       // back would otherwise owe every note it missed since the downbeat, the
@@ -240,9 +346,24 @@ export function initMusicXML() {
       // than park on the last measure, where it stayed once the hand came back
       // (feedback 65538ec6).
       const landing = nextPlayable(cursor.measureIndex)
-      if (landing === cursor.measureIndex || landing >= score.allNotes.length) return
-      cursor.measureIndex = landing
-      updateMeasureCursor()
+      if (landing !== cursor.measureIndex && landing < score.allNotes.length) {
+        moveCursor(landing)
+        updateMeasureCursor()
+      }
+      // What the hands left play may not suit block chords: off, and the
+      // passage from its top, as switching them off by hand does — a
+      // traversal begun in chords must not bank a dot as written.
+      const wasOn = training.blockChords
+      sayBlockChords()
+      if (wasOn && !training.blockChords) restartPassage()
+    },
+    // Block chords on or off (inBlockChords). The repetition under way starts
+    // over from the top of its passage, its notes owed another way; the dots
+    // stay.
+    setBlockChords: (on) => {
+      training.blockChords = on
+      if (training.on) restartPassage()
+      sayBlockChords()
     },
     getOsmdInstance: () => score.osmdInstance,
     getAllNotes: () => score.allNotes,
@@ -266,6 +387,12 @@ export function initMusicXML() {
       if (arranger) sheet.LyricistString = `Arr. ${arranger}`
       else sheet.Lyricist = undefined
     },
+    // The catalog's tempo changes (app.js), on the model as it stands and on
+    // every rebuild of it.
+    setTempi: (tempi) => {
+      score.tempi = tempi
+      applyTempi()
+    },
     getScoreMetadata: () => ({
       title: score.osmdInstance?.Sheet?.Title?.text || null,
       composer: score.osmdInstance?.Sheet?.Composer?.text || null,
@@ -277,6 +404,8 @@ export function initMusicXML() {
       repeatCount: training.banked,
       targetRepeatCount,
     }),
+    scrollToMeasure,
+    passageStaysPut,
     // The training cursor and repeat dots live in the SVG, so a redraw takes
     // them with it. No-op outside training mode.
     updateMeasureCursor,
@@ -293,6 +422,7 @@ export function initMusicXML() {
         clearFragmentShade()
         document.getElementById('repeat-indicators')?.remove()
       }
+      sayBlockChords()
     },
     // The passage to work: from `start` to `end` inclusive, or — with `end`
     // null — the single measure at `start`, the work then moving on down the
@@ -331,9 +461,24 @@ export function initMusicXML() {
     svgNote,
     graphicalMeasureForNote,
     // `items` as the page offers them: fragments, { from, until } as source
-    // bars and positions (fragmentSuggestions.js).
-    setReinforcementMode: (items) => {
-      const passages = (items ?? []).map(reinforcementPassage).filter(Boolean)
+    // bars and positions (fragmentSuggestions.js). `bpm` is the tempo the
+    // player works the piece at, if they have set one (strict mode's).
+    setReinforcementMode: (items, { bpm = null } = {}) => {
+      // In the order of the score, which each round of turns goes down once.
+      // Each with its ladder: both hands are taken apart only where the
+      // passage has notes for both, and the click is at `bpm`, or else at
+      // the pace the runs held there (`pace`, fragments.js), where they said
+      // one.
+      const hands = handsKey(activeHands)
+      const passages = (items ?? [])
+        .flatMap((item) => {
+          const passage = reinforcementPassage(item)
+          if (!passage) return []
+          const click = bpm ?? (item.pace && crotchetsPerMinute(item.pace))
+          const ladder = ladderOf({ hands, twoHanded: handsPlaying(passage).size > 1, bpm: click, turns: targetRepeatCount })
+          return [{ ...passage, stalledAtBarLine: item.stalledAtBarLine, banked: 0, ladder, climb: startOfTurn() }]
+        })
+        .sort((a, b) => a.fragment.from - b.fragment.from)
       if (passages.length === 0) return
 
       // From a clean sheet, as setTrainingMode starts from one — which also
@@ -341,29 +486,95 @@ export function initMusicXML() {
       // own, one at a time.
       resetProgress()
       reinforcement.on = true
+      reinforcement.hands = hands
       reinforcement.passages = passages
       training.on = true
       startReinforcementPassage()
     },
+    // The run a drill's step to the click asks for, for strict mode's engine
+    // to play (app.js): the passage's bars, where in the first of them it
+    // starts and the notes of them it owes, the tempo. Null on any other step:
+    // the notes played there are this engine's.
+    clickRun: () => {
+      const click = reinforcement.on && stepUnderway()?.click
+      if (!click) return null
+      const from = Math.max(0, training.fragment.from - training.start)
+      return { start: training.start, end: training.end, from, bpm: click, owes: inFragment }
+    },
+    judgeClickRun,
   }
 }
 
-function resetReinforcementState() {
+// The drill is over, finished or left: nothing of it is kept, and the page
+// hears of it — the hands it was started with are given back (onHandsChanged),
+// and it stands on no ladder (onLadder).
+function endReinforcement() {
+  const { on, hands } = reinforcement
   reinforcement.on = false
   reinforcement.passages = []
   reinforcement.index = 0
+  reinforcement.hands = null
+  reinforcement.firstTries = { played: 0, clean: 0 }
+  reinforcement.firstTry = false
   training.fragment = null
+  if (!on) return
+  // A drill left on a step for one hand gives the other back.
+  playWith(hands)
+  callbacks.onLadder?.(null)
+}
+
+// The hands a step of the ladder is played with (handsKey) — or those a drill
+// gives back as it ends — put in place of the ones ticked, and the page told
+// so that its boxes, the journal and the note log follow (onHandsChanged).
+function playWith(hands) {
+  if (hands === handsKey(activeHands)) return
+  activeHands = handsOfKey(hands)
+  fadeHandsLeftOut()
+  callbacks.onHandsChanged?.({ ...activeHands })
+}
+
+// The hands with a note in a drill passage.
+function handsPlaying({ start, end, fragment }) {
+  const hands = new Set()
+  for (const { notes } of score.allNotes.slice(start, end + 1)) {
+    for (const noteData of notes) if (isWithin(noteData, fragment)) hands.add(handOfNote(noteData))
+  }
+  return hands
+}
+
+// Tells the page where the drill stands (onLadder): which passage of how many,
+// the steps of its ladder with those behind it and the one under way
+// (rungs), the step being played and the tempo it is clicked at, if any, and
+// what the last goes call for. `down` says the step under way was stepped
+// down to, and to what: one hand, 'right' or 'left', or a 'slower' click.
+// `guided` is false for a ladder with nothing to show: a clean repetition a
+// turn.
+function sayLadder() {
+  const { passages, index } = reinforcement
+  const { ladder, banked, climb } = passages[index]
+  const { kind, click } = stepUnderway()
+  callbacks.onLadder?.({
+    passage: index + 1,
+    passages: passages.length,
+    guided: isGuided(ladder),
+    steps: rungs(ladder, banked, climb),
+    kind,
+    click,
+    down: climb.detour?.kind ?? null,
+    hint: climb.hint,
+  })
 }
 
 // The bars a fragment is drilled in, and what of them: from the first pass of
-// the bar it starts in to the first pass of the bar it ends in, which must
+// the bar it starts in to the first pass of the bar it ends in, however many
+// bars fragments that touch were merged over (fragments.js). Those passes must
 // follow one another for it to reach back — one that would reach back over a
 // repeat starts on its last bar's downbeat instead.
 function reinforcementPassage({ from, until }) {
   const end = firstPassIndexOf(score.allNotes, until.bar)
   if (end < 0) return null
   const start = firstPassIndexOf(score.allNotes, from.bar)
-  if (start === end || start === end - 1) return { start, end, fragment: { from: start + from.position, until: end + until.position } }
+  if (end - start === until.bar - from.bar) return { start, end, fragment: { from: start + from.position, until: end + until.position } }
   return { start: end, end, fragment: { from: end, until: end + until.position } }
 }
 
@@ -379,24 +590,119 @@ function setPassage(start, end, fragment = null) {
   training.end = end == null ? null : Math.max(training.start, end)
 }
 
-// The passage under way becomes the training passage, from its first bar with
-// no dot banked, as a passage picked on the sheet would.
-function startReinforcementPassage() {
-  const { start, end, fragment } = reinforcement.passages[reinforcement.index]
+// The passage whose turn it is comes up, on the first step of that turn
+// (startStep). The one whose turn it takes, `leaving`, goes dark; the bars
+// between, which the drill never lit, are left as they are. A turn of one
+// step is the passage as the drill asks for it, played cold: its first try
+// says whether it is learnt (reinforcement.firstTries), which one that starts
+// with a hand alone does not.
+function startReinforcementPassage(leaving = null) {
+  const { ladder, banked } = reinforcement.passages[reinforcement.index]
+  if (leaving) resetNotesFromIndex(leaving.start, leaving.end)
+  reinforcement.firstTry = ladder[banked].length === 1
+  startStep()
+}
+
+// The step of its ladder the drill is on, or null outside one — and for the
+// beat a passage with its last dot stays up.
+function stepUnderway() {
+  const passage = reinforcement.passages[reinforcement.index]
+  const steps = passage?.ladder[passage.banked]
+  return steps ? stepOf(steps, passage.climb) : null
+}
+
+// The step the passage stands on, set up to be played: its hands, then the
+// passage under them — where it starts depends on which hands play — from its
+// first bar, with the dots of the turns behind it. The page is brought to that
+// bar: the passage may be anywhere in the score, and the step before, played
+// with other hands, may have ended a system further down.
+function startStep() {
+  const { start, end, fragment, banked } = reinforcement.passages[reinforcement.index]
+  playWith(stepUnderway().hands)
   setPassage(start, end, fragment)
-  jumpToMeasure(training.start)
+  // Dark from its first bar: the hands of the step before may have come in a
+  // bar earlier than these do, which the jump would leave lit.
+  resetNotesFromIndex(start, training.start - 1)
+  jumpToMeasure(training.start, training.end)
+  training.banked = banked
+  updateRepeatIndicators()
+  sayLadder()
   scrollToMeasure(training.start)
 }
 
-// The passage under way is done: on to the next, or the drill is over.
-function nextReinforcementPassage() {
-  reinforcement.index++
-  if (reinforcement.index < reinforcement.passages.length) {
-    afterTheBeat(startReinforcementPassage)
-    return
+// A go at the drill passage is over, { clean, faults }: where that leaves it on
+// its ladder (climbOn). Says whether the turn's last step was passed, which is
+// what fills its dot.
+function climbTheLadder({ clean, faults }) {
+  const passage = reinforcement.passages[reinforcement.index]
+  const { climb, earned } = climbOn(passage.ladder[passage.banked], passage.climb, { clean, wrong: wrongByHand(faults) })
+  passage.climb = climb
+  // A dot earned moves the drill on, which says where it stands then.
+  if (!earned) sayLadder()
+  return earned
+}
+
+// A run of a step to the click is over, { clean, faults }, played by strict
+// mode's engine (clickRun): said to the page, then climbed on as a repetition
+// is — the passage set up again only where the step it stands on next is
+// played with other hands, or the turn passes. Answers whether the next go is
+// another run to the click of this passage, which the page's loop goes on to.
+function judgeClickRun(go) {
+  callbacks.onAttemptJudged?.(go)
+  const earned = climbTheLadder(go)
+  spendFirstTry(earned)
+  if (earned) {
+    training.banked++
+    updateRepeatIndicators()
+    if (passTheTurn()) return false
   }
-  resetReinforcementState()
-  callbacks.onReinforcementComplete?.()
+  if (stepUnderway().hands !== handsKey(activeHands)) startStep()
+  return Boolean(stepUnderway().click)
+}
+
+// The turn's first go, played cold, counted (firstTries) — but for one in block
+// chords, which spends it without saying anything of the passage as written.
+function spendFirstTry(earned, asWritten = true) {
+  if (!reinforcement.firstTry) return
+  reinforcement.firstTry = false
+  if (!asWritten) return
+  reinforcement.firstTries.played++
+  if (earned) reinforcement.firstTries.clean++
+}
+
+// Whose turn it is once the passage at `index` has earned a dot, `banked`
+// listing the dots of each: the next one round the list with dots still to
+// fill — `index` itself when it is alone or the last one left — or null once
+// every one has `target`.
+export function nextTurn(banked, index, target) {
+  for (let k = 1; k <= banked.length; k++) {
+    const turn = (index + k) % banked.length
+    if (banked[turn] < target) return turn
+  }
+  return null
+}
+
+// A dot earned ends the passage's turn (nextTurn): on to the next one, a beat
+// later, or the drill is over. False when the turn comes back to the passage
+// under way, which starts over in place as a spoiled repetition does.
+function passTheTurn() {
+  const { passages, index } = reinforcement
+  const leaving = passages[index]
+  leaving.banked = training.banked
+  const turn = nextTurn(passages.map((p) => p.banked), index, targetRepeatCount)
+  if (turn === index) {
+    sayLadder()
+    return false
+  }
+  if (turn === null) {
+    const { firstTries } = reinforcement
+    endReinforcement()
+    callbacks.onReinforcementComplete?.(firstTries)
+  } else {
+    reinforcement.index = turn
+    afterTheBeat(() => startReinforcementPassage(leaving))
+  }
+  return true
 }
 
 // Back to the default passage: the single measure under the cursor, the work
@@ -452,18 +758,112 @@ function setCallbacks(cbs) {
 }
 
 // A note the player owes: one of the hands ticked, inside the fragment drilled
-// when there is one (training.fragment).
+// when there is one (training.fragment) — and, in block chords, one a key
+// strikes. A chord takes no ornament, so an ornamented note is left out of its
+// beat's, which spares the trill handling below a time it would misread.
 function isNoteOwed(noteData) {
-  return isNoteActiveForHandsShared(noteData, activeHands) && inFragment(noteData)
+  return owes(noteData, inBlockChords())
+}
+
+// Passed to filters as it is, isNoteOwed takes nothing but the note: what
+// block chords would owe is asked here (passageBeats).
+function owes(noteData, blockChords) {
+  return (
+    isNoteActiveForHandsShared(noteData, activeHands) &&
+    inFragment(noteData) &&
+    (!blockChords || isStruck(noteData))
+  )
+}
+
+// Block chords — plaqué, which only training has: each beat struck as one
+// chord, every note of it held down at once, where the beat starts. The hand
+// takes the shape the beat needs in one go, and at the bar line it has to know
+// the next one: where a run stalls once the downbeat is down, the hand looking
+// for where to go (BWV 847, October 2026). A rehearsal of the passage, not the
+// passage: it fills no dot, and the dots are earned playing it as written.
+const inBlockChords = () => training.on && training.blockChords
+
+// Whether notes can be struck as block chords, given as the pitches each hand
+// plays in each beat — [[right…], [left…]] per beat: every beat held under
+// each hand at once, an octave at most, and every beat a figure that comes
+// back to a note it played, the broken chord plaquer is for. Not a line, which
+// has no chord to find, nor a leap past the octave, which no hand holds and
+// which block chords would only turn into a stretch, nor a single beat, which
+// has no next position to go to.
+const OCTAVE = 12
+export function suitsBlockChords(beats) {
+  return (
+    beats.length > 1 &&
+    beats.every((hands) => {
+      const played = hands.filter((pitches) => pitches.length > 0)
+      return (
+        played.every((pitches) => Math.max(...pitches) - Math.min(...pitches) <= OCTAVE) &&
+        played.some((pitches) => new Set(pitches).size < pitches.length)
+      )
+    })
+  )
+}
+
+// The passage under way as suitsBlockChords takes it: the notes it would owe
+// in block chords, by beat and hand.
+function passageBeats() {
+  const { first, last } = trainingPassage()
+  const beats = new Map()
+  for (const measure of score.allNotes.slice(first, last + 1)) {
+    for (const noteData of measure.notes) {
+      if (!owes(noteData, true)) continue
+      const at = beatStampOf(noteData, measure)
+      if (!beats.has(at)) beats.set(at, { right: [], left: [] })
+      beats.get(at)[handOfNote(noteData)].push(noteData.midiNumber)
+    }
+  }
+  return [...beats.values()].map(Object.values)
+}
+
+// Tells the page what it shows of block chords (onBlockChords): `fit`, the
+// passage under way suits them — the 🎹 button is offered on it alone, and
+// they go off on one that does not; `advised`, they are off on a drill
+// passage whose runs stalled at the bar line, where they help the hand find
+// its next position — on the steps that play it with the hands those runs
+// did, not on one taken with a hand alone; and whether they are on. Called
+// wherever the passage or the hands may have changed, before the attempt
+// there is opened, so that it is filed as played (startAttempt).
+function sayBlockChords() {
+  const fit = training.on && cursor.measureIndex < score.allNotes.length && suitsBlockChords(passageBeats())
+  if (!fit) training.blockChords = false
+  const stalled = !!reinforcement.passages[reinforcement.index]?.stalledAtBarLine
+  const asTheRuns = stepUnderway()?.hands === reinforcement.hands
+  const advised = fit && !training.blockChords && stalled && asTheRuns
+  callbacks.onBlockChords?.({ fit, advised, on: training.blockChords })
+}
+
+// The repetition under way starts over from the top of its passage, the dots
+// as they are: what block chords switched on or off do.
+function restartPassage() {
+  dropPendingBeat()
+  const { first } = trainingPassage()
+  moveTrainingCursorTo(first, { keepRepeats: true, clearFrom: first })
+}
+
+// Where block chords strike a note of `measure`: the start of its beat.
+const beatStampOf = (noteData, { measureIndex, beat }) => measureIndex + beatStartOf(noteData.timestamp - measureIndex, beat)
+
+// Where a note of `measure` is owed: at its timestamp, or in block chords at
+// the start of its beat, with the rest of the beat.
+function stampOf(noteData, measure) {
+  return inBlockChords() ? beatStampOf(noteData, measure) : noteData.timestamp
 }
 
 // Only training drills a fragment: free play or strict mode, left to from a
 // drill, owe the whole score again.
-function inFragment({ timestamp }) {
+function inFragment(noteData) {
   const { fragment } = training
-  if (!training.on || !fragment) return true
-  return timestamp >= fragment.from - POSITION_EPSILON && timestamp < fragment.until - POSITION_EPSILON
+  return !training.on || !fragment || isWithin(noteData, fragment)
 }
+
+// Whether a note falls in a fragment, { from, until } as timestamps.
+const isWithin = ({ timestamp }, { from, until }) =>
+  timestamp >= from - POSITION_EPSILON && timestamp < until - POSITION_EPSILON
 
 function nextPlayable(from) {
   return nextPlayableMeasure(score.allNotes, from, activeHands, isNoteOwed)
@@ -490,10 +890,12 @@ function resetPlaybackState() {
   cursor.systemIndex = null
   heldMidiNotes.clear()
   playedSourceMeasures.clear()
-  cursor.measureIndex = cursorMeasureFor(0)
-  attempt.open = false
-  resetReinforcementState()
+  // Ahead of the cursor, which goes to the first bar the hands play: a drill
+  // gives back the hands it was started with, and its fragment with them.
+  endReinforcement()
   resetTrainingRange()
+  moveCursor(cursorMeasureFor(0))
+  attempt.open = false
 }
 
 // Throws when the file is no score OSMD can read, for the page to say so —
@@ -557,13 +959,32 @@ function scaleTitleBlock() {
 async function renderScore({ reextract = true, rebuild = false, afterDraw = null } = {}) {
   if (!score.osmdInstance) return
   if (rebuild) score.osmdInstance.updateGraphic()
+  placeChordFingerings(score.osmdInstance.Sheet.SourceMeasures)
   scaleTitleBlock()
   score.osmdInstance.render()
   fixUpInvisibleNotes()
+  fadeHandsLeftOut()
   if (afterDraw) await afterDraw()
   // Must precede setupMeasureClickHandlers, which reads score.allNotes.
   if (reextract) extractNotesFromScore()
   setupMeasureClickHandlers()
+}
+
+// The staves of a hand left out, faded: the hand being worked stands out, and
+// the other stays there to be read. A staff is faded whole -- its notes,
+// fingerings, slurs, pedals -- since OSMD draws all of it into the staff's
+// group, and that group is reached through a measure on it. A middle staff
+// holds both hands (handOfStaff) and stays as it is.
+function fadeHandsLeftOut() {
+  const { Sheet, graphic } = score.osmdInstance ?? {}
+  if (!graphic) return
+  for (const system of graphic.musicPages.flatMap((page) => page.MusicSystems)) {
+    for (const line of system.StaffLines) {
+      const hand = handOfStaff(Sheet.Staves.indexOf(line.ParentStaff), isInnerStaff(line.ParentStaff))
+      const leftOut = hand !== null && !activeHands[hand]
+      line.Measures[0]?.getSVGGElement()?.closest('.osmd-staffline')?.classList.toggle('pt-hand-left-out', leftOut)
+    }
+  }
 }
 
 // An invisible notehead still captures clicks. OSMD renders a note the score hides with
@@ -574,10 +995,6 @@ async function renderScore({ reextract = true, rebuild = false, afterDraw = null
 // movement. We skip these notes during extraction, so they have no fingering entry and a click on
 // them silently does nothing. Clearing the attribute on the group and its tagged descendants lets
 // the click fall through to the visible note below.
-//
-// A note hidden only because another voice writes the same pitch at the same time — how MuseScore
-// asks for one head to serve both voices — shares the visible note's head since OSMD 2.2.0
-// (#1732), so the colouring of that head already shows both.
 function fixUpInvisibleNotes() {
   for (const measure of score.osmdInstance.Sheet.SourceMeasures) {
     for (const container of measure.verticalSourceStaffEntryContainers || []) {
@@ -600,8 +1017,17 @@ function fixUpInvisibleNotes() {
 // the page carried on without a score, and only reached its error card
 // through the TypeError that the missing sheet caused further down.
 async function renderMusicXML(xmlContent) {
-  const scoreContainer = document.getElementById('score')
-  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(scoreContainer, {
+  const osmd = await loadSheet(document.getElementById('score'), xmlContent)
+  score.osmdInstance = osmd
+  window.osmdInstance = osmd
+  score.justLoaded = true
+}
+
+// A sheet read into an OSMD of its own the way the page reads its score, into
+// `container`, `options` added to the page's: the score itself, and the
+// extracts of the About window (scoreExcerpt.js).
+export async function loadSheet(container, xml, options = {}) {
+  const osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay(container, {
     drawPartNames: false,
     // OSMD's autoResize re-renders behind our back, and the fresh SVG carries
     // none of the played/active notehead classes — so any window resize
@@ -609,13 +1035,12 @@ async function renderMusicXML(xmlContent) {
     // pointing at detached nodes). We drive the re-layout ourselves instead,
     // see handleViewportResize() in app.js.
     autoResize: false,
+    ...options,
   })
-  osmd.rules.MetronomeMarkYShift = -2.8;
-  await osmd.load(xmlContent)
+  osmd.rules.MetronomeMarkYShift = -2.8
+  await osmd.load(xml)
   stripPlaybackTempoMarks(osmd.Sheet.SourceMeasures)
-  score.osmdInstance = osmd
-  window.osmdInstance = osmd
-  score.justLoaded = true
+  return osmd
 }
 
 // Rebuilds the note model from the sheet OSMD holds — for a score just loaded,
@@ -634,6 +1059,7 @@ function extractNotesFromScore() {
 
   const result = extractNotes(score.osmdInstance)
   score.allNotes = result.allNotes
+  applyTempi()
   score.legacyKeyMap = result.legacyKeyMap
   if (outgoingNotes) {
     carryOverNoteStates(outgoingNotes, score.allNotes)
@@ -664,23 +1090,24 @@ function extractNotesFromScore() {
 function resetMeasureProgress({ keepRepeats = false, keepRepetition = false, notesCleared = false } = {}) {
   if (cursor.measureIndex >= score.allNotes.length) return
 
-  const measureData = score.allNotes[cursor.measureIndex]
-  if (!measureData) return
-
   if (!notesCleared) resetNotesFromIndex(cursor.measureIndex, cursor.measureIndex)
+  // A traversal running on into a bar finds a verdict there only if it has been
+  // through it already, on the way round a repeat.
+  if (keepRepetition) clearVerdictMarks(score.allNotes[cursor.measureIndex].notes)
 
   if (!keepRepeats) training.banked = 0
   if (!keepRepetition) startRepetition()
 
-  startAttempt(measureData)
+  sayBlockChords()
+  attempt.open = false
 }
 
 // Opens the journal's attempt at a measure (onMeasureStarted): `partial` when
-// a fragment leaves out notes of it the hands would otherwise owe, so that it
-// says nothing of the bar as a whole.
+// a fragment leaves out notes of it the hands would otherwise owe, or when it
+// is played in block chords, so that it says nothing of the bar as written.
 function startAttempt(measureData) {
   attempt.open = true
-  const partial = measureData.notes.some((n) => isNoteActiveForHandsShared(n, activeHands) && !inFragment(n))
+  const partial = inBlockChords() || measureData.notes.some((n) => isNoteActiveForHandsShared(n, activeHands) && !inFragment(n))
   callbacks.onMeasureStarted?.(measureData.sourceMeasureIndex, atScoreStart(), { partial })
 }
 
@@ -690,6 +1117,7 @@ function resetSourceMeasureVisualState(sourceMeasureIndex) {
   for (const measureData of score.allNotes) {
     if (measureData.sourceMeasureIndex !== sourceMeasureIndex) continue
     for (const noteData of measureData.notes) clearMarks(noteData)
+    clearVerdictMarks(measureData.notes)
   }
 }
 
@@ -720,6 +1148,7 @@ function updateMeasureCursor() {
 
   const measured = measureNoteBounds(cursor.measureIndex)
   if (measured) createRepeatIndicators(measured)
+  sayPassage()
 }
 
 // The dots are centred over the measure's noteheads, hanging
@@ -747,7 +1176,7 @@ function measureNoteBounds(measureIndex) {
   const notes = score.allNotes[measureIndex]?.notes.filter(inFragment)
   if (!notes?.length) return null
 
-  const drawn = notesBySystem(notes)[0]
+  const [drawn] = notesBySystem(notes).values()
   const noteElements = drawn.map((n) => svgNote(n.note))
   const svg = noteElements[0]?.ownerSVGElement
   if (!svg) return null
@@ -829,6 +1258,21 @@ function updateRepeatIndicators() {
   for (let i = 0; i < indicators.length; i++) {
     indicators[i].className.baseVal = repeatIndicatorClass(i, training.banked, training.clean)
   }
+  sayPassage()
+}
+
+// The passage and its dots as the band shows them too: the score's scroll
+// away with their bar.
+function sayPassage() {
+  if (!training.on) return callbacks.onPassage?.(null)
+  const { first, last } = trainingPassage()
+  callbacks.onPassage?.({
+    from: score.allNotes[first]?.sourceMeasureIndex,
+    to: score.allNotes[last]?.sourceMeasureIndex,
+    banked: training.banked,
+    clean: training.clean,
+    target: targetRepeatCount,
+  })
 }
 
 function getBoundingBoxesForNotes(noteElements) {
@@ -852,7 +1296,7 @@ function getBoundingBoxesForNotes(noteElements) {
 // right hand sits out can still be clicked on its treble staff.
 function staffLineBoxes(sourceMeasure) {
   const boxes = []
-  for (const graphicalMeasure of score.osmdInstance.graphic.MeasureList[sourceMeasure.measureListIndex] || []) {
+  for (const graphicalMeasure of graphicalMeasuresOf(sourceMeasure)) {
     const stave = graphicalMeasure?.stave
     if (!stave) continue
     for (const line of [0, stave.getNumLines() - 1]) {
@@ -860,6 +1304,17 @@ function staffLineBoxes(sourceMeasure) {
     }
   }
   return boxes
+}
+
+// One of OSMD's SourceMeasures as drawn, a GraphicalMeasure per staff.
+function graphicalMeasuresOf(sourceMeasure) {
+  return score.osmdInstance.graphic.MeasureList[sourceMeasure.measureListIndex] ?? []
+}
+
+// The SourceMeasures these notes lie in: two for a bar split across a system
+// break (barCounter in fingeringKeys.js).
+function sourceMeasuresOf(notes) {
+  return [...new Set(notes.map((n) => n.note?.SourceMeasure).filter(Boolean))]
 }
 
 function calculateCombinedBounds(boxes) {
@@ -912,6 +1367,13 @@ function clearMeasureClasses(...classes) {
   }
 }
 
+// The bar under the cursor, wherever it moves and after a redraw: the page says
+// when it shows (currentBarShown in app.js).
+function markCurrentMeasure() {
+  clearMeasureClasses('current')
+  markMeasure(cursor.measureIndex, 'current')
+}
+
 // The fragment drilled, shaded over the notes it owes in the bars `first` to
 // `last`: a band per bar and system, as tall as the bar's rect there and as
 // wide as those noteheads reach. Drawn beside the bar's rect, and let through
@@ -922,7 +1384,7 @@ function paintFragment(first, last) {
   for (let i = first; i <= last; i++) {
     const owed = score.allNotes[i]?.notes.filter(isNoteOwed) ?? []
     if (owed.length === 0) continue
-    for (const group of notesBySystem(owed)) {
+    for (const group of notesBySystem(owed).values()) {
       const boxes = getBoundingBoxesForNotes(group.map((n) => svgNote(n.note)))
       if (boxes.length === 0) continue
       const { minX, maxX } = calculateCombinedBounds(boxes)
@@ -948,17 +1410,11 @@ function paintMeasureRange(className, from, to) {
   for (let i = from; i <= to; i++) markMeasure(i, className)
 }
 
-// A bar's notes, one array per system it is drawn on, in order: a single one,
-// but for a bar the file splits across two systems (see barCounter in
+// A bar's notes by the system they are drawn on, in order: a single one, but
+// for a bar the file splits across two systems (see barCounter in
 // fingeringKeys.js).
 function notesBySystem(notes) {
-  const groups = new Map()
-  for (const noteData of notes) {
-    const system = graphicalMeasureForNote(noteData.note).parentMusicSystem
-    if (!groups.has(system)) groups.set(system, [])
-    groups.get(system).push(noteData)
-  }
-  return [...groups.values()]
+  return Map.groupBy(notes, (noteData) => graphicalMeasureForNote(noteData.note).parentMusicSystem)
 }
 
 // An SVG rect of class `className` over { x, y, width, height }.
@@ -999,12 +1455,15 @@ function setupMeasureClickHandlers() {
     }
   }
 
-  const rectsBySvg = new Map()
-
+  // A rect per bar and system it is drawn on, measured first: the bars of a
+  // system are then given the same height, the tallest's — one reaching down
+  // to its ledger lines stood lower than its neighbour, and a passage shaded
+  // across them came out as boxes of uneven height (feedback bddda4e0).
+  const parts = []
   for (const measureIndex of firstPassMeasureIndexes(score.allNotes)) {
     const measureData = score.allNotes[measureIndex]
-    const rects = []
-    for (const notes of notesBySystem(measureData.notes)) {
+    measureClickRectangles.set(measureData.sourceMeasureIndex, [])
+    for (const [system, notes] of notesBySystem(measureData.notes)) {
       const noteElements = notes.map((n) => svgNote(n.note))
       const noteBoxes = getBoundingBoxesForNotes(noteElements)
       if (noteBoxes.length === 0) continue
@@ -1017,17 +1476,24 @@ function setupMeasureClickHandlers() {
       // low ledger-line notes below the bass staff) and the outer staff
       // lines of every staff of the measure.
       const hBounds = calculateCombinedBounds(noteBoxes)
-      const sourceMeasures = new Set(notes.map((n) => n.note.SourceMeasure))
-      const staffLines = [...sourceMeasures].flatMap(staffLineBoxes)
+      const staffLines = sourceMeasuresOf(notes).flatMap(staffLineBoxes)
       const vBounds = calculateCombinedBounds([...noteBoxes, ...staffLines])
       const bounds = { minX: hBounds.minX, maxX: hBounds.maxX, minY: vBounds.minY, maxY: vBounds.maxY }
-      const rect = createMeasureRectangle(bounds, measureIndex)
-
-      if (!rectsBySvg.has(svg)) rectsBySvg.set(svg, [])
-      rectsBySvg.get(svg).push(rect)
-      rects.push(rect)
+      parts.push({ measureData, measureIndex, system, svg, bounds })
     }
-    measureClickRectangles.set(measureData.sourceMeasureIndex, rects)
+  }
+  for (const onSystem of Map.groupBy(parts, (part) => part.system).values()) {
+    const minY = Math.min(...onSystem.map((part) => part.bounds.minY))
+    const maxY = Math.max(...onSystem.map((part) => part.bounds.maxY))
+    for (const { bounds } of onSystem) Object.assign(bounds, { minY, maxY })
+  }
+
+  const rectsBySvg = new Map()
+  for (const { measureData, measureIndex, svg, bounds } of parts) {
+    const rect = createMeasureRectangle(bounds, measureIndex)
+    if (!rectsBySvg.has(svg)) rectsBySvg.set(svg, [])
+    rectsBySvg.get(svg).push(rect)
+    measureClickRectangles.get(measureData.sourceMeasureIndex).push(rect)
   }
 
   for (const [svg, rects] of rectsBySvg) {
@@ -1036,6 +1502,7 @@ function setupMeasureClickHandlers() {
     rects.forEach((rect) => group.appendChild(rect))
     svg.insertBefore(group, svg.firstChild)
   }
+  markCurrentMeasure()
 }
 
 function removeMeasureClickHandlers() {
@@ -1043,11 +1510,13 @@ function removeMeasureClickHandlers() {
   measureClickRectangles.clear()
 }
 
-function jumpToMeasure(measureIndex) {
+// `clearTo` bounds what is cleared ahead of the measure, the rest of the score
+// by default.
+function jumpToMeasure(measureIndex, clearTo) {
   if (measureIndex < 0 || measureIndex >= score.allNotes.length) return
   dropPendingBeat()
-  cursor.measureIndex = cursorMeasureFor(measureIndex)
-  resetNotesFromIndex(measureIndex)
+  moveCursor(cursorMeasureFor(measureIndex))
+  resetNotesFromIndex(measureIndex, clearTo)
   resetMeasureProgress()
   updateMeasureCursor()
   updateRepeatIndicators()
@@ -1064,7 +1533,12 @@ function jumpToMeasure(measureIndex) {
   }
 }
 
-function scrollToMeasure(measureIndex) {
+// Past the band a mode switch has just asked for, which x-show reveals on the
+// next frame: the height it adds to the sticky bars makes the browser correct
+// the scroll position (scroll anchoring), and in WebKit that stops a smooth
+// scroll under way, well short of the measure.
+async function scrollToMeasure(measureIndex) {
+  await nextPaint()
   const [rect] = measureRects(measureIndex)
   if (!rect) return
 
@@ -1124,15 +1598,16 @@ function pendingNotes() {
   return score.allNotes[cursor.measureIndex]?.notes.filter((n) => isNoteOwed(n) && !n.played) ?? []
 }
 
-// The notes at the earliest of these timestamps, keyed by where they sit so a
-// caller can tell one wait from the next.
+// The notes owed at the earliest of the times these are (stampOf), keyed by
+// where they sit so a caller can tell one wait from the next.
 function firstGroupOf(notes) {
   if (notes.length === 0) return null
-  const timestamp = Math.min(...notes.map((n) => n.timestamp))
+  const measure = score.allNotes[cursor.measureIndex]
+  const timestamp = Math.min(...notes.map((n) => stampOf(n, measure)))
   return {
     key: `${cursor.measureIndex}:${timestamp}`,
     timestamp,
-    notes: notes.filter((n) => n.timestamp === timestamp),
+    notes: notes.filter((n) => stampOf(n, measure) === timestamp),
   }
 }
 
@@ -1186,7 +1661,8 @@ function activateNote(midiNote) {
     if (!expectedNote) return null
   }
 
-  const chord = activeNotes.filter((n) => n.timestamp === expectedNote.timestamp)
+  const owedAt = stampOf(expectedNote, measureData)
+  const chord = activeNotes.filter((n) => stampOf(n, measureData) === owedAt)
   const pressed = chord.filter((n) => awaitsKey(n) && n.midiNumber === midiNote)
   const { measureIndex } = measureData
   if (pressed.length === 0) {
@@ -1195,8 +1671,9 @@ function activateNote(midiNote) {
     // past the trill's end.
     const at = lastValidatedTimestamp(activeNotes, expectedNote.timestamp)
     if (isTrillStillSounding(activeNotes, midiNote, at)) return null
-    handleWrongNote(measureData, expectedNote, midiNote)
-    return { noteData: expectedNote, measureIndex, wrong: true }
+    const missed = nearestTo(chord.filter(awaitsKey), midiNote)
+    handleWrongNote(measureData, missed, midiNote)
+    return { noteData: missed, measureIndex, wrong: true }
   }
 
   holdDown(pressed)
@@ -1212,6 +1689,14 @@ function activateNote(midiNote) {
   }
   return { noteData: pressed[0], measureIndex, wrong: false }
 }
+
+// The note a wrong key was meant for, among those still awaited where it
+// fell: the nearest in pitch. With a note owed by each hand at once — every
+// semiquaver of the C minor prelude — the first of them was the right hand's
+// each time, and a slip of the left was held against the right: on the sheet,
+// in the note log, and in what a drill makes of it (ladder.js).
+const nearestTo = (notes, midiNote) =>
+  notes.reduce((nearest, n) => (Math.abs(n.midiNumber - midiNote) < Math.abs(nearest.midiNumber - midiNote) ? n : nearest))
 
 // A trill owed next — its sentinel, isTrillEnd — takes either of its two
 // pitches, in any order and any number, until the note after it is played.
@@ -1261,22 +1746,99 @@ function runUnderway() {
 // discover at the bar line that it won't fill. The journal counts it, and the
 // note that was owed flashes.
 function handleWrongNote(measureData, expectedNote, midiNote) {
+  // A repetition can open on a wrong key as well as on a right one.
+  if (!steadiness.underway) callbacks.onAttemptStarted?.()
   spoilRepetition()
   steadiness.fault()
   fumbled.add(expectedNote)
+  repetition.faults.push({ kind: 'wrong', bar: measureData.sourceMeasureIndex, hand: handOfNote(expectedNote) })
   // A wrong note can be the first thing played in a measure, but not the
   // first of a run: with no attempt open the journal has nothing to count it in.
   if (!attempt.open && runUnderway()) startAttempt(measureData)
   callbacks.onWrongNote?.(midiNote)
   flashWrongNote(expectedNote)
+  // Looked for before any right note, the blank runs from the first key tried.
+  if (byHeart.on && byHeart.blank === null) startBlank()
 }
 
-// A repetition about to be played, or a run: its dot unspoiled, its pace not
-// yet measured.
+// By heart on or off: the notes masked or not, nothing peeked at.
+function setByHeart(on) {
+  byHeart.on = on
+  document.getElementById('score')?.classList.toggle(BY_HEART, on)
+  forgetBlank()
+  forgetPeek()
+}
+
+// The bar under the cursor shown again (byHeart).
+function peek() {
+  const measureData = measureUnderCursor()
+  if (!byHeart.on || !measureData || byHeart.peeked === cursor.measureIndex) return
+  byHeart.peeked = cursor.measureIndex
+  paintPeek()
+  spoilRepetition()
+  repetition.faults.push({ kind: 'peek', bar: measureData.sourceMeasureIndex })
+  callbacks.onPeek?.(cursor.measureIndex)
+}
+
+// Shows the bar peeked at: its group on every staff, of both halves of a bar
+// split across a system break. Again after a redraw, which makes new ones
+// (repaintNoteMarks).
+function paintPeek() {
+  const measureData = score.allNotes[byHeart.peeked]
+  if (!measureData) return
+  for (const graphicalMeasure of sourceMeasuresOf(measureData.notes).flatMap(graphicalMeasuresOf)) {
+    graphicalMeasure?.getSVGGElement?.()?.classList.add(PEEKED)
+  }
+}
+
+// The blank that follows the attack just played at `position` in its bar, by
+// heart: the bar the cursor is then on is peeked at once BLANK_MS have gone by
+// past when the next note was due — the rest of this note's value at the pace
+// held, which is not known before the second attack.
+function watchForBlank(measureData, position) {
+  if (!byHeart.on) return
+  const next = firstGroupOf(pendingNotes())?.timestamp ?? measureData.measureIndex + measureData.duration
+  const due = Math.max(0, next - measureData.measureIndex - position)
+  startBlank(due * (steadiness.meanPace ?? 0))
+}
+
+function startBlank(dueMs = 0) {
+  forgetBlank()
+  byHeart.blank = setTimeout(() => {
+    byHeart.blank = null
+    if (callbacks.askingForNotes?.() ?? true) peek()
+  }, BLANK_MS + dueMs)
+}
+
+function forgetBlank() {
+  clearTimeout(byHeart.blank)
+  byHeart.blank = null
+}
+
+// The peek at the bar under the cursor let go, the cursor leaving it or the
+// repetition starting over. Not the blank under way, which runs from the last
+// note played to the next one due, in this bar or the one after.
+function forgetPeek() {
+  if (byHeart.peeked === null) return
+  byHeart.peeked = null
+  for (const group of document.querySelectorAll(`#score .${PEEKED}`)) group.classList.remove(PEEKED)
+}
+
+// The cursor onto bar `to`, leaving behind the peek at the last.
+function moveCursor(to) {
+  if (to !== cursor.measureIndex) forgetPeek()
+  cursor.measureIndex = to
+  markCurrentMeasure()
+}
+
+// A repetition about to be played, or a run: its dot unspoiled.
 function startRepetition() {
   training.clean = true
   steadiness.discard()
   fumbled.clear()
+  repetition.faults = []
+  forgetBlank()
+  forgetPeek()
 }
 
 // In training, the repetition under way can no longer fill its dot. Only the
@@ -1287,8 +1849,10 @@ function spoilRepetition() {
   updateRepeatIndicators()
 }
 
-// The notes a key answers light up as held: pressed, but not played until the
-// rest of their chord is down.
+// The notes a key answers are held: pressed, but not played until the rest of
+// their chord is down. They light up as held only once they have waited a
+// moment (styles.css), or the hands landing a few milliseconds apart would
+// flash one at every beat they share.
 function holdDown(notes) {
   for (const noteData of notes) {
     // Drop any flash still running: the note the player owed has just arrived,
@@ -1325,9 +1889,7 @@ function cascadeHeldTieValidations() {
     const next = expectedGroup()
     if (!next) return
 
-    const group = measureData.notes.filter(
-      (n) => isNoteOwed(n) && n.timestamp === next.timestamp,
-    )
+    const group = measureData.notes.filter((n) => isNoteOwed(n) && stampOf(n, measureData) === next.timestamp)
     // Only auto-advance when every note is already held by a tie - otherwise the
     // player still owes a fresh keypress for this group.
     if (!group.every((n) => n.played || isHeldByTie(n, group, heldMidiNotes))) return
@@ -1371,26 +1933,42 @@ function scrollToNextMeasureIfNeeded(nextIndex) {
   // carries its dots under the sticky bars, with nothing else to bring them back.
   const dotsTop = repeatIndicatorsTopY(nextIndex)
   const dotsHidden = dotsTop !== null && isUnderStickyBars(dotsTop)
+  if (dotsHidden || (systemChanged && !passageStaysPut(training.start, training.end))) scrollToMeasure(nextIndex)
+  if (systemChanged || dotsHidden) cursor.systemIndex = nextSystemIndex
+}
 
-  if (systemChanged || dotsHidden) {
-    scrollToMeasure(nextIndex)
-    cursor.systemIndex = nextSystemIndex
+// Whether the page is left where it is as the passage from `first` to `last`
+// moves on to another system: when it is played again and again — it has an
+// end — and all of it is on screen. One across two systems that both fit went
+// up and down with every repetition (feedback 029831ab). All of its bars, not
+// the one being moved onto: a passage on three systems, two of them fitting,
+// then held the page on the first while the second was played, the third cut
+// off below with nothing to read ahead in (feedback 811f413a). One that does
+// not fit is followed a system at a time, as free play is.
+function passageStaysPut(first, last) {
+  if (last == null) return false
+  for (let index = first; index <= last; index++) {
+    for (const rect of measureRects(index)) {
+      const { top, bottom } = rect.getBoundingClientRect()
+      if (!isInFullView(top, bottom)) return false
+    }
   }
+  return true
 }
 
 // Moves the training cursor onto `to` and opens the measure there. What the
 // passage lit is wiped first, from `clearFrom` to wherever the cursor had got
 // to — a step further into a passage passes no `clearFrom` and leaves the
 // measures behind it lit, the way free mode does. The cursor lands before the
-// reset, so the attempt the journal opens is against the measure about to be
-// played rather than the one just finished.
+// reset, which works on the measure under it: the one about to be played
+// rather than the one just finished.
 function moveTrainingCursorTo(to, { keepRepeats = false, clearFrom = null } = {}) {
   // The range always reaches `to`, so the landing measure is cleared here.
   const cleared = clearFrom != null
   if (cleared) resetNotesFromIndex(clearFrom, Math.max(cursor.measureIndex, to))
   scrollToNextMeasureIfNeeded(to)
   const moved = to !== cursor.measureIndex
-  cursor.measureIndex = to
+  moveCursor(to)
   // Wiping the passage and starting the traversal's verdict over are the same
   // decision: what clears the sheet clears the verdict with it.
   resetMeasureProgress({ keepRepeats, keepRepetition: !cleared, notesCleared: cleared })
@@ -1403,27 +1981,37 @@ function moveTrainingCursorTo(to, { keepRepeats = false, clearFrom = null } = {}
 }
 
 // A measure of the passage is over: bank it or move on, per trainingStep.
-function advanceTraining(next) {
+// `goesOn` says the traversal runs on into `next` (runsOn).
+function advanceTraining(next, goesOn) {
+  // Said before the ladder hears of it, which may say what it calls for next.
+  if (!goesOn) callbacks.onAttemptJudged?.({ clean: training.clean, faults: repetition.faults })
   const passage = trainingPassage()
+  // A repetition in block chords fills no dot and climbs nothing
+  // (inBlockChords). A drill's fills one as it passes the last step of the
+  // turn (climbTheLadder), any other as it comes out clean.
+  const asWritten = !inBlockChords()
+  const climbs = reinforcement.on && asWritten && !goesOn
   const { action, to, banked } = trainingStep({
     next,
     ...passage,
     banked: training.banked,
     target: targetRepeatCount,
-    clean: training.clean,
+    clean: climbs ? climbTheLadder({ clean: training.clean, faults: repetition.faults }) : training.clean && asWritten,
     measureCount: score.allNotes.length,
   })
   // Set before the pause below, so the dot that has just been earned fills
   // where the player can see it rather than after the score has moved on.
+  const earned = banked > training.banked
   training.banked = banked
   updateRepeatIndicators()
+  if (action !== 'step') spendFirstTry(earned, asWritten)
 
   if (action === 'scoreDone') {
     callbacks.onTrainingComplete?.()
     backToTheTopAfterTheBeat()
     return
   }
-  if (action === 'passageDone' && reinforcement.on) return nextReinforcementPassage()
+  if (reinforcement.on && earned && passTheTurn()) return
   if (action === 'passageDone') callbacks.onTrainingComplete?.()
 
   // A step further into the passage leaves the measures behind it lit and the
@@ -1433,13 +2021,16 @@ function advanceTraining(next) {
   // passage played at speed. A finished traversal holds the sheet a beat, so
   // the dot can be seen, then starts the passage over from a dark sheet; only
   // a passage that is done rather than merely spoiled empties the dots.
+  // A drill whose step now under way is played with other hands sets its
+  // passage up again under them.
   if (action === 'step') moveTrainingCursorTo(to, { keepRepeats: true })
+  else if (reinforcement.on && stepUnderway().hands !== handsKey(activeHands)) afterTheBeat(startStep)
   else afterTheBeat(() => moveTrainingCursorTo(to, { keepRepeats: action === 'restart', clearFrom: passage.first }))
 }
 
 // Free play walks on down the score, a measure at a time, and a run that
-// reaches its end is over.
-function advanceFreePlay(measureData, next, goesOn) {
+// reaches its end is over: `pace` is the one it held (playthroughOf).
+function advanceFreePlay(measureData, next, goesOn, pace) {
   playedSourceMeasures.add(measureData.sourceMeasureIndex)
 
   if (goesOn) {
@@ -1448,7 +2039,7 @@ function advanceFreePlay(measureData, next, goesOn) {
     for (const sourceMeasureIndex of toReset) resetSourceMeasureVisualState(sourceMeasureIndex)
     // Scroll to the next measure before moving onto it
     scrollToNextMeasureIfNeeded(next)
-    cursor.measureIndex = next
+    moveCursor(next)
     // The next measure's attempt opens with the first thing played in it.
     attempt.open = false
     return
@@ -1459,7 +2050,7 @@ function advanceFreePlay(measureData, next, goesOn) {
   // still adds up after the hand toggles moved mid-way through it.
   const owed = score.allNotes.filter((m) => m.notes.some(isNoteOwed))
   if (owed.every((m) => playedSourceMeasures.has(m.sourceMeasureIndex))) {
-    callbacks.onScoreCompleted?.(cursor.measureIndex)
+    callbacks.onScoreCompleted?.({ pace })
   }
   backToTheTopAfterTheBeat()
 }
@@ -1482,19 +2073,23 @@ function handleNoteValidated(measureData, group, { struck = true } = {}) {
 
   if (!measureData.notes.filter(isNoteOwed).every((n) => n.played)) return
 
+  for (const noteData of fumbled) setMark(noteData, FUMBLED, true)
+  fumbled.clear()
   const next = nextPlayable(cursor.measureIndex + 1)
   const goesOn = runsOn(next)
   // What a finished traversal left pending is judged before the journal files
   // the measure and the mode reads the verdict to bank its dot.
+  // Its pace is read first: closing it starts the count over.
+  const pace = steadiness.meanPace
   if (!goesOn) {
     applySteadiness(steadiness.close())
-    for (const noteData of fumbled) setMark(noteData, FUMBLED, true)
-    fumbled.clear()
+    forgetBlank()
   }
-  callbacks.onMeasureCompleted?.()
+  // By heart, whether it had to be shown, which the cursor is still on.
+  callbacks.onMeasureCompleted?.({ peeked: byHeart.peeked === cursor.measureIndex })
 
-  if (!training.on) advanceFreePlay(measureData, next, goesOn)
-  else advanceTraining(next)
+  if (!training.on) advanceFreePlay(measureData, next, goesOn, pace)
+  else advanceTraining(next, goesOn)
 }
 
 // Whether the traversal under way runs on past the measure just finished,
@@ -1509,32 +2104,58 @@ function runsOn(next) {
 // Hands the attack just completed to the steadiness count, and acts on what
 // that judged.
 function registerAttack(measureData, group) {
-  if (!steadiness.underway) clearVerdictMarks()
-  const [{ timestamp, note }] = group
+  if (!steadiness.underway) {
+    clearVerdictMarks()
+    callbacks.onAttemptStarted?.()
+  }
+  const [first] = group
+  const position = stampOf(first, measureData) - measureData.measureIndex
   const verdicts = steadiness.attack({
     at: performance.now(),
     measure: measureData.measureIndex,
-    position: timestamp - measureData.measureIndex,
+    position,
     measureDuration: measureData.duration,
-    tempo: note?.SourceMeasure?.TempoInBPM,
+    tempo: first.note?.SourceMeasure?.TempoInBPM,
     decorative: group.some(isOrnamentOrGrace),
     fermata: group.some((n) => n.fermata),
-    ref: { notes: group, sourceMeasureIndex: measureData.sourceMeasureIndex },
+    ref: {
+      notes: group,
+      cursorAt: cursor.measureIndex,
+      sourceMeasureIndex: measureData.sourceMeasureIndex,
+      // The beat the attack falls in, counted from 1 as the player counts it.
+      beat: beatIndex(measureData.barOffset + position, measureData.beat) + 1,
+    },
   })
   applySteadiness(verdicts)
+  watchForBlank(measureData, position)
 }
 
 // A hole marks the notes that came late — the ones struck, not a tie held
 // through it — and, in training, spoils the repetition the way a wrong note
 // does. Joins and holes go to the journal.
 function applySteadiness(verdicts) {
-  for (const { ref, ratio, hole, entry, joined } of verdicts) {
+  for (const { ref, ratio, hole, entry, joined, ms } of verdicts) {
     if (hole) {
-      for (const noteData of ref.notes) if (!noteData.isTieContinuation) setMark(noteData, LATE, true)
+      if (!repeatedSince(ref)) {
+        for (const noteData of ref.notes) if (!noteData.isTieContinuation) setMark(noteData, LATE, true)
+      }
       spoilRepetition()
+      repetition.faults.push({ kind: 'hole', bar: ref.sourceMeasureIndex, beat: ref.beat, lostMs: excess({ ms, ratio }) })
     }
     if (hole || entry) callbacks.onIntervalJudged?.({ sourceMeasureIndex: ref.sourceMeasureIndex, ratio, hole, entry, joined })
   }
+}
+
+// Whether a repeat has cleared the bar of `ref` since it was played, by the rule
+// that clears the sheet. The first intervals of a pace are judged together
+// (steadiness.js), so a hole can be told after that: marked then, on the head
+// the next pass shares, it would speak of a pass the player has left.
+function repeatedSince({ cursorAt, sourceMeasureIndex }) {
+  const played = new Set([sourceMeasureIndex])
+  for (let i = cursorAt; i < cursor.measureIndex; i++) {
+    if (sourceMeasuresToResetOnEntry(score.allNotes, i, i + 1, played).size > 0) return true
+  }
+  return false
 }
 
 function svgNote(note) {
@@ -1566,11 +2187,12 @@ function clearMarks(noteData) {
   for (const cls of TRAVERSAL_MARKS) setMark(noteData, cls, false, notehead)
 }
 
-function clearVerdictMarks() {
-  for (const [key, marks] of noteMarks) {
-    const noteData = score.noteDataByKey.get(key)
-    if (!noteData) continue
-    for (const cls of VERDICT_MARKS) if (marks.has(cls)) setMark(noteData, cls, false)
+// Off the whole score unless given the notes. Only a note that carries a mark
+// costs a look at the sheet: a step into a bar passes here, mid-phrase.
+function clearVerdictMarks(notes = score.noteDataByKey.values()) {
+  for (const noteData of notes) {
+    const marks = noteMarks.get(noteData.fingeringKey)
+    for (const cls of VERDICT_MARKS) if (marks?.has(cls)) setMark(noteData, cls, false)
   }
 }
 
@@ -1580,6 +2202,7 @@ function repaintNoteMarks() {
     const noteData = score.noteDataByKey.get(key)
     if (noteData) svgNotehead(noteData)?.classList.add(...marks)
   }
+  paintPeek()
 }
 
 // Navigate up the OSMD hierarchy: note → parentVoiceEntry → parentStaffEntry → parentMeasure.

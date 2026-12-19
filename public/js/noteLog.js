@@ -16,17 +16,46 @@
 //         d  a key down the score took: the note `n` of playback bar `b`
 //         w  a wrong key: `n` is the note that was owed, in bar `b`
 //         x  a key down nothing took or judged — between two bars, under a
-//            trill, or in strict mode, whose own engine judges it
+//            trill — or that strict mode let through: a grace note, a key
+//            past the run's end, more of an ornament already charged
+//         D  a key down strict mode took in tempo: the note `n` of playback
+//            bar `b`, `o` ms from the note's beat. Every key of an ornament,
+//            with the verdict its first earned
+//         E  the same, off tempo early; L  off tempo late
+//         W  a wrong key in strict mode: `n` the note it was put against, `o`
+//            ms from that note's beat — or with none due, a key in a rest,
+//            `n` -1 and `b` the bar it fell in, if any
+//         M  a note strict mode asked for and was not given, `p` its pitch:
+//            written as its last chance to be played went by, `o` ms after
+//            its beat
 //         u  a key up
 //         p  the sustain pedal, `p` holding its value
 //         h  the hands ticked, `p` holding 1 for the right, 2 for the left, 3
 //            for both: at the head of every segment, and whenever they change.
 //            A log from before it was written was played with both
-//   p   the MIDI note (or the pedal's value, or the hands ticked)
+//         c  block chords, plaqué (musicxml.js), `p` 1 on and 0 off:
+//            whenever they change, and after the `h` at the head of a segment
+//            while they are on
+//         y  by heart, the notes masked (musicxml.js), `p` 1 on and 0 off:
+//            written as block chords are
+//         k  a peek: by heart, the playback bar `b` shown again
+//   p   the MIDI note (or the pedal's value, the hands ticked, block chords,
+//       by heart)
 //   v   the velocity, 0 for a key up and the pedal
 //   n   an index into `keys`, the notes' fingering keys (fingeringKeys.js),
 //       or -1
 //   b   the playback index of the bar (noteExtraction.js), or -1
+//   o   for a D, E, L, W or M, ms from the beat of the note `n` to the
+//       event, negative ahead of it — so that the event's time less `o` is
+//       when the click asked for the note; 0 for any other event, and for an
+//       M written before it had one. Only in a segment that has one of those
+//
+// Strict mode has codes of its own, in capitals, because its keys answer to
+// the click rather than to a cursor that waits: read as free play's `d` and
+// `w`, a run to the click would look as steady as the click itself to
+// whatever reads the log for hesitations (noteLogAnalysis.js), which
+// reinforcement ranks what it offers by. It judges such a run by the click
+// instead.
 //
 // The session itself says the score and the mode. A segment's id is its
 // session's, then its number in it (`<session id>:<n>`), and a session's id
@@ -39,6 +68,7 @@
 import { recordError } from './errorLog.js'
 import { scopedKey } from './profiles.js'
 import { recentSessions } from './reinforcement.js'
+import { STRICT_CODES } from './noteLogAnalysis.js'
 
 export const SEGMENT_EVENTS = 500
 export const RETENTION_DAYS = 60
@@ -57,10 +87,6 @@ export const PENDING_NOTE_LOG_KEY = scopedKey('arabesque:pending-note-log')
 // The session a segment id belongs to.
 export const sessionOfSegment = (id) => id.slice(0, id.lastIndexOf(':'))
 
-// When the note log shipped (#479): a session started before has none, here
-// or on the server, and is not asked for. Moot once it is RETENTION_DAYS old,
-// in December 2026, and to go then.
-export const NOTE_LOG_SINCE = Date.parse('2026-10-17T13:00:00Z')
 const DAY_MS = 24 * 60 * 60 * 1000
 
 // The sessions of a score whose note logs are kept at hand and read back
@@ -80,7 +106,7 @@ export async function keepScoreNoteLogs({ storage, sessions, pull }) {
   const held = new Set((await storage.getHeldNoteLogIds()).map(sessionOfSegment))
   const left = sessions.filter((s) => s.endedAt && !window.has(s) && held.has(s.id)).map((s) => s.id)
   if (left.length > 0) await storage.deleteKeptNoteLogsOfSessions(left)
-  const since = Math.max(NOTE_LOG_SINCE, Date.now() - RETENTION_DAYS * DAY_MS)
+  const since = Date.now() - RETENTION_DAYS * DAY_MS
   const missing = [...window].filter((s) => !held.has(s.id) && Date.parse(s.startedAt) >= since).map((s) => s.id)
   if (missing.length > 0) await pull(missing)
 }
@@ -101,14 +127,33 @@ export function initNoteLog({ storage, sessionId }) {
   let written = []
   // The hands ticked, as an `h` event writes them: both until told otherwise.
   let handsBits = 3
+  // The switches a segment says at its head while they are on: block chords
+  // (`c`) and by heart (`y`).
+  const switches = { c: false, y: false }
   let pedalBand = null
 
   function open(id) {
     if (last.sessionId !== id) written = []
     last = { sessionId: id, seq: last.sessionId === id ? last.seq + 1 : 0 }
     origin = performance.now()
-    // Opening on the hands ticked: a segment read on its own still says them.
-    return { id: `${id}:${last.seq}`, sessionId: id, startedAt: new Date().toISOString(), keys: [], t: [0], e: 'h', p: [handsBits], v: [0], n: [-1], b: [-1] }
+    // Opening on the hands ticked, and the switches on: a segment read on its
+    // own still says them.
+    const opened = { id: `${id}:${last.seq}`, sessionId: id, startedAt: new Date().toISOString(), keys: [], t: [], e: '', p: [], v: [], n: [], b: [] }
+    append(opened, 0, 'h', handsBits)
+    for (const [code, on] of Object.entries(switches)) if (on) append(opened, 0, code, 1)
+    return opened
+  }
+
+  function append(to, t, code, pitch, velocity = 0, index = -1, bar = -1, offset = null) {
+    // Opened with the segment's first key strict mode put a time on.
+    if (offset !== null) to.o ??= to.t.map(() => 0)
+    to.t.push(t)
+    to.e += code
+    to.p.push(pitch)
+    to.v.push(velocity)
+    to.n.push(index)
+    to.b.push(bar)
+    to.o?.push(offset ?? 0)
   }
 
   function record(code, pitch, velocity = 0, taken = null) {
@@ -118,18 +163,19 @@ export function initNoteLog({ storage, sessionId }) {
     segment ??= open(id)
 
     let index = -1
-    const key = taken?.noteData.fingeringKey
+    const key = taken?.noteData?.fingeringKey
     if (key) {
       index = segment.keys.indexOf(key)
       if (index < 0) index = segment.keys.push(key) - 1
     }
-    segment.t.push(Math.round(performance.now() - origin))
-    segment.e += code
-    segment.p.push(pitch)
-    segment.v.push(velocity)
-    segment.n.push(index)
-    segment.b.push(taken?.measureIndex ?? -1)
+    append(segment, Math.round(performance.now() - origin), code, pitch, velocity, index, taken?.measureIndex ?? -1, taken?.offsetMs ?? null)
     if (segment.e.length >= SEGMENT_EVENTS) flush()
+  }
+
+  function toggle(code, on) {
+    if (on === switches[code]) return
+    switches[code] = on
+    if (segment) record(code, on ? 1 : 0)
   }
 
   // Writes the segment under way, if anything is in it. Not awaited by
@@ -150,7 +196,13 @@ export function initNoteLog({ storage, sessionId }) {
     // `taken` is what the score engine made of the key (activateNote in
     // musicxml.js): null when it took no part in it.
     keyDown: (pitch, velocity, taken = null) => record(!taken ? 'x' : taken.wrong ? 'w' : 'd', pitch, velocity, taken),
+    // The same for strict mode's engine, `judged` its verdict on the key
+    // (handleNoteOn in strictPlaythrough.js), null when it let it through.
+    strictKeyDown: (pitch, velocity, judged) => record(judged ? STRICT_CODES[judged.verdict] : 'x', pitch, velocity, judged),
     keyUp: (pitch) => record('u', pitch),
+    // A note strict mode asked for and was not given (onMissed in
+    // strictPlaythrough.js).
+    missed: (note) => record(STRICT_CODES.missed, note.noteData.midiNumber, 0, note),
     // The hands ticked changed (handsKey's { right, left }).
     hands({ right, left }) {
       const bits = (right ? 1 : 0) | (left ? 2 : 0)
@@ -158,6 +210,10 @@ export function initNoteLog({ storage, sessionId }) {
       handsBits = bits
       if (segment) record('h', bits)
     },
+    blockChords: (on) => toggle('c', on),
+    byHeart: (on) => toggle('y', on),
+    // By heart, the playback bar `measureIndex` shown again.
+    peek: (measureIndex) => record('k', 0, 0, { measureIndex }),
     pedal(value) {
       const band = Math.floor(value / PEDAL_BAND)
       if (band === pedalBand && value !== 0 && value !== 127) return

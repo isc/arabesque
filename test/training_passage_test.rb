@@ -1,7 +1,7 @@
 require_relative 'test_helper'
 
 # Training mode works a *passage*: one measure by default — the historical
-# behaviour, covered in training_mode_test.rb — or a range picked with 🔁, whose
+# behaviour, covered in training_mode_test.rb — or a range picked with Boucle, whose
 # measures are then drilled as one so the joins between them are part of what
 # has to come out clean.
 #
@@ -55,6 +55,31 @@ class TrainingPassageTest < CapybaraTestBase
     play_note('D4')
     wait_for_training_cursor(1)
     assert_no_selector 'svg circle.repeat-indicator.filled'
+  end
+
+  # A repetition over, the band says what it came to — the wrong note and
+  # where, which a dot turning red never said — and keeps it up, faded, once
+  # the next repetition is under way.
+  def test_the_band_says_why_a_repetition_was_spoiled
+    upload_two_measures
+    enter_training_mode
+    pick_passage(1, 2)
+
+    play_note('C4')
+    wait_for_training_cursor(2)
+    play_note('E4')
+    play_note('D4')
+    wait_for_training_cursor(1)
+    verdict = find('[data-testid=board-verdict].is-failed')
+    assert_equal '1 fausse note', verdict.find('.pt-verdict__headline').text
+    assert_equal 'Mes. 2 MD', verdict.find('.pt-verdict__detail').text
+    assert_selector '[data-testid=board-goal] .pt-dots__dot.filled', count: 0
+
+    play_note('C4')
+    assert_selector '[data-testid=board-verdict].is-stale'
+    play_note('D4')
+    assert_selector '[data-testid=board-verdict].is-clean:not(.is-stale)', text: 'Propre'
+    assert_selector '[data-testid=board-goal] .pt-dots__dot.filled', count: 1
   end
 
   # The passage changes what a repetition is; it does not change what the
@@ -113,26 +138,26 @@ class TrainingPassageTest < CapybaraTestBase
     play_note('D4')
     wait_for_training_cursor(3)
     play_note('E4')
-    assert_selector 'svg g.vf-notehead.played-note', count: 2
+    assert_selector 'svg .vf-notehead.played-note', count: 2
 
     relayout_score
 
-    assert_selector 'svg g.vf-notehead.played-note', count: 2
-    assert_no_selector 'svg g.vf-measure[id="1"] g.vf-notehead.played-note'
+    assert_selector 'svg .vf-notehead.played-note', count: 2
+    assert_no_selector 'svg [id^="osmd-m0-"] .vf-notehead.played-note'
   end
 
-  def test_turning_the_passage_off_puts_the_work_back_on_one_measure
+  # Boucle off is free play again: nothing worked over, nothing shaded.
+  def test_turning_the_loop_off_goes_back_to_free_play
     upload_two_measures
     enter_training_mode
     pick_passage(1, 2)
     assert_selector 'svg rect.measure-click-area.training-range', count: 2
 
-    click_on '🔁 Boucle'
-    assert_text 'Chaque mesure doit être jouée 3× sans erreur ni hésitation.'
-    # Nothing is shaded once the passage is off: the work is back on the single
-    # measure under the cursor, and `selected` is what says where that is.
+    click_on 'Boucle'
+    assert_selector 'button[data-switch="loop"][aria-pressed="false"]'
     assert_no_selector 'svg rect.measure-click-area.training-range'
-    assert_selector 'svg rect.measure-click-area.selected', count: 1
+    assert_no_selector 'svg rect.measure-click-area.selected'
+    assert_no_text 'Cliquez sur la première puis la dernière mesure'
   end
 
   # While the piece is being listened to, a bar clicked moves the listening
@@ -147,7 +172,7 @@ class TrainingPassageTest < CapybaraTestBase
     assert_text 'Départ à la mesure 1.'
     assert_no_text 'cliquez sur la dernière mesure du passage'
 
-    click_on '⏹ Stop'
+    click_on 'Arrêter'
     assert_text 'Départ à la mesure 1 — cliquez sur la dernière mesure du passage.'
   end
 

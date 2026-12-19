@@ -16,7 +16,9 @@
 //
 // The replay runs the very frame reading and note tracker the page runs
 // (readFrame, createNoteTracker), so a change to either can be judged here,
-// against real takes, before anyone plays a note.
+// against real takes, before anyone plays a note. The notch micInput.js puts
+// ahead of them, for the metronome's click, is not replayed: the capture page
+// plays no click.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { readFrame, readPitch, createNoteTracker, FFT_SIZE, FRAME_MS } from '../public/js/pitchDetection.js'

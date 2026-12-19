@@ -1,6 +1,7 @@
 import { t, tn, locale } from './i18n.js'
 import { startOfLocalDay, daysBetween } from './days.js'
 import { TWO_HANDS } from './hands.js'
+import { partsOf } from './catalog.js'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so the verbose-date formatter needn't rebuild per call.
@@ -56,21 +57,21 @@ export function onBackground(fn) {
   })
 }
 
-// Pixel offset for the currently-visible sticky bars (topbar + modebar +
-// optional mode-context band), used both by scrollToMeasure() and by the
-// CSS scroll-margin-top via the --pt-sticky-offset variable.
+// Resolves once the browser has had a frame to itself. Two rAFs, not one: the
+// first only gets us into the frame that is already being prepared, so work
+// resumed there still lands before that frame is painted.
+export const nextPaint = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+
 // Headroom kept above the auto-scrolled measure. Has to cover the fingering
 // numerals that hover above the top staff line (~20px) plus a few pixels
 // breathing — otherwise the modebar clips them right where the eyes look.
 const STICKY_BREATHING_PX = 28
 
+// Pixel offset for the sticky block (topbar, modebar and whichever band is up),
+// measured when it is asked for: a band coming up or a window narrowing changes
+// it, and nothing has to be told.
 function getStickyOffset() {
-  let offset = STICKY_BREATHING_PX
-  for (const el of document.querySelectorAll('.pt-topbar, .pt-modebar, .pt-context')) {
-    if (getComputedStyle(el).display === 'none') continue
-    offset += el.getBoundingClientRect().height
-  }
-  return offset
+  return STICKY_BREATHING_PX + document.querySelector('.pt-stickybars').getBoundingClientRect().height
 }
 
 // True when something at viewport y `top` falls inside the headroom the sticky
@@ -81,8 +82,10 @@ export function isUnderStickyBars(top) {
   return top < getStickyOffset()
 }
 
-export function applyStickyOffset() {
-  document.documentElement.style.setProperty('--pt-sticky-offset', `${getStickyOffset()}px`)
+// True when what spans viewport y `top` to `bottom` is all on screen, clear of
+// the sticky bars.
+export function isInFullView(top, bottom) {
+  return !isUnderStickyBars(top) && bottom <= window.innerHeight
 }
 
 // Vertical band scanned above the reference line to catch fingerings, dynamics
@@ -181,6 +184,10 @@ export function formatRelativeDate(date) {
   return t(years > 1 ? 'date.yearsAgo' : 'date.yearAgo', { n: years })
 }
 
+// Text opening a sentence or a heading, its first letter put up: French
+// writes its months and its counts in lower case.
+export const capitalized = (text) => text && text[0].toLocaleUpperCase(locale()) + text.slice(1)
+
 // "vendredi 8 mai" — the long form, whatever the day. formatDate() below is
 // the same thing with a relative shortcut for the two most recent days.
 //
@@ -218,6 +225,11 @@ export function pickPassageMeasure(measureIndex, { start, armed, loop }) {
   return { start: measureIndex, end: null, armed: loop }
 }
 
+// Hand-wrapped prose on one line: runs of spaces, tabs and line breaks made
+// one space. Never \s, which would take the U+00A0 French typography needs
+// (« 94 % », « ⏸ : ») along with them.
+export const collapse = (text) => text.replace(/[ \t\r\n]+/g, ' ').trim()
+
 // The words a text offers the search box: accents folded away, punctuation
 // dropped, so "Burgmüller" is filed under "burgmuller" and found by someone
 // whose keyboard has no umlaut (feedback 928aef27).
@@ -236,4 +248,16 @@ export function searchWords(text) {
 // to weigh against one query, and folding is the expensive half.
 export function matchesSearch(words, query) {
   return query.every((q) => words.some((w) => w.startsWith(q)))
+}
+
+// What a search finds of a catalog entry, as partsOf has it. A part goes by its
+// entry's name and its own title, so a search for the entry finds them all,
+// "chansons dodo" the one lullaby, and "dodo maman", two songs, nothing. Parts
+// whose own title says it all come alone: "exercice 1" is after those, not
+// every exercise of a "1re partie".
+export function partsAnswering(score, query) {
+  const parts = partsOf(score)
+  const answering = (name) => (part) => matchesSearch(searchWords(`${name} ${part.title}`), query)
+  const byOwnTitle = parts.filter(answering(''))
+  return byOwnTitle.length > 0 ? byOwnTitle : parts.filter(answering(`${score.title} ${score.composer}`))
 }

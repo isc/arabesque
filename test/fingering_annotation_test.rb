@@ -62,7 +62,7 @@ class FingeringAnnotationTest < CapybaraTestBase
     click_button '3'
     click_button '1'
     assert_selector '[data-testid="fingering-display"]', text: '31'
-    click_button '✓ Valider'
+    click_button 'Valider'
     assert_no_selector 'dialog#fingeringModal[open]'
     assert_fingering '31'
   end
@@ -162,7 +162,7 @@ class FingeringAnnotationTest < CapybaraTestBase
     assert_fingering '2'
 
     # Verify fingering is positioned near the pickup measure (first notehead)
-    first_note_x, = find('svg g.vf-notehead', match: :first).native.node.find_position
+    first_note_x, = find('svg .vf-notehead', match: :first).native.node.find_position
     fingering_x, = find('svg g.vf-text', text: '2').native.node.find_position
 
     # Fingering should be within 50px of the first note (not shifted to next measure)
@@ -184,6 +184,24 @@ class FingeringAnnotationTest < CapybaraTestBase
 
     # The 3 belongs to G4, the middle note, so only the middle label may change.
     assert_equal %w[5 2 1], first_beat_fingerings
+  end
+
+  # A fingering on the C of a C-E-G chord in the right hand, alone over the
+  # chord, read as the G's: it goes under the staff, by its note, as long as the
+  # G has none, and into the column over the chord once it has
+  # (chordFingerings.js).
+  def test_a_chord_fingering_goes_under_while_the_top_note_has_none
+    visit "/score.html?url=#{CHORD_SCORE_URL}"
+    wait_for_score_render
+
+    enter_fingering(first_beat_notehead(0, 0), 1)
+    assert_equal({ '1' => 'below' }, first_beat_fingering_sides)
+
+    enter_fingering(first_beat_notehead(0, -1), 5)
+    assert_equal({ '1' => 'above', '5' => 'above' }, first_beat_fingering_sides)
+
+    clear_fingering(first_beat_notehead(0, -1))
+    assert_equal({ '1' => 'below' }, first_beat_fingering_sides)
   end
 
   # A fingering over a beamed, stem-up note clears the ornament on the same note.
@@ -303,13 +321,24 @@ class FingeringAnnotationTest < CapybaraTestBase
 
   # What the pad names each notehead of the score, one click at a time.
   def pad_note_names(minimum:)
-    all('svg g.vf-notehead', minimum: minimum).map do |notehead|
+    all('svg .vf-notehead', minimum: minimum).map do |notehead|
       open_fingering_pad(notehead)
       name = find('[data-testid="fingering-note"]').text
       click_on 'Close'
       assert_no_selector 'dialog#fingeringModal[open]'
       name
     end
+  end
+
+  # The side of the upper staff each fingering of its first beat is on, by its
+  # digits: 'above' or 'below' its lines.
+  def first_beat_fingering_sides
+    page.evaluate_script(<<~JS)
+      Object.fromEntries(osmdInstance.graphic.MeasureList[0][0].staffEntries[0].FingeringEntries.map((entry) => {
+        const y = entry.PositionAndShape.RelativePosition.y // from the top line, in staff spaces
+        return [entry.Label.text, y < 0 ? 'above' : y > osmdInstance.rules.StaffHeight ? 'below' : 'on']
+      }))
+    JS
   end
 
   # The fingering labels over the first beat of the upper staff, top to bottom

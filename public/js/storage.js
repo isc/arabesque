@@ -1,4 +1,5 @@
 import { scopedKey, listProfiles, pruneRemovedProfileKeys, SCOPE_SEPARATOR } from './profiles.js'
+import { recordError, watchStall } from './errorLog.js'
 
 // Each profile has a database of its own, named from this (profiles.js). The
 // main profile's is the bare name — the one this device had before profiles.
@@ -7,13 +8,14 @@ const DB_BASE_NAME = 'arabesque'
 // moved over on first open (see readLegacyDatabase) so nobody has to re-import
 // a backup.
 const LEGACY_DB_NAME = 'piano-trainer'
-export const DB_VERSION = 6
+export const DB_VERSION = 7
 const FINGERINGS_STORE = 'fingerings'
 const CIRCLES_STORE = 'circles'
 const SESSIONS_STORE = 'sessions'
 const AGGREGATES_STORE = 'aggregates'
 const NOTE_LOGS_STORE = 'noteLogs'
 const KEPT_NOTE_LOGS_STORE = 'keptNoteLogs'
+const DELETED_SESSIONS_STORE = 'deletedSessions'
 
 // Without `synced` in a backup: it is this device's own exchange with the
 // server, as meaningless to another device as its last-sync time.
@@ -57,6 +59,10 @@ const STORE_DEFS = [
   // for the same reason, and only a score's last sessions' (keepScoreNoteLogs
   // in noteLog.js).
   { name: KEPT_NOTE_LOGS_STORE, keyPath: 'id', backup: false },
+  // The ids of the sessions a player took back (deleteSessions), kept for good
+  // so that no sync, pull or backup brings one back. Out of a backup: what a
+  // backup is made from no longer holds them.
+  { name: DELETED_SESSIONS_STORE, keyPath: 'id', backup: false },
 ]
 export const STORES = STORE_DEFS.map((def) => def.name)
 // The stores kept as maps of notes per score (noteMaps), which sync.js
@@ -69,6 +75,15 @@ const BACKUP_DEFS = STORE_DEFS.filter((def) => def.backup !== false)
 // UnknownError from a request the loss cut off ("Connection to Indexed
 // Database server lost"). See withDb.
 const CONNECTION_LOST = new Set(['InvalidStateError', 'UnknownError'])
+
+// An operation that neither succeeds nor fails is recorded for a report once
+// it has stalled (errorLog.js). One at a time: every operation on the same
+// stores queues behind a hung one.
+const STALL_MS = 5000
+const stalls = {}
+
+const watched = (what, promise) =>
+  watchStall(promise, { what: `IndexedDB ${what}`, where: 'Storage', ms: STALL_MS, gate: stalls })
 
 // The version a record of `field` new to this device last exchanged with the
 // server: none, and nothing in it. sync.js merges the server's copy against
@@ -100,6 +115,8 @@ function promisifyTransaction(transaction) {
     // The failed request's error: transaction.error is only set by the abort
     // that follows this event, and withDb needs the name.
     transaction.onerror = (event) => reject(event.target.error)
+    // An abort with no request left to fail fires nothing else.
+    transaction.onabort = () => reject(transaction.error ?? new DOMException('The transaction was aborted', 'AbortError'))
   })
 }
 
@@ -137,7 +154,8 @@ async function readLegacyDatabase() {
   return data
 }
 
-async function openDatabase(name) {
+// `inCache` is initStorage's: whether the page is in the back/forward cache.
+async function openDatabase(name, inCache) {
   // Only the main profile's database descends from the pre-rename one: a
   // second profile starts empty by definition.
   const legacy = name === DB_BASE_NAME ? await readLegacyDatabase() : null
@@ -146,7 +164,22 @@ async function openDatabase(name) {
   let created = false
 
   const database = await new Promise((resolve, reject) => {
+    // A page left while its upgrade is still running can be frozen into the
+    // back/forward cache with the upgrade half done, and Chrome keeps every
+    // later open of the database waiting behind it — no blocked event, no
+    // error, forever: the next page's score never drew. So no upgrade runs on
+    // a page in the cache. One under way when the pagehide comes is abandoned;
+    // one that would start after it — Chrome dispatches upgradeneeded in the
+    // moment between the pagehide and the freeze — is abandoned before it
+    // begins; and an open asked for after it is not sent at all, since its
+    // upgrade could begin after the freeze, where no line of this page runs to
+    // abandon it. In each case the open waits for the page to come back from
+    // the cache (initStorage's pageshow listener, registered first, has said
+    // so by then); a page that never comes back has nothing waiting on it. Not
+    // a rejection: nothing on a page being left would catch it, and it would
+    // land in the errors a feedback report carries.
     const open = () => {
+      if (inCache()) return globalThis.addEventListener('pageshow', open, { once: true })
       const request = indexedDB.open(name, DB_VERSION)
       let abandoned = false
 
@@ -156,24 +189,11 @@ async function openDatabase(name) {
         else reject(request.error)
       }
       request.onsuccess = () => resolve(request.result)
+      // Another page holds the database at an older version and has not let
+      // go: the upgrade, and this page with it, waits until it does.
+      request.onblocked = () => recordError(new Error(`IndexedDB open of version ${DB_VERSION} blocked by another connection`), 'Storage')
 
       request.onupgradeneeded = (event) => {
-        created ||= event.oldVersion === 0
-        const database = event.target.result
-        for (const { name, keyPath, indexes = [] } of STORE_DEFS) {
-          if (database.objectStoreNames.contains(name)) continue
-          const store = database.createObjectStore(name, { keyPath })
-          for (const index of indexes) store.createIndex(index, index, { unique: false })
-        }
-        // A page left while its upgrade is still running can be frozen into the
-        // back/forward cache with the upgrade half done, and Chrome keeps every
-        // later open of the database waiting behind it — no blocked event, no
-        // error, forever: the next page's score never drew. Leaving abandons the
-        // upgrade instead, and the open waits for the page to come back from the
-        // cache to start it again; a page that never comes back has nothing
-        // waiting on it. Not a rejection: nothing on a page being left would
-        // catch it, and it would land in the errors a feedback report carries.
-        // (Optional: there is no page to leave where the unit tests run.)
         const upgrade = request.transaction
         const abandon = () => {
           try {
@@ -186,6 +206,16 @@ async function openDatabase(name) {
                so, the complete event being the first sign it gets. */
           }
         }
+        if (inCache()) return abandon()
+
+        created ||= event.oldVersion === 0
+        const database = event.target.result
+        for (const { name, keyPath, indexes = [] } of STORE_DEFS) {
+          if (database.objectStoreNames.contains(name)) continue
+          const store = database.createObjectStore(name, { keyPath })
+          for (const index of indexes) store.createIndex(index, index, { unique: false })
+        }
+        // (Optional: there is no page to leave where the unit tests run.)
         globalThis.addEventListener?.('pagehide', abandon)
         const settled = () => globalThis.removeEventListener?.('pagehide', abandon)
         upgrade.addEventListener('complete', settled)
@@ -245,7 +275,7 @@ export function initStorage() {
   let dbReady = null
 
   function ensureDb() {
-    dbReady ??= openDatabase(scopedKey(DB_BASE_NAME))
+    dbReady ??= watched('open', openDatabase(scopedKey(DB_BASE_NAME), () => inCache))
       .then((db) => {
         pruneProfileStorage().catch(() => {})
         // Storage left best-effort is what a browser clears first when the
@@ -263,6 +293,25 @@ export function initStorage() {
     return dbReady
   }
 
+  // What cuts each operation under way short, and a promise pending while the
+  // page is in the back/forward cache (see withDb) — read as a flag where an
+  // answer is needed at once (openDatabase).
+  const underWay = new Set()
+  let shown = Promise.resolve()
+  let inCache = false
+  globalThis.addEventListener?.('pagehide', (event) => {
+    if (!event.persisted) return
+    inCache = true
+    shown = new Promise((resolve) => {
+      const show = () => {
+        inCache = false
+        resolve()
+      }
+      globalThis.addEventListener('pageshow', show, { once: true })
+    })
+    for (const cut of underWay) cut()
+  })
+
   // A page keeps its connection for as long as it lives, and in the iOS app
   // that is days: the app is suspended and woken, never reloaded. WebKit does
   // not keep a connection that long — when iOS reclaims the process serving
@@ -272,23 +321,62 @@ export function initStorage() {
   // columns empty (feedback be332d4d). So an operation that fails on a lost
   // connection drops it and runs once more on a fresh one; concurrent failures
   // on the same connection share that one reopen.
-  async function withDb(operation) {
+  //
+  // A page put in the back/forward cache is frozen as it stands, and so is
+  // any transaction it has under way: WebKit commits one only once its page
+  // has dispatched the events of its requests, which a page in the cache never
+  // does. And WebKit runs one transaction at a time over a whole database, so
+  // every other page waited behind it for as long as the page stayed there —
+  // the library, opened from a score that was still writing as it was left
+  // (endSession, the note log), never got its practice data until the app was
+  // quit (feedback 35e475a4, 0467f65c). So a page going into the cache aborts
+  // the operations it has under way and starts nothing more until it is shown
+  // again, when what was cut short runs again. A page being unloaded is left
+  // alone: its transactions end with it. (An upgrade is abandoned on any
+  // pagehide, by openDatabase, for a reason of Chrome's.)
+  //
+  // `operation` is given a transaction over `stores` (a name or a list).
+  async function withDb(stores, mode, operation) {
+    await shown
+    const what = `${mode} ${[stores].flat().join(', ')}`
+    const run = async (db) => {
+      const transaction = db.transaction(stores, mode)
+      let cutShort = false
+      const cut = () => {
+        try {
+          transaction.abort()
+          cutShort = true
+        } catch {
+          /* Over already: its requests answered, its commit on the way. */
+        }
+      }
+      underWay.add(cut)
+      try {
+        return await watched(what, operation(transaction))
+      } catch (error) {
+        if (!cutShort) throw error
+        await shown
+        return run(db)
+      } finally {
+        underWay.delete(cut)
+      }
+    }
     const ready = ensureDb()
     const db = await ready
     try {
-      return await operation(db)
+      return await run(db)
     } catch (error) {
       if (!CONNECTION_LOST.has(error?.name)) throw error
       if (dbReady === ready) {
         dbReady = null
         db.close()
       }
-      return operation(await ensureDb())
+      return run(await ensureDb())
     }
   }
 
   function withStore(storeName, mode, operation) {
-    return withDb((db) => operation(db.transaction(storeName, mode).objectStore(storeName)))
+    return withDb(storeName, mode, (transaction) => operation(transaction.objectStore(storeName)))
   }
 
   function dbGet(storeName, key) {
@@ -301,6 +389,12 @@ export function initStorage() {
     return withStore(storeName, 'readonly', (store) => promisifyRequest((index ? store.index(index) : store).getAll(query)))
   }
 
+  // A store's keys, and nothing else of it: the whole history reads as
+  // megabytes, its keys as a few kilobytes.
+  function dbGetAllKeys(storeName) {
+    return withStore(storeName, 'readonly', (store) => promisifyRequest(store.getAllKeys()))
+  }
+
   // The records under `keys`, in one transaction; a key with none is left out.
   function dbGetMany(storeName, keys) {
     return withStore(storeName, 'readonly', (store) => getMany(store, keys))
@@ -309,11 +403,13 @@ export function initStorage() {
   // Both note log stores in one transaction — the segments still to send and
   // those kept — resolved once it has committed, with what `operation` did.
   function withNoteLogStores(mode, operation) {
-    return withDb(async (db) => {
-      const transaction = db.transaction([NOTE_LOGS_STORE, KEPT_NOTE_LOGS_STORE], mode)
-      const done = promisifyTransaction(transaction)
-      const result = await operation(transaction.objectStore(NOTE_LOGS_STORE), transaction.objectStore(KEPT_NOTE_LOGS_STORE))
-      await done
+    return withDb([NOTE_LOGS_STORE, KEPT_NOTE_LOGS_STORE], mode, async (transaction) => {
+      // Together, so that when a request fails, the transaction's own failure
+      // that follows has somewhere to go.
+      const [result] = await Promise.all([
+        operation(transaction.objectStore(NOTE_LOGS_STORE), transaction.objectStore(KEPT_NOTE_LOGS_STORE)),
+        promisifyTransaction(transaction),
+      ])
       return result
     })
   }
@@ -397,10 +493,8 @@ export function initStorage() {
       return dbGetAll(SESSIONS_STORE, scoreId ? { index: 'scoreId', query: scoreId } : {})
     },
 
-    // Every session's id, and nothing else of it: the whole history reads as
-    // megabytes, its keys as a few kilobytes.
     getSessionIds() {
-      return withStore(SESSIONS_STORE, 'readonly', (store) => promisifyRequest(store.getAllKeys()))
+      return dbGetAllKeys(SESSIONS_STORE)
     },
 
     // The sessions of `ids`; an id with none is left out.
@@ -433,6 +527,24 @@ export function initStorage() {
       return (await dbGetAll(AGGREGATES_STORE)) || []
     },
 
+    // Sessions taken back, gone with the notes played in them. Their ids stay,
+    // for sync.js to carry to the other devices.
+    deleteSessions(ids) {
+      return withDb([SESSIONS_STORE, NOTE_LOGS_STORE, KEPT_NOTE_LOGS_STORE, DELETED_SESSIONS_STORE], 'readwrite', (transaction) => {
+        for (const id of ids) {
+          transaction.objectStore(SESSIONS_STORE).delete(id)
+          transaction.objectStore(NOTE_LOGS_STORE).delete(sessionRange(id))
+          transaction.objectStore(KEPT_NOTE_LOGS_STORE).delete(sessionRange(id))
+          transaction.objectStore(DELETED_SESSIONS_STORE).put({ id })
+        }
+        return promisifyTransaction(transaction)
+      })
+    },
+
+    getDeletedSessionIds() {
+      return dbGetAllKeys(DELETED_SESSIONS_STORE)
+    },
+
     // Every store a backup carries, each under its own name (see STORE_DEFS).
     async exportBackup() {
       const backup = { exportDate: new Date().toISOString() }
@@ -443,13 +555,13 @@ export function initStorage() {
     },
 
     // Sessions from elsewhere — a backup's, a sync's pull — that this device
-    // does not have yet, by id, in one transaction. Resolves to how many were
-    // new.
+    // neither has yet nor had taken back, by id, in one transaction. Resolves
+    // to how many were new.
     importSessions(sessions) {
-      return withDb(async (db) => {
-        const transaction = db.transaction([SESSIONS_STORE], 'readwrite')
-        const here = new Set(await promisifyRequest(transaction.objectStore(SESSIONS_STORE).getAllKeys()))
-        const imported = putAllToStore(transaction, SESSIONS_STORE, sessions.filter((s) => !here.has(s.id)))
+      return withDb([SESSIONS_STORE, DELETED_SESSIONS_STORE], 'readwrite', async (transaction) => {
+        const keys = (name) => promisifyRequest(transaction.objectStore(name).getAllKeys())
+        const known = new Set((await Promise.all([keys(SESSIONS_STORE), keys(DELETED_SESSIONS_STORE)])).flat())
+        const imported = putAllToStore(transaction, SESSIONS_STORE, sessions.filter((s) => !known.has(s.id)))
         await promisifyTransaction(transaction)
         return imported
       })
@@ -470,7 +582,7 @@ export function initStorage() {
 
     // The segments' ids, and nothing else of them: their sessions are in them.
     getNoteLogIds() {
-      return withStore(NOTE_LOGS_STORE, 'readonly', (store) => promisifyRequest(store.getAllKeys()))
+      return dbGetAllKeys(NOTE_LOGS_STORE)
     },
 
     getNoteLogsById(ids) {
@@ -534,8 +646,7 @@ export function initStorage() {
     // Aggregates are derived from sessions, and a rebuild replaces them all:
     // nothing reads a store half cleared, half written.
     replaceAggregates(aggregates) {
-      return withDb((db) => {
-        const transaction = db.transaction([AGGREGATES_STORE], 'readwrite')
+      return withDb(AGGREGATES_STORE, 'readwrite', (transaction) => {
         transaction.objectStore(AGGREGATES_STORE).clear()
         putAllToStore(transaction, AGGREGATES_STORE, aggregates)
         return promisifyTransaction(transaction)

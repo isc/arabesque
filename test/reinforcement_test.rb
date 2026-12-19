@@ -1,6 +1,6 @@
 require_relative 'test_helper'
 
-# 🎯 Renforcer: the spots fumbled in a run, offered back as a training drill of
+# Renforcer: the spots fumbled in a run, offered back as a training drill of
 # the beat they fell in and the beat before (fragments.js). repeat-endings.xml
 # has one note a bar, a whole note, so the beat before a bar's downbeat holds
 # no note: the fragment reaches back to the last one played, and a wrong note
@@ -15,8 +15,10 @@ class ReinforcementTest < CapybaraTestBase
     assert_no_text 'Partition terminée'
 
     click_on 'Renforcer 1 passage'
-    assert_text 'Mode Entraînement Actif'
+    assert_training_mode_on
     assert_selector 'svg rect.fragment-range', count: 2
+    # The drill's way out, and no Plaqué on a line: no sliver of an empty cluster.
+    assert_selector '.pt-context--training .pt-band-controls', count: 1, text: 'Terminer'
 
     # The free session interrupted mid-piece is closed rather than stranded
     # with a null endedAt.
@@ -32,7 +34,7 @@ class ReinforcementTest < CapybaraTestBase
     uncheck 'Main gauche'
     play_notes(%w[C4 E4 D4])
     assert_selector '.pt-reinforce-badge', text: 'Renforcer 1 passage · MD'
-    assert_selector '.pt-reinforce-badge[aria-label="🎯 Renforcer 1 passage · main droite"]'
+    assert_selector '.pt-reinforce-badge[aria-label="Renforcer 1 passage · main droite"]'
 
     # Both hands back: nothing was fumbled two-handed (feedback 0868d96f).
     check 'Main gauche'
@@ -71,7 +73,7 @@ class ReinforcementTest < CapybaraTestBase
     click_on 'Renforcer 1 passage'
 
     # In training on the way into bar 2: the notes of bars 1 and 2
-    assert_text 'Mode Entraînement Actif'
+    assert_training_mode_on
     assert_selector 'svg rect.fragment-range', count: 2
 
     drill_the_join
@@ -87,10 +89,10 @@ class ReinforcementTest < CapybaraTestBase
   # strict run played there was filed as training.
   def test_a_reinforcement_started_from_the_strict_tab_leaves_it
     open_with_the_second_bar_fumbled
-    click_on '⏱ Mode strict'
+    click_on 'Métronome'
     click_on 'Renforcer 1 passage'
 
-    assert_selector 'button[data-mode="training"][aria-pressed="true"]'
+    assert_training_mode_on
     assert_no_selector '.pt-context--strict', visible: true
     drill_the_join
     assert_text 'Renforcement terminé'
@@ -102,9 +104,10 @@ class ReinforcementTest < CapybaraTestBase
   def test_training_after_a_drill_left_by_hand
     open_with_the_second_bar_fumbled
     click_on 'Renforcer 1 passage'
-    assert_text 'Mode Entraînement Actif'
+    assert_training_mode_on
 
-    click_on 'Libre'
+    click_on 'Terminer'
+    assert_selector 'button[data-switch="loop"][aria-pressed="false"]'
     enter_training_mode
 
     assert_selector '.pt-context--training', visible: true
@@ -139,6 +142,40 @@ class ReinforcementTest < CapybaraTestBase
     assert_text 'Renforcement terminé'
   end
 
+  # The passages take turns: a dot earned hands the drill on to the next one
+  # down the score, a repetition spoiled keeps it on the passage, and each comes
+  # back round with the dots it had until every one has its three, in the
+  # order of the score whatever the order they were handed over in. The end
+  # says how many turns came out clean on their first try: all six but the
+  # one spoiled.
+  def test_the_passages_of_a_drill_take_turns
+    visit '/score.html?url=/test-fixtures/repeat-endings.xml'
+    wait_for_score_render(4)
+    reinforce_bars(2, 1)
+
+    assert_drilling 1, dots: 0
+    play_note('C4')
+    assert_drilling 2, dots: 0
+    play_note('D4')
+    assert_drilling 1, dots: 1
+
+    play_note('E4')
+    assert_selector 'svg circle.repeat-indicator.spoiled', count: 1
+    play_note('C4')
+    assert_no_selector 'svg .vf-notehead.played-note'
+    assert_drilling 1, dots: 1
+    play_note('C4')
+    assert_drilling 2, dots: 1
+
+    play_note('D4')
+    assert_drilling 1, dots: 2
+    play_note('C4')
+    assert_drilling 2, dots: 2
+    play_note('D4')
+    assert_text 'Renforcement terminé'
+    assert_selector '.pt-modal-stat strong', text: '5 sur 6'
+  end
+
   # The dots hang over a passage's first notes, where a hand changes shape and
   # a fingering is most often written: they clear it rather than cover it
   # (feedback 65537b34). Bar 19 of the C minor prelude: the right hand's first
@@ -152,10 +189,7 @@ class ReinforcementTest < CapybaraTestBase
     visit "/score.html?url=#{url}"
     wait_for_score_render
 
-    execute_script(<<~JS)
-      Alpine.$data(document.querySelector('[x-data]'))
-        .setMode('reinforcement', [{ from: { bar: 18, position: 0 }, until: { bar: 18, position: 0.25 }, hands: 'both', faults: 1 }])
-    JS
+    reinforce([{ from: { bar: 18, position: 0 }, until: { bar: 18, position: 0.25 }, hands: 'both' }])
     assert_selector 'svg circle.repeat-indicator', count: 3
     clearance = evaluate_script(<<~JS)
       (() => {
@@ -171,16 +205,95 @@ class ReinforcementTest < CapybaraTestBase
     assert_operator clearance, :>=, 0
   end
 
+  # A passage does not come in under a note still sounding. In held-bass.xml
+  # the left hand's half note struck on beat 3 rings through beat 4, so a stall
+  # on the way into bar 2 is drilled from beat 3, bass and all, rather than
+  # from beat 4 with the bass already down (feedback b2ca2ed3).
+  def test_a_passage_starts_where_the_held_bass_is_struck
+    visit '/score.html?url=/test-fixtures/held-bass.xml'
+    wait_for_score_render(36)
+    bars = [%w[G4 C5 E5 C5], %w[A4 D5 F5 D5]].zip(%w[C3 D3]).map do |figure, bass|
+      (figure * 4).each_with_index.map { |note, i| (i % 8).zero? ? [note, bass] : note }
+    end
+    with_clock_control do
+      play_evenly(bars[0] + bars[1].take(1))
+      play_evenly(bars[1].drop(1), first_after: 1_400)
+    end
+    find('dialog[open] button[aria-label="Close"]').click
+
+    click_on 'Renforcer 1 passage'
+    # The right hand alone first (ladder.js), from beat 3 as well; then the
+    # left, whose first note is the bass struck there.
+    with_clock_control do
+      play_evenly((bars[0].drop(8) + bars[1].take(4)).map { |attack| Array(attack).first })
+      advance_clock(300)
+    end
+    assert_field 'Main droite', checked: false, disabled: true
+    play_note('C3')
+    assert_selector 'svg .vf-notehead.played-note', count: 1
+    assert_no_selector 'svg circle.repeat-indicator.spoiled'
+  end
+
+  # A bar short of the next status is worked from the history (pieceGoals.js),
+  # whatever is under way: a drill keeps the training tab pressed, and is put
+  # away for the bar.
+  def test_a_bar_worked_from_the_history_puts_a_drill_away
+    open_with_the_second_bar_fumbled
+    click_on 'Renforcer 1 passage'
+    assert_selector 'svg rect.fragment-range'
+
+    execute_script("Alpine.$data(document.querySelector('[x-data]')).workOnBar(0)")
+    assert_no_selector 'svg rect.fragment-range'
+    assert_text 'Mesure 1 seule'
+    wait_for_training_cursor(1)
+  end
+
+  # Fragments that touch are drilled as one, over all the bars they reach. The
+  # joins into bars 4 and 5 of the C minor prelude, merged, used to come down
+  # to the downbeat of bar 5 alone (feedback 5110eacb).
+  def test_a_passage_merged_over_three_bars_is_drilled_whole
+    visit '/score.html?url=/test-fixtures/repeat-endings.xml'
+    wait_for_score_render(4)
+    reinforce_bars(1..3)
+
+    assert_selector 'svg rect.fragment-range', count: 3
+    play_note('C4')
+    assert_selector 'svg .vf-notehead.played-note', count: 1
+    play_note('D4')
+    assert_selector 'svg .vf-notehead.played-note', count: 2
+    play_note('E4')
+    assert_selector 'svg circle.repeat-indicator.filled', count: 1
+  end
+
+  # Bars 3 and 4 are the two endings: bar 4 is not played after bar 3, so there
+  # is no way in to drill, and the passage starts on its last bar's downbeat.
+  def test_a_passage_that_would_reach_back_over_a_repeat_starts_on_its_last_bar
+    visit '/score.html?url=/test-fixtures/repeat-endings.xml'
+    wait_for_score_render(4)
+    reinforce_bars(3..4)
+
+    assert_selector 'svg rect.fragment-range', count: 1
+    play_note('F4')
+    assert_selector 'svg circle.repeat-indicator.filled', count: 1
+  end
+
   private
+
+  # The drill is on bar `bar` — its fragment shaded beside the bar's click
+  # area — with `dots` of its dots filled.
+  def assert_drilling(bar, dots:)
+    assert_selector %(svg rect.measure-click-area[data-measure-index="#{bar - 1}"] + rect.fragment-range)
+    assert_selector 'svg circle.repeat-indicator.filled', count: dots
+  end
 
   # The three clean repetitions of bars 1 and 2 that finish a drill of the
   # join, each waited out until the passage is cleared for the next.
   def drill_the_join
     3.times do
       play_note('C4')
-      assert_selector 'svg g.vf-notehead.played-note', count: 1
+      assert_selector 'svg .vf-notehead.played-note', count: 1
       play_note('D4')
-      assert_no_selector 'svg g.vf-notehead.played-note'
+      assert_no_selector 'svg .vf-notehead.played-note'
     end
   end
 end

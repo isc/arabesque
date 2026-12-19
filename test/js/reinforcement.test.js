@@ -31,6 +31,14 @@ describe('measures to reinforce', () => {
     expect(measuresToReinforce([...fumbled, session({ 0: [[0], [0], [0]] })])).toEqual([])
   })
 
+  // A bar played by heart tests the memory, not the hands: its wrong notes
+  // offer nothing, and its clean passes settle nothing.
+  it('weighs no bar by what was played by heart', () => {
+    const byHeart = (s) => ({ ...s, measures: s.measures.map((m) => ({ ...m, attempts: m.attempts.map((a) => ({ ...a, byHeart: true })) })) })
+    expect(measuresToReinforce([byHeart(session({ 0: [[2]] }))])).toEqual([])
+    expect(measuresToReinforce([session({ 0: [[2]] }), byHeart(session({ 0: [[0], [0], [0]] }))])).toHaveLength(1)
+  })
+
   // The drill keeps the dots already filled through a spoiled repetition, and
   // says the measure is done at the third clean one: the suggestions agree
   // with it rather than offer the measure again at once. Reinforcement is

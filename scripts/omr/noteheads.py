@@ -4,13 +4,14 @@
     noteheads.py song.pgm [clefs] [overlay.grid]
 
 Reads a binary PGM (P5, 0 = ink) as prepare.sh writes it, finds the staff
-lines in a narrow band on each side (so a residual tilt is modelled rather
-than fought), erases them where nothing crosses them, closes the hollow heads,
+lines in a narrow band on each side, fits each staff to its own printed lines
+from there, erases them where nothing crosses them, closes the hollow heads,
 labels the connected ink, and prints every blob with notehead-wide rows: its
 staff, x, the pitch its centre lands on, filled or hollow, and which way its
 stem points. `clefs` names each staff top to bottom, T or B (default: treble
 and bass alternating). With a third argument, ImageMagick draw commands for
-an overlay of the detected lines are written there — see README.md.
+an overlay of the fitted lines and the named heads are written there — see
+README.md.
 """
 import sys
 from collections import deque
@@ -28,7 +29,7 @@ with open(path, 'rb') as f:
 ink = [[data[y * w + x] < 128 for x in range(w)] for y in range(h)]
 
 # --- staff lines, measured in a band at each side so a tilted photo still
-# reads: each line is then the straight line through its two measurements.
+# reads: the straight line through the two measurements is where the fit starts.
 def line_centers(xa, xb):
     dark = [y for y in range(h) if sum(ink[y][xa:xb]) > 0.5 * (xb - xa)]
     groups = []
@@ -52,15 +53,15 @@ def staves_of(groups):
         group = centers[i:i + 5]
         gaps = [b - a for a, b in zip(group, group[1:])]
         if max(gaps) < 1.6 * min(gaps):
-            found.append((group, groups[i:i + 5]))
+            found.append(group)
             i += 5
         else:
             i += 1
     # The little reminder staves drawn above a system are staves too, at half
     # the size: keep the full-size ones.
     if found:
-        full = max(spacing_of(f[0]) for f in found)
-        found = [f for f in found if spacing_of(f[0]) > 0.7 * full]
+        full = max(spacing_of(f) for f in found)
+        found = [f for f in found if spacing_of(f) > 0.7 * full]
     return found
 
 
@@ -71,22 +72,19 @@ band = 60
 
 def staves_near(fractions):
     # Several bands, merged: any one band can land on a clef or a chord that
-    # hides a line, but rarely all of them.
+    # hides a line, but rarely all of them. Each staff comes with the x it was
+    # read at.
     found = []
     for fr in fractions:
         xa = int(w * fr)
         for st in staves_of(line_centers(xa, xa + band)):
-            if not any(abs(f[0][2] - st[0][2]) < spacing_of(st[0]) * 2 for f in found):
-                found.append(st)
-    found.sort(key=lambda st: st[0][2])
-    return found
+            if not any(abs(f[2] - st[2]) < spacing_of(st) * 2 for f, _ in found):
+                found.append((st, xa + band / 2))
+    return sorted(found, key=lambda f: f[0][2])
 
 
-LEFT_BANDS, RIGHT_BANDS = (0.20, 0.28, 0.36), (0.65, 0.75, 0.85)
-# Lines are interpolated between the middle band of each side.
-xl, xr = w * LEFT_BANDS[1] + band / 2, w * RIGHT_BANDS[1] + band / 2
-lefts = staves_near(LEFT_BANDS)
-rights = staves_near(RIGHT_BANDS)
+lefts = staves_near((0.20, 0.28, 0.36))
+rights = staves_near((0.65, 0.75, 0.85))
 # Pair each left staff with the right staff whose middle line is nearest.
 pairs = []
 for ls in lefts:
@@ -99,58 +97,99 @@ clefs = (sys.argv[2] if len(sys.argv) > 2 else '') or ('TB' * len(pairs))[:len(p
 if not pairs or len(clefs) != len(pairs):
     print('left', [[round(c) for c in s[0]] for s in lefts], 'right', [[round(c) for c in s[0]] for s in rights], file=sys.stderr)
     sys.exit(f'{len(pairs)} staves paired, clefs given for {len(clefs)}')
-left = [p[0] for p in pairs]
-right = [p[1] for p in pairs]
 nstaves = len(pairs)
+spacing = sum(spacing_of(lines) for pair in pairs for lines, _ in pair) / (2 * nstaves)
+
+# --- fit each staff to its own printed lines. A photographed page has no single
+# tilt: its staves converge, and bow near the binding. README.md has what a
+# grid that was never fitted cost.
+def solve(matrix, values):
+    """Solve a least-squares system (symmetric, positive definite: no pivoting)."""
+    n = len(values)
+    rows = [row[:] + [v] for row, v in zip(matrix, values)]
+    for i in range(n):
+        for r in range(n):
+            if r != i:
+                f = rows[r][i] / rows[i][i]
+                rows[r] = [a - f * b for a, b in zip(rows[r], rows[i])]
+    return [rows[i][n] / rows[i][i] for i in range(n)]
+
+
+def terms(li, x):
+    # A staff is its top line, which may bow, and the gap between lines, which
+    # may widen across the page: y = a + bu + cu^2 + li (d + eu), u in 0..1.
+    u = x / w
+    return [1, u, u * u, li, li * u]
+
+
+def line_run(x, y, reach):
+    """Top and bottom of the ink nearest (x, y) within reach, if thin as a line."""
+    for d in range(int(reach) + 1):
+        for at in {int(round(y)) - d, int(round(y)) + d}:
+            if 0 <= at < h and ink[at][x]:
+                top = bot = at
+                while top > 0 and ink[top - 1][x]:
+                    top -= 1
+                while bot < h - 1 and ink[bot + 1][x]:
+                    bot += 1
+                return (top, bot) if bot - top <= 0.35 * spacing else None
+    return None
+
+
+def fit_staff(si):
+    """Where line li of staff si (0 at the top) runs, as a function of li and x."""
+    (left, xl), (right, xr) = pairs[si]
+
+    def place(li, x):
+        return left[li] + (right[li] - left[li]) * (x - xl) / (xr - xl)
+
+    # The reach starts just short of the midpoint between two lines and closes in.
+    for reach in (0.45, 0.35, 0.25, 0.2, 0.2):
+        seen = []
+        for x in range(0, w, 3):
+            runs = [(li, line_run(x, place(li, x), reach * spacing)) for li in range(5)]
+            column = [(terms(li, x), sum(run) / 2) for li, run in runs if run]
+            # Past the ends of the staff, ink near one line or two is something else.
+            if len(column) >= 4:
+                seen += column
+        if len(seen) < 50:
+            sys.exit(f'staff {si + 1}: too few staff lines seen to fit')
+        coef = solve(
+            [[sum(t[i] * t[j] for t, _ in seen) for j in range(5)] for i in range(5)],
+            [sum(t[i] * y for t, y in seen) for i in range(5)],
+        )
+        place = lambda li, x, c=coef: sum(k * t for k, t in zip(c, terms(li, x)))
+    # The fit must lie on the print, or every pitch read against it is a guess.
+    # Each line answers for itself, in each third of the staff: a fit one line
+    # too high still has four lines on the print, and a bow shows at the ends.
+    def on_print(li, x, reach):
+        return line_run(x, place(li, x), reach * spacing) is not None
+
+    staff = [x for x in range(0, w, 3) if sum(on_print(li, x, 0.45) for li in range(5)) >= 4]
+    third = len(staff) // 3
+    for part in (staff[:third], staff[third:-third], staff[-third:]):
+        for li in range(5):
+            share = sum(on_print(li, x, 0.12) for x in part) / len(part)
+            if share < 0.7:
+                sys.exit(f'staff {si + 1}: line {li + 1} from the top is off the print between x={part[0]} and x={part[-1]} ({share:.0%} on it); crop closer or straighten the photo')
+    return place
+
+
+fits = [fit_staff(si) for si in range(nstaves)]
 
 
 def line_y(si, li, x):
-    yl, yr = left[si][0][li], right[si][0][li]
-    return yl + (yr - yl) * (x - xl) / (xr - xl)
+    return fits[si](li, x)
 
 
-spacing = sum((left[s][0][4] - left[s][0][0] + right[s][0][4] - right[s][0][0]) / 8 for s in range(nstaves)) / nstaves
-
-# --- overlay: the five lines of each staff and the middle-C ledger line,
-# drawn across the whole width, for reading pitches by eye on a photo that
-# is never perfectly straight.
-if len(sys.argv) > 3:
-    with open(sys.argv[3], 'w') as g:
-        for si in range(nstaves):
-            for li in range(5):
-                g.write(f"-stroke '#e00000' -strokewidth 1 -draw \"line 0,{line_y(si, li, 0):.1f} {w},{line_y(si, li, w):.1f}\" ")
-            # middle C: one ledger line below a treble staff, one above a bass staff
-            step = -2 if clefs[si] == 'T' else 10
-            ya, yb = line_y(si, 4, 0) - step * spacing / 2, line_y(si, 4, w) - step * spacing / 2
-            g.write(f"-stroke '#00a000' -strokewidth 1 -draw \"line 0,{ya:.1f} {w},{yb:.1f}\" ")
-
-# --- erase staff lines where nothing crosses them. The model line says
-# roughly where each is; the ink itself says exactly, column by column, so a
-# page that curves near its binding is followed rather than missed.
-bottom_at = [[None] * w for _ in range(nstaves)]  # the bottom line as traced, per column
+# --- erase staff lines where nothing crosses them: the fit says where each is
+# to a pixel or two, the ink itself says exactly.
 for si in range(nstaves):
     for li in range(5):
         for x in range(w):
-            yc = int(round(line_y(si, li, x)))
-            best = None
-            for dy in (0, -1, 1, -2, 2, -3, 3, -4, 4):
-                y = yc + dy
-                if 0 <= y < h and ink[y][x]:
-                    best = y
-                    break
-            if best is None:
-                continue
-            top = bot = best
-            while top - 1 >= 0 and ink[top - 1][x] and best - top < 4:
-                top -= 1
-            while bot + 1 < h and ink[bot + 1][x] and bot - best < 4:
-                bot += 1
-            if bot - top > 5:
-                continue  # part of something tall, not a line
-            if li == 4:
-                bottom_at[si][x] = (top + bot) / 2
-            if top - 1 >= 0 and bot + 1 < h and not (ink[top - 1][x] and ink[bot + 1][x]):
-                for y in range(top, bot + 1):
+            run = line_run(x, line_y(si, li, x), 0.25 * spacing)
+            if run and run[0] > 0 and run[1] < h - 1:
+                for y in range(run[0], run[1] + 1):
                     ink[y][x] = False
 
 # --- close the ink: grow it by two pixels, fill what is now enclosed, then
@@ -295,23 +334,21 @@ for sy in range(h):
 NAMES = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 
 
-def traced_bottom(staff_idx, x):
-    # the bottom line as the ink has it near this column, else the model
-    xi = int(x)
-    for dx in range(0, 30):
-        for xx in (xi - dx, xi + dx):
-            if 0 <= xx < w and bottom_at[staff_idx][xx] is not None:
-                return bottom_at[staff_idx][xx]
-    return line_y(staff_idx, 4, x)
+def steps_up(staff_idx, x, y):
+    """Diatonic steps above the bottom line, not rounded."""
+    return (line_y(staff_idx, 4, x) - y) / (line_y(staff_idx, 1, x) - line_y(staff_idx, 0, x)) * 2
 
 
-def pitch(staff_idx, x, y):
-    bottom = traced_bottom(staff_idx, x)
-    steps = round((bottom - y) / (spacing / 2))
+def pitch(staff_idx, x, y, filled):
+    """The note a head lands on, with a ? when it is a guess for the eye to
+    settle: a hollow head, or one between two steps."""
+    height = steps_up(staff_idx, x, y)
+    steps = round(height)
+    doubt = '' if filled and abs(height - steps) < 0.3 else '?'
     # treble bottom line E4 = step 0; bass bottom line G2
     base = 2 + 4 * 7 if clefs[staff_idx] == 'T' else 4 + 2 * 7  # diatonic index from C0
     idx = base + steps
-    return f'{NAMES[idx % 7]}{idx // 7}'
+    return f'{NAMES[idx % 7]}{idx // 7}{doubt}'
 
 
 # Which staff a head belongs to: the nearest, unless the head sits in the gap
@@ -397,4 +434,20 @@ print(f'spacing {spacing:.1f}px, {nstaves} staves')
 for si in range(nstaves):
     print(f'--- staff {si + 1} ' + ('TREBLE' if clefs[si] == 'T' else 'BASS'))
     for _, hx, hy, filled, bw, bh, stem in sorted((o for o in out if o[0] == si), key=lambda o: o[1]):
-        print(f'  x={hx:6.0f} y={hy:5.0f} {pitch(si, hx, hy):4} {"filled" if filled else "hollow"} {bw}x{bh} {stem}')
+        print(f'  x={hx:6.0f} y={hy:5.0f} {pitch(si, hx, hy, filled):4} {"filled" if filled else "hollow"} {bw}x{bh} {stem}')
+
+# --- overlay: the five lines of each staff, the middle-C ledger line, and the
+# name of every head found, for checking the reading by eye.
+if len(sys.argv) > 3:
+    with open(sys.argv[3], 'w') as g:
+        def curve(colour, si, li):
+            points = ' '.join(f'{x},{line_y(si, li, x):.1f}' for x in range(0, w + 40, 40))
+            g.write(f"-fill none -stroke '{colour}' -strokewidth 1 -draw \"polyline {points}\" ")
+
+        for si in range(nstaves):
+            for li in range(5):
+                curve('#e00000', si, li)
+            # middle C: one ledger line below a treble staff, one above a bass staff
+            curve('#00a000', si, 5 if clefs[si] == 'T' else -1)
+        for si, hx, hy, filled, *_ in out:
+            g.write(f"-stroke none -fill '#0050d0' -pointsize {spacing:.0f} -draw \"text {hx - spacing * 0.6:.0f},{hy + spacing * 1.9:.0f} '{pitch(si, hx, hy, filled)}'\" ")

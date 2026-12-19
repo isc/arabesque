@@ -76,6 +76,8 @@ class CapybaraTestBase < Minitest::Test
   include Capybara::DSL
   include Capybara::Minitest::Assertions
 
+  IPAD = [1024, 748].freeze # held sideways
+
   # esm.sh is the one host the app fetches code from at runtime —
   # @supabase/supabase-js (supabaseClient.js) and @tonejs/piano (playback.js).
   # No browser test wants either: what they assert is the app's own behaviour,
@@ -87,7 +89,7 @@ class CapybaraTestBase < Minitest::Test
   # no expires_at: a page reading the address out of it needs neither), and
   # supabase-js binned it about half a second into the page, taking the test's
   # first assertion down whenever a shard needed longer than that to click
-  # through the ⚙️ menu. The sync that fetches the client is one library.js
+  # through the settings menu. The sync that fetches the client is one library.js
   # starts after the load event, so `visit` cannot wait for it and no ordering
   # inside the test can avoid it.
   #
@@ -98,8 +100,8 @@ class CapybaraTestBase < Minitest::Test
   # The block is per browser page, not per browser: a window opened later
   # (visit_with_real_clock) has a CDP session of its own and starts unblocked,
   # so it has to ask for the block again.
-  def self.block_cdn(session)
-    session.driver.browser.page.command('Network.setBlockedURLs', urls: ['https://esm.sh/*'])
+  def self.block_cdn(session, *also)
+    session.driver.browser.page.command('Network.setBlockedURLs', urls: ['https://esm.sh/*', *also])
   end
 
   # What every page a test opens needs: that block, and the test-env cookie,
@@ -179,7 +181,7 @@ class CapybaraTestBase < Minitest::Test
     end
   end
 
-  # The ⚙️ popover, shared by every page that mounts the header menu.
+  # The settings popover, shared by every page that mounts the header menu.
   def open_menu
     find('.pt-changelog-btn').click
     assert_selector '.pt-popover', visible: true
@@ -236,7 +238,7 @@ class CapybaraTestBase < Minitest::Test
   # inserted, and that is the move that matters.
   def open_feedback
     open_menu
-    click_on '💬 Avis'
+    click_on 'Avis'
     assert_selector 'dialog[open] textarea'
     assert_selector('.pt-feedback-shot__preview') { |preview| preview[:naturalHeight].to_i.positive? }
   end
@@ -410,10 +412,10 @@ class CapybaraTestBase < Minitest::Test
   # on the wall clock. 50ms lets it through, and is far short of the first bar.
   def listen_then_pause
     with_clock_control do
-      trigger_click_on('▶ Écouter')
+      trigger_click_on('Écouter')
       advance_clock(50)
       yield if block_given?
-      trigger_click_on('⏸ Pause')
+      trigger_click_on('Pause')
     end
     assert_text 'En pause à la mesure 1'
   end
@@ -524,6 +526,35 @@ class CapybaraTestBase < Minitest::Test
     seed_store('aggregates', rows.map { |row| { rulesVersion: version }.merge(row) })
   end
 
+  # Noon UTC `days` days ago: that and the ten minutes after are the same day
+  # in any time zone the browser may run in.
+  def noon_days_ago(days)
+    day = Time.now.utc - (days * 86_400)
+    Time.utc(day.year, day.month, day.day, 12)
+  end
+
+  # A finished session of the two-measure fixture, played through in one
+  # attempt. `holes` gives that attempt a judged pace, the way the engine
+  # records one; without it the run predates steadiness. `extra` lands on the
+  # session record as is.
+  def session_record(id, mode, started_at, duration_ms, clean: true, wrong_notes: 0, holes: nil, **extra)
+    completed_at = started_at + (duration_ms / 1000.0)
+    attempt = { startedAt: started_at.iso8601(3), durationMs: duration_ms, wrongNotes: wrong_notes, clean: clean, hands: 'both' }
+    attempt.merge!(entryRatio: 1, hesitations: holes) if holes
+    {
+      id: id,
+      scoreId: '/test-fixtures/two-measures.xml',
+      mode: mode,
+      startedAt: started_at.iso8601(3),
+      endedAt: completed_at.iso8601(3),
+      playthroughStartedAt: started_at.iso8601(3),
+      completedAt: completed_at.iso8601(3),
+      totalMeasures: 2,
+      measures: [{ sourceMeasureIndex: 0, attempts: [attempt] }],
+      **extra
+    }
+  end
+
   # Block until an IndexedDB store holds `count` records matching `where`, a JS
   # expression evaluated against each `record`.
   #
@@ -612,6 +643,24 @@ class CapybaraTestBase < Minitest::Test
     end
   end
 
+  # The beat after a score's last note, which takes the cursor back to the top.
+  # A note played inside it lands on the run just over and is lost, so another
+  # run waits for it. So does parking the clock: parked ahead of it, a 20 s
+  # advance was seen not to reach the wait the keyboard counts from there.
+  def assert_back_at_the_top
+    assert_no_selector 'svg .vf-notehead.played-note'
+  end
+
+  # Attacks played one after the other on a driven clock (with_clock_control):
+  # the first `first_after` ms on, each next one `gap` ms after it. An attack is
+  # a note, or the notes of a chord, struck together.
+  def play_evenly(attacks, first_after: 120, gap: 120)
+    attacks.each_with_index do |attack, i|
+      advance_clock(i.zero? ? first_after : gap)
+      attack.is_a?(Array) ? play_chord(attack) : play_note(attack)
+    end
+  end
+
   # Dispatch a chord (all notes ON, then all OFF) in a single JS turn so the
   # engine sees them at virtually the same instant. Useful for strict-tempo
   # tests where consecutive simulate_midi_input round-trips would smear notes
@@ -660,7 +709,7 @@ class CapybaraTestBase < Minitest::Test
     page.execute_script(<<~JS)
       window.__playedNotes = [];
       const sample = () => {
-        const lit = document.querySelectorAll('svg g.vf-notehead.played-note').length;
+        const lit = document.querySelectorAll('svg .vf-notehead.played-note').length;
         const log = window.__playedNotes;
         if (log[log.length - 1] !== lit) log.push(lit);
       };
@@ -696,28 +745,87 @@ class CapybaraTestBase < Minitest::Test
     wait_for_score_render(2)
   end
 
+  # Opens the score's history, on one of its tabs when named by its label:
+  # what a tab holds is not on the page until that tab is shown.
+  def open_history(tab = nil)
+    click_on 'Historique'
+    show_history_tab(tab) if tab
+  end
+
+  def show_history_tab(label)
+    find('#scoreHistoryModal [data-history-tab]', text: label).click
+  end
+
   # The same score uploaded: no score id, so nothing is filed under one.
   def upload_two_measures
     visit '/score.html'
     load_score('two-measures.xml', 2)
   end
 
+  # Training: free play's Boucle switch on, with no metronome.
   def enter_training_mode
-    click_on 'Mode Entraînement'
-    assert_text 'Mode Entraînement Actif'
+    click_on 'Boucle'
+    assert_training_mode_on
     assert_selector 'svg rect.measure-click-area.selected'
   end
 
-  # The gesture: 🔁, then the first bar of the passage and its last.
+  # The Boucle switch pressed: training entered by hand, or a reinforcement.
+  def assert_training_mode_on
+    assert_selector 'button[data-switch="loop"][aria-pressed="true"]'
+  end
+
+  def loop_on?
+    page.has_selector?('button[data-switch="loop"][aria-pressed="true"]', wait: 0)
+  end
+
+  # 120 BPM → 2s count-in, ±150ms strict window, ±450ms off-tempo. The window
+  # is an absolute constant, so the tempo is what every timing comment of a
+  # strict run is expressed against.
+  STRICT_BPM = 120
+  # The count-in: one 4/4 bar.
+  COUNT_IN_MS = 4 * 60_000 / STRICT_BPM
+  QUAVER_MS = 60_000 / STRICT_BPM / 2
+  # What a run takes past its last event: the event's off-tempo window (450ms)
+  # and the engine's 300ms tail, with room to spare.
+  END_OF_RUN_MS = 1000
+
+  # Strict mode: free play's Métronome switch on.
+  def start_strict_mode(bpm: STRICT_BPM)
+    click_on 'Métronome'
+    fill_in 'Tempo en BPM', with: bpm.to_s
+  end
+
+  # One run, from ▶ Démarrer to the result modal, on a clock the test drives.
+  # The block is played once the count-in is over and the first note expected
+  # (`expected` narrows that assertion), the clock parked on that instant so
+  # what it plays lands dead centre of the window rather than wherever the
+  # runner happened to schedule it; the end of the run is waited out here.
+  def strict_run(expected: {})
+    with_clock_control do
+      trigger_click_on('Démarrer')
+      advance_clock(COUNT_IN_MS)
+      assert_selector 'svg .vf-notehead.expected-note', wait: 4, **expected
+      yield
+      advance_clock(END_OF_RUN_MS)
+    end
+    # Up once the run is filed with the others, which a parked clock holds
+    # back: the run is over and judged by now.
+    assert_text 'Joué en mode strict', wait: 4
+  end
+
+  # The gesture: Boucle on, then the first bar of the passage and its last.
   def pick_passage(first, last)
     arm_passage(first)
     click_measure(last)
   end
 
-  # Its first half: 🔁 and the first bar, the band waiting for the last.
+  # Its first half: Boucle on — it is already in training — and the first bar,
+  # the band waiting for the last.
   def arm_passage(first)
-    click_on '🔁 Boucle'
-    assert_text 'Cliquez sur la première puis la dernière mesure du passage à travailler.'
+    unless loop_on?
+      click_on 'Boucle'
+      assert_text 'Cliquez sur la première puis la dernière mesure du passage à travailler.'
+    end
     click_measure(first)
     assert_text "Départ à la mesure #{first} — cliquez sur la dernière mesure du passage."
   end
@@ -733,7 +841,7 @@ class CapybaraTestBase < Minitest::Test
   # The fingering pad, open on `notehead`: an element, or its place among the
   # score's noteheads.
   def open_fingering_pad(notehead)
-    notehead = all('svg g.vf-notehead')[notehead] if notehead.is_a?(Integer)
+    notehead = all('svg .vf-notehead')[notehead] if notehead.is_a?(Integer)
     notehead.click
     assert_selector 'dialog#fingeringModal[open]'
   end
@@ -765,7 +873,7 @@ class CapybaraTestBase < Minitest::Test
   def enter_fingering(notehead, digit)
     open_fingering_pad(notehead)
     click_button digit.to_s
-    click_button '✓ Valider'
+    click_button 'Valider'
     assert_no_selector 'dialog#fingeringModal[open]'
   end
 
@@ -784,6 +892,26 @@ class CapybaraTestBase < Minitest::Test
     visit '/score.html?url=/test-fixtures/repeat-endings.xml'
     wait_for_score_render(4)
     play_notes(%w[C4 E4 D4])
+  end
+
+  # A test fixture on the score page, drawn: with `notes` of them, when given.
+  def open_score(name, notes = nil)
+    visit "/score.html?url=/test-fixtures/#{name}.xml"
+    wait_for_score_render(notes)
+  end
+
+  # A drill of whole bars in 4/4, each passage a bar or a range of them, handed
+  # to the page in that order, as it would offer them: with the `pace` its
+  # runs held, in ms per whole note, when they held one.
+  def reinforce_bars(*passages, pace: nil)
+    reinforce(passages.map do |bars|
+      first, last = Array(bars).values_at(0, -1)
+      { from: { bar: first - 1, position: 0 }, until: { bar: last - 1, position: 1 }, hands: 'both', pace: pace }
+    end)
+  end
+
+  def reinforce(passages)
+    execute_script("Alpine.$data(document.querySelector('[x-data]')).setMode('reinforcement', #{passages.to_json})")
   end
 
   # Drops a test fixture on the page's file picker, whatever it holds.
@@ -810,6 +938,21 @@ class CapybaraTestBase < Minitest::Test
     assert_selector 'svg g.vf-stavenote', count: expected_notes if expected_notes
   end
 
+  # Transitions dropped. The on-screen keyboard fades in, and under a parked
+  # clock that fade can sit at its first frame — opacity 0, which Capybara
+  # takes for not visible: with reduced motion it is there the moment x-show
+  # reveals it.
+  def reduce_motion
+    page.driver.browser.page.command('Emulation.setEmulatedMedia',
+                                     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  end
+
+  # The on-screen keyboard down the way x-show puts it, rather than merely not
+  # visible: a strip caught mid-fade would pass assert_no_selector.
+  def assert_keyboard_down
+    assert_selector '.pt-keyhint[style*="display: none"]', visible: :all
+  end
+
   # Helper to click on a measure in the score. One click area per engraved
   # measure, in score order, so a repeated measure is clicked by its number
   # whichever pass the playback sequence is on. A bar split across two systems
@@ -831,11 +974,14 @@ class CapybaraTestBase < Minitest::Test
   # back. Stamped before each, so a check that follows cannot be satisfied by a
   # drawing that was already up — a relayout engraves every notehead afresh,
   # stamp and all. Our own resize handler drives it, 250ms after the last event.
+  # Waited on with visible: :all: checking each head's visibility is a browser
+  # round trip per head, and on a score of a few hundred heads one pass of the
+  # check outlasted the wait while the redraw detached them under it.
   def relayout_score
     [[500, 900], page.current_window.size].each do |size|
-      page.execute_script("document.querySelectorAll('svg g.vf-notehead').forEach((n) => (n.dataset.beforeRelayout = '1'))")
+      page.execute_script("document.querySelectorAll('svg .vf-notehead').forEach((n) => (n.dataset.beforeRelayout = '1'))")
       page.current_window.resize_to(*size)
-      assert_no_selector 'svg g.vf-notehead[data-before-relayout]', wait: 5
+      assert_no_selector 'svg .vf-notehead[data-before-relayout]', visible: :all, wait: 5
     end
   end
 

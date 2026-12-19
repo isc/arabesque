@@ -112,8 +112,26 @@ class LibraryFiltersTest < CapybaraTestBase
     assert_selector '.pt-criteria li', text: 'La partition jouée en entier au moins 10 fois'
     assert_selector '.pt-criteria li', text: 'Travaillée sur au moins 3 jours différents'
 
-    # Nothing sits above Répertoire, so there is nothing to explain.
+    # Above Répertoire, the piece known by heart (memory.js).
     find('button.pt-filter-pill[data-status="repertoire"]').click
+    assert_selector '.pt-criteria', text: /pour passer en par cœur/i
+    assert_selector '.pt-criteria li', count: 3
+    assert_selector '.pt-criteria li', text: 'Chaque mesure jouée par cœur sans coup d’œil, fausse note ni trou, lors de 3 jours différents'
+    assert_selector '.pt-criteria li', text: '3 jeux complets par cœur sans coup d’œil, lors de 3 jours différents'
+    assert_selector '.pt-criteria li', text: 'Dont un qui soit le premier jeu complet de sa journée'
+  end
+
+  # A piece known by heart wears the status above Répertoire, which is then
+  # offered among the filters — and has nothing above it to explain.
+  def test_a_piece_known_by_heart_wears_its_status
+    assert_no_selector 'button.pt-filter-pill[data-status="parcoeur"]'
+    seed_aggregates([aggregate_rows.find { |row| row[:status] == 'repertoire' }.merge(status: 'parcoeur')])
+    visit '/library.html'
+
+    assert_selector 'tbody .pt-pill--parcoeur', text: 'Par cœur', count: 1
+    find('button.pt-filter-pill[data-status="parcoeur"]').click
+    assert_current_path %r{\?.*status=parcoeur}
+    assert_equal ['Waltz in A Minor'], all('tbody tr td:first-child').map(&:text)
     assert_no_selector '.pt-criteria'
   end
 
@@ -123,6 +141,17 @@ class LibraryFiltersTest < CapybaraTestBase
     visit '/library.html?focus=near-mastery'
 
     assert_selector '.pt-criteria', text: /pour passer en répertoire/i
+  end
+
+  # Close to the répertoire is close to its bar, ten clean passes of each measure,
+  # and not to the three of the status below it.
+  def test_near_repertoire_is_judged_by_the_repertoire_bar
+    almost = (1..4).to_h { |i| [i.to_s, { totalAttempts: 9, cleanAttempts: 9, errorRate: 0 }] }
+    seed_aggregates([aggregate_rows.find { |row| row[:status] == 'perfectionnement' }.merge(measures: almost)])
+    visit '/library.html'
+
+    assert_selector 'tbody tr', minimum: 4
+    assert_no_selector 'button.pt-focus__chip[data-focus="near-mastery"]'
   end
 
   # The point of the change: a filter you click never bounces off one you set
@@ -180,7 +209,7 @@ class LibraryFiltersTest < CapybaraTestBase
     refute_match(/status=|focus=/, page.current_url)
   end
 
-  # "💤 Pas joué depuis 7 j" now asks the practice floor first — the same
+  # "Pas joué depuis 7 j" now asks the practice floor first — the same
   # question the status badge asks, and the reason a barely-opened piece wears
   # none. Two of the fixture's rows are moved onto the boundary the rule turns
   # on, one either side of it, and both left silent.
@@ -334,8 +363,8 @@ class LibraryFiltersTest < CapybaraTestBase
         totalPracticeTimeMs: 1_800_000,
         practiceDays: ['2026-02-13', '2026-02-14', '2026-02-15'],
         # Every measure played clean often enough: the one score the
-        # "⭐ Proches du répertoire" chip has to offer.
-        measures: (1..4).to_h { |i| [i.to_s, { totalAttempts: 5, cleanAttempts: 5, errorRate: 0 }] },
+        # "Proches du répertoire" chip has to offer.
+        measures: (1..4).to_h { |i| [i.to_s, { totalAttempts: 10, cleanAttempts: 10, errorRate: 0 }] },
       },
       {
         scoreId: 'scores/Waltz_in_A_MinorChopin.mxl',

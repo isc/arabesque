@@ -44,6 +44,11 @@ MIDI device ──CoreMIDI──▶ MIDIBridge.swift ──evaluateJavaScript─
   file the page made for the player to keep (the backup on the data page). A
   download link has nowhere to go in a WKWebView, so the app writes the file to
   its temporary directory and offers it through the share sheet.
+- Native → JS, before any script of the page runs: `window.__arabesqueApp`,
+  this build's `version` and `build` and the `system` under it
+  (`"iPadOS 17.7.11"`), which a feedback report carries as `native_app`. The
+  user agent cannot say that either, and the iPadOS version is what tells which
+  WebKit a report came from — an IndexedDB hang came in without it.
 
 The shim keeps port object identity stable across updates because `midi.js`
 compares ports with `===` in its `onstatechange` auto-reconnect logic. Its
@@ -175,11 +180,14 @@ favicon donnerait un double arrondi) et l'image n'a pas de canal alpha. Pour la
 regénérer après un changement de favicon :
 
 ```bash
-rsvg-convert -w 1024 -h 1024 -b '#1095c1' icon.svg -o \
+sed 's/ rx="224"//' public/favicon.svg > icon.svg
+rsvg-convert -w 1024 -h 1024 icon.svg -o \
   ios/Arabesque/Assets.xcassets/AppIcon.appiconset/icon-1024.png
 ```
 
-où `icon.svg` est le favicon dont on a retiré le `rx` du rectangle de fond.
+`icon.svg` est le favicon sans le `rx` du rectangle de fond. Sans
+`rsvg-convert`, une capture de `icon.svg` à 1024 px dans un navigateur
+(`playwright-cli screenshot`) puis `convert -alpha off` donne le même fichier.
 
 Les icônes d'installation Android (`public/icons/`) dérivent à leur tour de ce
 PNG 1024, et se regénèrent avec lui :
@@ -188,15 +196,22 @@ PNG 1024, et se regénèrent avec lui :
 SRC=ios/Arabesque/Assets.xcassets/AppIcon.appiconset/icon-1024.png
 convert $SRC -resize 192x192 public/icons/icon-192.png
 convert $SRC -resize 512x512 public/icons/icon-512.png
-convert $SRC -resize 400x400 -background '#1095c1' -gravity center \
-  -extent 512x512 public/icons/icon-maskable-512.png
+cp public/icons/icon-512.png public/icons/icon-maskable-512.png
 ```
 
+Une app déjà installée depuis Chrome sur Android **garde l'icône de son
+installation** : Chrome compare l'ancienne et la nouvelle, et au-delà de 11 %
+de différence environ il garde l'ancienne, sans dialogue ni erreur, tout en
+mettant à jour le reste du manifeste (`WEB_APK_ICON_UPDATE_BLOCKED_AT_PERCENTAGE`
+dans `WebApkUpdateManager.java` de Chromium). `chrome://webapks` affiche alors
+« Succeeded ». Renommer les fichiers n'y change rien — essayé le 2026-11-28 ;
+seule une désinstallation suivie d'une réinstallation donne la nouvelle icône.
+
 La troisième est la variante `maskable` : Android découpe l'icône à la forme du
-lanceur, en ne garantissant que le cercle central de 80 % du côté. Le clavier
-touche ce cercle dans l'icône pleine, d'où le redimensionnement à 400 px (78 %)
-recentré sur le même fond — sans quoi ses angles seraient rognés. Les deux
-autres sont marquées `any` et gardent le cadrage d'origine.
+lanceur, en ne garantissant que le cercle central de 80 % du côté. Le gruppetto
+tient dans ce cercle (il s'arrête à 71 % du demi-côté) et le fond est à plein
+bord, donc la même image sert : un dessin qui s'élargirait devrait y être
+réduit.
 
 ## Publier sur TestFlight
 

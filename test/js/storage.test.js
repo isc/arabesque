@@ -1,11 +1,19 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { initStorage, neverSynced, STORES, DB_VERSION } from '../../public/js/storage.js'
 import { initPracticeTracker } from '../../public/js/practiceTracker.js'
 import { importBackup } from '../../public/js/sync.js'
+import { installPage } from './support/browserGlobals.js'
 
 const measures = [{ sourceMeasureIndex: 0, attempts: [{ startedAt: '2026-06-10T10:00:00.000Z', durationMs: 60_000, wrongNotes: 0, clean: true }] }]
 const session = (id) => ({ id, scoreId: 'scores/a.mxl', startedAt: '2026-06-10T10:00:00.000Z', endedAt: '2026-06-10T10:01:00.000Z', measures })
+
+// Whether `promise` has settled yet, asked later.
+function settles(promise) {
+  let settled = false
+  promise.then(() => (settled = true), () => (settled = true))
+  return () => settled
+}
 
 // A device of its own: an empty database, and the tracker that reads it.
 async function aDevice() {
@@ -160,6 +168,7 @@ describe('a backup restored on another device', () => {
     4: ['aggregates', 'fingerings', 'noteLogs', 'sessions'],
     5: ['aggregates', 'fingerings', 'keptNoteLogs', 'noteLogs', 'sessions'],
     6: ['aggregates', 'circles', 'fingerings', 'keptNoteLogs', 'noteLogs', 'sessions'],
+    7: ['aggregates', 'circles', 'deletedSessions', 'fingerings', 'keptNoteLogs', 'noteLogs', 'sessions'],
   }
 
   it('raises the database version with every store added', () => {
@@ -274,6 +283,32 @@ describe('note logs', () => {
   })
 })
 
+describe('a session taken back', () => {
+  it('goes with the notes played in it, sent or not, and no other', async () => {
+    const { storage } = await aDevice()
+    await storage.saveSession(session('a'))
+    await storage.saveSession(session('b'))
+    await storage.saveNoteLog(noteLog('a:0'))
+    await storage.saveNoteLog(noteLog('a:1'))
+    await storage.keepNoteLogs(['a:1'])
+    await storage.saveNoteLog(noteLog('b:0'))
+
+    await storage.deleteSessions(['a'])
+
+    expect(await storage.getSessionIds()).toEqual(['b'])
+    expect(await storage.getHeldNoteLogIds()).toEqual(['b:0'])
+    expect(await storage.getDeletedSessionIds()).toEqual(['a'])
+  })
+
+  it('does not come back with a backup or a pull', async () => {
+    const { storage } = await aDevice()
+    await storage.deleteSessions(['a'])
+
+    expect(await storage.importSessions([session('a'), session('b')])).toBe(1)
+    expect(await storage.getSessionIds()).toEqual(['b'])
+  })
+})
+
 describe('sessions by start', () => {
   it('reads those started from the first instant up to, not including, the last', async () => {
     const { storage } = await aDevice()
@@ -337,11 +372,7 @@ describe('a page left while the database is created', () => {
 
   beforeEach(() => {
     indexedDB = new IDBFactory()
-    const page = new EventTarget()
-    vi.stubGlobal('addEventListener', page.addEventListener.bind(page))
-    vi.stubGlobal('removeEventListener', page.removeEventListener.bind(page))
-    leave = () => page.dispatchEvent(new Event('pagehide'))
-    comeBack = () => page.dispatchEvent(new Event('pageshow'))
+    ;({ hide: leave, show: comeBack } = installPage())
     onUpgrade = () => {}
     const open = indexedDB.open.bind(indexedDB)
     indexedDB.open = (...args) => {
@@ -351,25 +382,46 @@ describe('a page left while the database is created', () => {
     }
   })
 
-  // Abandoned, not failed: a rejection on a page being left is caught by
-  // nothing, and lands in the errors a feedback report carries.
-  it('abandons an upgrade still under way, and starts it again when the page comes back', async () => {
+  // Neither settled while the page is away — abandoned, not failed: a rejection
+  // on a page being left is caught by nothing, and lands in the errors a
+  // feedback report carries — nor left hanging once it comes back.
+  async function heldUntilComeBack(opening) {
+    const opened = settles(opening)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(opened()).toBe(false)
+
+    comeBack()
+    expect([...(await opening).objectStoreNames]).toEqual([...STORES].sort())
+  }
+
+  // The second: Chrome dispatches upgradeneeded in the moment between a
+  // pagehide and the freeze, and begun there, the upgrade was frozen half done
+  // all the same.
+  it.each([
+    ['still under way', () => queueMicrotask(leave)],
+    ['that would start once the page is in the cache', () => leave({ persisted: true })],
+  ])('abandons an upgrade %s, and starts it again when the page comes back', async (_, leaveDuringIt) => {
     const storage = initStorage()
     let aborted = false
     onUpgrade = (upgrade) => {
       onUpgrade = () => {}
       upgrade.addEventListener('abort', () => (aborted = true))
-      queueMicrotask(leave)
+      leaveDuringIt()
     }
-    let settled = false
     const opening = storage.init()
-    opening.then(() => (settled = true), () => (settled = true))
     await vi.waitFor(() => expect(aborted).toBe(true))
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(settled).toBe(false)
+    await heldUntilComeBack(opening)
+  })
 
-    comeBack()
-    expect([...(await opening).objectStoreNames]).toEqual([...STORES].sort())
+  // Its upgrade could begin after the freeze, where nothing of the page runs to
+  // abandon it.
+  it('sends no open from a page in the cache until it comes back', async () => {
+    const storage = initStorage()
+    let upgrades = 0
+    onUpgrade = () => upgrades++
+    leave({ persisted: true })
+    await heldUntilComeBack(storage.init())
+    expect(upgrades).toBe(1)
   })
 
   // The upgrade is over a moment before storage.js hears of it, from its
@@ -381,5 +433,149 @@ describe('a page left while the database is created', () => {
     onUpgrade = (upgrade) => upgrade.addEventListener('complete', leave)
 
     expect([...(await storage.init()).objectStoreNames]).toEqual([...STORES].sort())
+  })
+})
+
+// A page frozen in the back/forward cache with a transaction under way held up
+// every other page's, in WebKit, for as long as it stayed there (withDb).
+describe('a page put in the back/forward cache', () => {
+  let page
+  let storage
+  let db
+
+  // The sessions stored, as another page reads them.
+  const stored = () => initStorage().getSessionIds()
+
+  beforeEach(async () => {
+    indexedDB = new IDBFactory()
+    page = installPage()
+    storage = initStorage()
+    db = await storage.init()
+  })
+
+  it('aborts what it has under way, and runs it again once shown', async () => {
+    const transaction = db.transaction.bind(db)
+    let aborted = false
+    db.transaction = (...args) => {
+      const created = transaction(...args)
+      created.addEventListener('abort', () => (aborted = true))
+      queueMicrotask(() => page.hide({ persisted: true }))
+      db.transaction = transaction
+      return created
+    }
+    const saving = storage.saveSession(session('s1'))
+    const saved = settles(saving)
+
+    await vi.waitFor(() => expect(aborted).toBe(true))
+    expect(await stored()).toEqual([])
+    expect(saved()).toBe(false)
+
+    page.show()
+    await saving
+    expect(await stored()).toEqual(['s1'])
+  })
+
+  it('starts nothing while in the cache', async () => {
+    const transaction = vi.spyOn(db, 'transaction')
+    page.hide({ persisted: true })
+    const reading = storage.getSessions()
+
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(transaction).not.toHaveBeenCalled()
+
+    page.show()
+    expect(await reading).toEqual([])
+  })
+
+  it('leaves a page being unloaded alone', async () => {
+    page.hide()
+    await storage.saveSession(session('s1'))
+    expect(await stored()).toEqual(['s1'])
+  })
+})
+
+// An operation that neither succeeds nor fails reaches no catch block, and a
+// report sent from a page waiting on one said nothing of it (watchStall).
+describe('a database that does not answer', () => {
+  let logged
+
+  beforeEach(() => {
+    logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    logged.mockRestore()
+  })
+
+  // What recordError (errorLog.js) logs as it keeps an error for a report.
+  const recorded = () => logged.mock.calls.filter(([where]) => where === 'Storage:').map(([, error]) => error.message)
+
+  it('is recorded once it has stalled, and again when it lands', async () => {
+    vi.useFakeTimers()
+    const request = {}
+    vi.stubGlobal('indexedDB', { databases: async () => [], open: () => request })
+    const opened = initStorage().init()
+
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(recorded()).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(recorded()).toEqual(['IndexedDB open still pending after 5s'])
+
+    await vi.advanceTimersByTimeAsync(7000)
+    request.result = {}
+    request.onsuccess()
+    await opened
+    expect(recorded()).toEqual(['IndexedDB open still pending after 5s', 'IndexedDB open settled after 12s'])
+  })
+
+  it('records an upgrade another connection holds up, and then goes through', async () => {
+    indexedDB = new IDBFactory()
+    const older = await new Promise((resolve) => {
+      const request = indexedDB.open('arabesque', DB_VERSION - 1)
+      request.onsuccess = () => resolve(request.result)
+    })
+    const opened = initStorage().init()
+
+    await vi.waitFor(() => expect(recorded()).toEqual([`IndexedDB open of version ${DB_VERSION} blocked by another connection`]))
+    older.close()
+    expect((await opened).version).toBe(DB_VERSION)
+  })
+
+  it('records one stall at a time: the first, which the others queue behind', async () => {
+    const request = {}
+    const reads = []
+    const store = { getAll: () => reads[reads.push({}) - 1] }
+    vi.stubGlobal('indexedDB', { databases: async () => [], open: () => request })
+    const storage = initStorage()
+    const opened = storage.init()
+    await vi.waitFor(() => expect(request.onsuccess).toBeTypeOf('function'))
+    request.result = { transaction: () => ({ objectStore: () => store }) }
+    request.onsuccess()
+    await opened
+
+    vi.useFakeTimers()
+    const both = Promise.all([storage.getSessions(), storage.getAllAggregates()])
+    await vi.advanceTimersByTimeAsync(5000)
+    for (const read of reads) read.onsuccess()
+    await both
+
+    expect(recorded()).toEqual(['IndexedDB readonly sessions still pending after 5s', 'IndexedDB readonly sessions settled after 5s'])
+  })
+})
+
+// A drill's run to the click is filed into the session it is played in, which
+// goes on: it threw on a name it did not have (feedbacks ac3e2751, ee14d941),
+// and none of those runs reached the journal.
+describe('a drill run to the click', () => {
+  it('is filed into the session under way, and saved', async () => {
+    const { storage, practiceTracker } = await aDevice()
+    practiceTracker.startSession('scores/a.mxl', 'A', 'X', 'training', 4)
+    const attempt = { startedAt: '2026-11-25T20:56:00.000Z', durationMs: 2000, wrongNotes: 1, clean: false, hands: 'both', partial: true }
+    practiceTracker.recordDrillRun([{ sourceMeasureIndex: 3, ...attempt }])
+
+    const { id, measures } = practiceTracker.getCurrentSession()
+    expect(measures).toEqual([{ sourceMeasureIndex: 3, attempts: [attempt] }])
+    await vi.waitFor(async () => expect((await storage.getSession(id))?.measures).toEqual(measures))
   })
 })

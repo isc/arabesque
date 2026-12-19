@@ -5,6 +5,7 @@
 import { TWO_HANDS, attemptHands } from './hands.js'
 import { sessionDay } from './days.js'
 import { computeSessionDuration, getLastMeasureEndTime, playedInFull } from './practiceTime.js'
+import { foldMemory, memoryRules } from './memory.js'
 
 // The rules an aggregate row was counted by, stamped on the row. An aggregate
 // is derived once, when a session ends, and then kept — so changing what it
@@ -13,18 +14,53 @@ import { computeSessionDuration, getLastMeasureEndTime, playedInFull } from './p
 // that carries another number, on every device.
 //   2 — a bar's clean passes count both hands only
 //   3 — a practice day is the player's own day, not the UTC date (days.js)
-export const AGGREGATES_VERSION = 3
+//   4 — a row keeps what was played from memory (memory.js), for the status
+//       above Répertoire
+export const AGGREGATES_VERSION = 4
 
-// What a score has to clear to earn each status, read by computeScoreStatus()
-// below and by the library, which spells the same numbers out to the player
-// under a filtered list. Written down once so the two can't drift apart.
-// `measureRatio` is the share of the score's measures that must each have been
-// played clean `cleanAttempts` times with both hands (see cleanMeasureRatio);
-// `practiceDays` and `timesCompleted` are counted over the score's whole
-// history, playthroughs in full only.
+// What a score has to clear to earn each status, from the lowest up, read by
+// statusRules() below and by the library, which spells the same numbers out to
+// the player under a filtered list. Written down once so the two can't drift
+// apart. `measureRatio` is the share of the score's measures that must each have
+// been played clean `cleanAttempts` times with both hands (see cleanMeasureRatio);
+// `practiceDays` and `timesCompleted` are counted over the score's whole history,
+// playthroughs in full only.
 export const STATUS_THRESHOLDS = {
   perfectionnement: { cleanAttempts: 3, measureRatio: 0.5, timesCompleted: 1 },
   repertoire: { cleanAttempts: 10, measureRatio: 1, practiceDays: 3, timesCompleted: 10 },
+}
+
+// The status above those: the piece known by heart. Earned by what was played
+// with the notes masked (memory.js), on top of Répertoire.
+export const BY_HEART = 'parcoeur'
+
+// The statuses, from the lowest up: the one ladder the rules climb and the
+// library sorts and filters by.
+export const STATUSES = ['dechiffrage', ...Object.keys(STATUS_THRESHOLDS), BY_HEART]
+
+// The status worth working for above `status`, null at the top. Below the first
+// of them, or with none yet, that first one: the floor under Déchiffrage is a
+// matter of a minute's playing.
+const EARNED_BY_RULES = STATUSES.slice(1)
+export const nextStatus = (status) => EARNED_BY_RULES[EARNED_BY_RULES.indexOf(status) + 1] ?? null
+
+// How far a piece is along each rule of `status`, `have` against `need`: what
+// computeScoreStatus() grades by and a score's history shows (pieceGoals.js).
+// `bars` also says how many clean passes each asks — by heart, how many days
+// from memory. Over the bars the row holds, one at least: a bar with nothing to
+// play never gets one, and cannot be asked of the player.
+export function statusRules(aggregate, status) {
+  if (status === BY_HEART) return memoryRules(aggregate.memory, Object.keys(aggregate.measures ?? {}))
+  const { cleanAttempts, measureRatio, practiceDays = 0, timesCompleted } = STATUS_THRESHOLDS[status]
+  return {
+    runs: { have: aggregate.timesCompleted || 0, need: timesCompleted },
+    days: { have: (aggregate.practiceDays || []).length, need: practiceDays },
+    bars: {
+      have: cleanMeasures(aggregate, cleanAttempts).length,
+      need: Math.max(1, Math.ceil(measureRatio * Object.keys(aggregate.measures ?? {}).length)),
+      times: cleanAttempts,
+    },
+  }
 }
 
 // The floor under the lowest status. An aggregate row is born the moment a
@@ -48,8 +84,10 @@ export function hasMinimumPractice(aggregate) {
 export function cleanMeasureRatio(aggregate, times) {
   const measures = Object.values(aggregate?.measures || {})
   if (measures.length === 0) return 0
-  return measures.filter((m) => m.cleanAttempts >= times).length / measures.length
+  return cleanMeasures(aggregate, times).length / measures.length
 }
+
+const cleanMeasures = (aggregate, times) => Object.values(aggregate?.measures || {}).filter((m) => m.cleanAttempts >= times)
 
 // The name a session or an aggregate row carries for its score, in the shape
 // foldSession() takes it.
@@ -144,20 +182,21 @@ export function foldSession(aggregate, session, meta) {
         : 0
   }
 
+  aggregate.memory = foldMemory(aggregate.memory, session)
+
   aggregate.status = computeScoreStatus(aggregate)
   return aggregate
 }
 
+// The highest rung reached, each standing on the one below: By heart is a
+// piece in Répertoire that is also known from memory. The bottom rung is the
+// only one the floor can bite: those above it ask for whole playthroughs,
+// which cannot be had in under a minute anyway.
 function computeScoreStatus(aggregate) {
-  const meets = ({ cleanAttempts, measureRatio, practiceDays = 0, timesCompleted }) =>
-    (aggregate.timesCompleted || 0) >= timesCompleted &&
-    (aggregate.practiceDays || []).length >= practiceDays &&
-    cleanMeasureRatio(aggregate, cleanAttempts) >= measureRatio
-
-  if (meets(STATUS_THRESHOLDS.repertoire)) return 'repertoire'
-  if (meets(STATUS_THRESHOLDS.perfectionnement)) return 'perfectionnement'
-
-  // The bottom rung is the only one the floor can bite: the two above it ask
-  // for whole playthroughs, which cannot be had in under a minute anyway.
-  return hasMinimumPractice(aggregate) ? 'dechiffrage' : null
+  let status = hasMinimumPractice(aggregate) ? STATUSES[0] : null
+  for (const rung of EARNED_BY_RULES) {
+    if (!Object.values(statusRules(aggregate, rung)).every(({ have, need }) => have >= need)) break
+    status = rung
+  }
+  return status
 }

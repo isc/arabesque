@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { initPracticeTracker } from '../../public/js/practiceTracker.js'
-import { LEVELS, levelFor, practiceStreaks, practiceYearStats } from '../../public/js/practiceJournal.js'
+import { LEVELS, levelFor, practiceMonths, practiceStreaks, practiceYearStats } from '../../public/js/practiceJournal.js'
 import { shiftDayKey } from '../../public/js/days.js'
 import { initStorage } from '../../public/js/storage.js'
 
@@ -46,6 +46,10 @@ describe('practice calendar', () => {
       expect(calendar.get('2026-03-04')).toEqual({
         practiceTimeMs: 15 * 60 * 1000,
         timesPlayedInFull: 1,
+        scores: new Map([
+          ['/scores/a.xml', { practiceTimeMs: 10 * 60 * 1000, timesPlayedInFull: 0 }],
+          ['/scores/b.xml', { practiceTimeMs: 5 * 60 * 1000, timesPlayedInFull: 1 }],
+        ]),
       })
       expect(calendar.get('2026-03-06').practiceTimeMs).toBe(20 * 60 * 1000)
     })
@@ -106,6 +110,107 @@ describe('practice calendar', () => {
         playthroughs: 1,
       })
       expect(practiceYearStats(calendar, 2024)).toEqual({ days: 0, practiceTimeMs: 0, playthroughs: 0 })
+    })
+  })
+
+  describe('practiceMonths', () => {
+    const minutes = (n) => n * 60 * 1000
+    const pieces = new Map([
+      ['scores/nocturne.mxl', { key: 'scores/nocturne.mxl', scoreTitle: 'Nocturne', composer: 'Chopin' }],
+      ['scores/prelude.mxl', { key: 'scores/prelude.mxl', scoreTitle: 'Prélude', composer: 'Bach' }],
+      ['scores/hanon-1.mxl', { key: 'scores/hanon-1.mxl', scoreTitle: 'Le Pianiste virtuose', composer: 'Hanon' }],
+      ['scores/hanon-2.mxl', { key: 'scores/hanon-1.mxl', scoreTitle: 'Le Pianiste virtuose', composer: 'Hanon' }],
+    ])
+
+    async function monthsOf(sessions, year = 2026) {
+      for (const [index, [date, mins, scoreId, completed = false]] of sessions.entries()) {
+        await storage.saveSession(sessionOn(date, mins, { id: `s${index}`, scoreId, completed }))
+      }
+      return practiceMonths(await tracker.getPracticeCalendar(), year, pieces)
+    }
+
+    it("totals each month of the year asked for, the latest first, and leaves the empty ones out", async () => {
+      const months = await monthsOf([
+        ['2025-12-31', 50, 'scores/nocturne.mxl'],
+        ['2026-01-05', 10, 'scores/nocturne.mxl'],
+        ['2026-01-05', 15, 'scores/prelude.mxl'],
+        ['2026-01-20', 5, 'scores/nocturne.mxl'],
+        ['2026-03-02', 30, 'scores/prelude.mxl'],
+      ])
+
+      expect(months.map(({ month, practiceTimeMs, days }) => [month, practiceTimeMs, days])).toEqual([
+        ['2026-03', minutes(30), 1],
+        ['2026-01', minutes(30), 2],
+      ])
+    })
+
+    it('lists the pieces of a month, the most played first, with their days and full runs', async () => {
+      const [january] = await monthsOf([
+        ['2026-01-05', 10, 'scores/nocturne.mxl', true],
+        ['2026-01-06', 8, 'scores/nocturne.mxl', true],
+        ['2026-01-06', 30, 'scores/prelude.mxl'],
+        ['2026-01-20', 5, 'scores/nocturne.mxl'],
+      ])
+
+      expect(january.pieces).toEqual([
+        { key: 'scores/prelude.mxl', scoreId: 'scores/prelude.mxl', scoreTitle: 'Prélude', composer: 'Bach',
+          practiceTimeMs: minutes(30), days: 1, timesPlayedInFull: 0 },
+        { key: 'scores/nocturne.mxl', scoreId: 'scores/nocturne.mxl', scoreTitle: 'Nocturne', composer: 'Chopin',
+          practiceTimeMs: minutes(23), days: 3, timesPlayedInFull: 2 },
+      ])
+    })
+
+    it('works the parts of a collection as one piece, opened on the part played last', async () => {
+      const [january] = await monthsOf([
+        ['2026-01-05', 10, 'scores/hanon-1.mxl', true],
+        ['2026-01-05', 5, 'scores/hanon-2.mxl'],
+        ['2026-01-09', 5, 'scores/hanon-2.mxl', true],
+        ['2026-01-12', 4, 'scores/hanon-1.mxl'],
+        ['2026-01-14', 6, 'scores/hanon-2.mxl'],
+      ])
+
+      expect(january.pieces).toEqual([
+        // Two exercises on the 5th are one day of the collection.
+        { key: 'scores/hanon-1.mxl', scoreId: 'scores/hanon-2.mxl', scoreTitle: 'Le Pianiste virtuose', composer: 'Hanon',
+          practiceTimeMs: minutes(30), days: 4, timesPlayedInFull: 2 },
+      ])
+    })
+
+    it('keeps a score it has no name for, untitled, as the journal does', async () => {
+      const [january] = await monthsOf([['2026-01-05', 10, '/scores/uploaded.xml']])
+
+      expect(january.pieces).toMatchObject([{ key: '/scores/uploaded.xml', scoreId: '/scores/uploaded.xml', scoreTitle: null, composer: null }])
+    })
+  })
+
+  // The catalog is read once per module: a fresh one per test.
+  describe('getPieces', () => {
+    it('names a listed score as the catalog does, files a part under its collection, and names the rest by their row', async () => {
+      vi.resetModules()
+      vi.stubGlobal('fetch', async () => ({
+        json: async () => ({
+          baseUrl: 'scores/',
+          scores: [
+            { title: 'Swan Lake', composer: 'Tchaikovsky', file: 'swan.mxl' },
+            { title: 'Le Pianiste virtuose', composer: 'Hanon', parts: [{ title: 'Exercice 1', file: 'hanon-1.mxl' }, { title: 'Exercice 2', file: 'hanon-2.mxl' }] },
+          ],
+        }),
+      }))
+      const { initPracticeTracker: freshTracker } = await import('../../public/js/practiceTracker.js')
+      for (const [index, scoreId] of ['scores/swan.mxl', 'scores/hanon-2.mxl', '/scores/uploaded.xml', '/scores/gone.xml'].entries()) {
+        await storage.saveSession(sessionOn('2026-03-04', 10, { id: `s${index}`, scoreId }))
+      }
+      await storage.saveAggregate({ scoreId: '/scores/uploaded.xml', scoreTitle: 'My piece', composer: 'Me' })
+      const fresh = freshTracker(storage)
+
+      const pieces = await fresh.getPieces(await fresh.getPracticeCalendar())
+
+      // A file named nowhere is left to practiceMonths, which keeps it untitled.
+      expect(pieces).toEqual(new Map([
+        ['scores/swan.mxl', { key: 'scores/swan.mxl', scoreTitle: 'Swan Lake', composer: 'Tchaikovsky' }],
+        ['scores/hanon-2.mxl', { key: 'scores/hanon-1.mxl', scoreTitle: 'Le Pianiste virtuose', composer: 'Hanon' }],
+        ['/scores/uploaded.xml', { key: '/scores/uploaded.xml', scoreTitle: 'My piece', composer: 'Me' }],
+      ]))
     })
   })
 

@@ -1,4 +1,4 @@
-// Shared header chrome — the ⚙️ menu and its modals, identical on every page
+// Shared header chrome — the settings menu and its modals, identical on every page
 // that carries it.
 //
 // Every page of the app gets the exact same menu (load a score, what's new,
@@ -23,6 +23,7 @@ import { INSTALL_AVAILABLE_EVENT, installAvailable, promptInstall } from './inst
 import { nativePairingAvailable, openNativePairing } from './midi.js'
 import { keyHintAllowed, storeKeyHintAllowed } from './keyHintSetting.js'
 import { recordError } from './errorLog.js'
+import { openPreviews, previewSlug, previewUrl, previewsWanted, productionUrl } from './previews.js'
 
 const CHANGELOG_SEEN_KEY = 'arabesque:changelog-seen'
 const CHANGELOG_DATE_FORMATTER = new Intl.DateTimeFormat(locale(), {
@@ -44,6 +45,7 @@ export function headerMenu() {
     menuOpen: false,
     toggleMenu() {
       this.menuOpen = !this.menuOpen
+      if (this.menuOpen && this.previewsShown) this.loadPreviews()
     },
     closeMenu() {
       this.menuOpen = false
@@ -90,6 +92,23 @@ export function headerMenu() {
       this.keyHintAllowed = allowed
     },
 
+    // --- Branch previews (previews.js) ---
+    // Read again each time the menu opens: a pull request opened since the page
+    // was is what the player has come to try. undefined until read, null when
+    // it could not be.
+    previewsShown: previewsWanted(),
+    previewSlug,
+    previewList: undefined,
+    async loadPreviews() {
+      this.previewList = await openPreviews()
+    },
+    openPreview(slug) {
+      location.assign(previewUrl(slug))
+    },
+    leavePreview() {
+      location.assign(productionUrl())
+    },
+
     // --- Changelog ("Nouveautés") ---
     changelog: CHANGELOG,
     showChangelogModal: false,
@@ -122,17 +141,18 @@ export function headerMenu() {
     // --- Feedback ---
     feedbackEnabled,
     showFeedbackModal: false,
-    feedback: { message: '', email: '', category: '' },
+    feedback: { message: '', email: '' },
     feedbackStatus: 'idle', // 'idle' | 'sending' | 'sent' | 'error'
     feedbackError: '',
-    // A picture of the screen the modal is covering, or null when the capture
-    // could not be made. Attached by default and shown in the form, so it is
-    // never a surprise — the checkbox opts out.
+    // A picture of the screen the modal is covering — captureViewport's
+    // `{ image, capture }` — or null when the capture could not be made.
+    // Attached by default and shown in the form, so it is never a surprise —
+    // the checkbox opts out.
     feedbackShot: null,
     feedbackShotWanted: true,
 
     async openFeedback() {
-      this.feedback = { message: '', email: defaultFeedbackEmail(), category: '' }
+      this.feedback = { message: '', email: defaultFeedbackEmail() }
       this.feedbackStatus = 'idle'
       this.feedbackError = ''
       this.feedbackShot = null
@@ -159,13 +179,18 @@ export function headerMenu() {
       if (!message || this.feedbackStatus === 'sending') return
       this.feedbackStatus = 'sending'
       this.feedbackError = ''
+      const shot = this.feedbackShotWanted ? this.feedbackShot : null
       try {
         await submitFeedback({
           message,
           email: this.feedback.email,
-          category: this.feedback.category,
-          screenshot: this.feedbackShotWanted ? this.feedbackShot : null,
-          context: { ...buildBaseContext(), ...(this.feedbackContext?.() ?? {}) },
+          screenshot: shot?.image,
+          context: {
+            ...(await buildBaseContext()),
+            ...(this.feedbackContext?.() ?? {}),
+            // How the picture was drawn (drawSettled in screenshot.js).
+            ...(shot && { capture: shot.capture }),
+          },
         })
         this.feedbackStatus = 'sent'
       } catch (err) {
@@ -177,30 +202,29 @@ export function headerMenu() {
   }
 }
 
-// The ⚙️ trigger + popover. Replaces a [data-menu-slot] placeholder so it lands
+// The settings trigger + popover. Replaces a [data-menu-slot] placeholder so it lands
 // exactly where each page wants it in the header.
 const TRIGGER_HTML = `
 <div class="pt-popover-anchor"
      @${INSTALL_AVAILABLE_EVENT}.window="canInstall = $event.detail"
      @click.outside="closeMenu()">
-  <button type="button" class="pt-icon-button pt-changelog-btn" :aria-pressed="menuOpen" :aria-label="$t('menu.open')" @click="toggleMenu()">
-    ⚙️
+  <button type="button" class="pt-icon-button pt-changelog-btn" data-icon="settings" :aria-pressed="menuOpen" :aria-label="$t('menu.open')" @click="toggleMenu()">
     <span class="pt-changelog-dot" x-show="hasUnseenChangelog" aria-hidden="true"></span>
   </button>
   <div class="pt-popover" x-show="menuOpen" x-cloak>
     <div class="pt-popover__section">
-      <a href="score.html" class="pt-menu-item" @click="closeMenu()" x-text="$t('library.loadScore')">📄 Charger une partition</a>
-      <button type="button" class="pt-menu-item" x-show="canInstall" @click="install()" x-text="$t('menu.install')">📲 Installer l'application</button>
-      <button type="button" class="pt-menu-item" x-show="canPairMIDI" @click="pairMIDI()" x-text="$t('score.connectMidi')">🎹 Connecter clavier MIDI</button>
-      <button type="button" class="pt-menu-item" @click="openChangelog()">
-        <span x-text="$t('library.changelog')">✨ Nouveautés</span>
+      <a href="score.html" class="pt-menu-item" @click="closeMenu()" data-icon="file" x-text="$t('library.loadScore')">Charger une partition</a>
+      <button type="button" class="pt-menu-item" x-show="canInstall" @click="install()" data-icon="smartphone" x-text="$t('menu.install')">Installer l'application</button>
+      <button type="button" class="pt-menu-item" x-show="canPairMIDI" @click="pairMIDI()" data-icon="piano" x-text="$t('score.connectMidi')">Connecter clavier MIDI</button>
+      <button type="button" class="pt-menu-item" @click="openChangelog()" data-icon="sparkles">
+        <span x-text="$t('library.changelog')">Nouveautés</span>
         <span class="pt-menu-dot" x-show="hasUnseenChangelog" aria-hidden="true"></span>
       </button>
-      <button type="button" class="pt-menu-item" x-show="feedbackEnabled" @click="openFeedback()" x-text="$t('library.feedback')">💬 Avis</button>
-      <a href="practice.html" class="pt-menu-item" @click="closeMenu()" x-text="$t('menu.practice')">📅 Assiduité</a>
-      <a href="data.html" class="pt-menu-item" @click="closeMenu()" x-text="$t('menu.data')">🗂 Données</a>
-      <a href="support.html" class="pt-menu-item" @click="closeMenu()" x-text="$t('menu.support')">🛟 Assistance</a>
-      <a href="privacy.html" class="pt-menu-item" @click="closeMenu()" x-text="$t('menu.privacy')">🔒 Confidentialité</a>
+      <button type="button" class="pt-menu-item" x-show="feedbackEnabled" @click="openFeedback()" data-icon="message" x-text="$t('library.feedback')">Avis</button>
+      <a href="practice.html" class="pt-menu-item" @click="closeMenu()" data-icon="calendar" x-text="$t('menu.practice')">Assiduité</a>
+      <a href="data.html" class="pt-menu-item" @click="closeMenu()" data-icon="data" x-text="$t('menu.data')">Données</a>
+      <a href="support.html" class="pt-menu-item" @click="closeMenu()" data-icon="support" x-text="$t('menu.support')">Assistance</a>
+      <a href="privacy.html" class="pt-menu-item" @click="closeMenu()" data-icon="lock" x-text="$t('menu.privacy')">Confidentialité</a>
     </div>
     <hr />
     <div class="pt-popover__section">
@@ -218,6 +242,19 @@ const TRIGGER_HTML = `
         <button type="button" :aria-pressed="String(!keyHintAllowed)" @click="setKeyHintAllowed(false)" x-text="$t('menu.keyHintNever')">Jamais</button>
       </div>
     </div>
+    <hr x-show="previewsShown" />
+    <div class="pt-popover__section" x-show="previewsShown">
+      <h4 x-text="$t('previews.heading')">Préversions</h4>
+      <button type="button" class="pt-menu-item" x-show="previewSlug" @click="leavePreview()" x-text="$t('previews.production')">↩︎ Version publiée</button>
+      <template x-for="preview in previewList ?? []" :key="preview.slug">
+        <button type="button" class="pt-menu-item pt-preview-item" :aria-current="String(preview.slug === previewSlug)" @click="openPreview(preview.slug)">
+          <span class="pt-preview-item__number" x-text="'#' + preview.number"></span>
+          <span x-text="preview.title"></span>
+        </button>
+      </template>
+      <small class="pt-hint" x-show="previewList?.length === 0" x-text="$t('previews.none')"></small>
+      <small class="pt-hint" x-show="previewList === null" x-text="$t('previews.unavailable')"></small>
+    </div>
   </div>
 </div>`
 
@@ -227,8 +264,8 @@ const MODALS_HTML = `
 <dialog class="pt-changelog-dialog" :open="showChangelogModal">
   <article>
     <header>
-      <p><strong x-text="$t('library.changelog')">✨ Nouveautés</strong></p>
-      <button :aria-label="$t('common.close')" rel="prev" @click="showChangelogModal = false"></button>
+      <p><strong x-text="$t('library.changelog')">Nouveautés</strong></p>
+      <button :aria-label="$t('common.close')" rel="prev" data-icon="x" @click="showChangelogModal = false"></button>
     </header>
     <div class="pt-modal-body">
       <template x-for="entry in changelog" :key="entry.date">
@@ -247,13 +284,13 @@ const MODALS_HTML = `
 <dialog :open="showFeedbackModal">
   <article>
     <header>
-      <p><strong x-text="$t('feedback.title')">💬 Votre avis</strong></p>
-      <button :aria-label="$t('common.close')" rel="prev" @click="closeFeedback()"></button>
+      <p><strong x-text="$t('feedback.title')">Votre avis</strong></p>
+      <button :aria-label="$t('common.close')" rel="prev" data-icon="x" @click="closeFeedback()"></button>
     </header>
     <div class="pt-modal-body">
     <template x-if="feedbackStatus === 'sent'">
       <div>
-        <p x-text="$t('feedback.thanks')">Merci, c’est bien reçu ! 🙏</p>
+        <p x-text="$t('feedback.thanks')">Merci, c’est bien reçu !</p>
         <footer>
           <button type="button" @click="closeFeedback()" x-text="$t('common.close')">Fermer</button>
         </footer>
@@ -262,16 +299,6 @@ const MODALS_HTML = `
     <template x-if="feedbackStatus !== 'sent'">
       <form @submit.prevent="sendFeedback()">
         <p class="pt-feedback-intro" x-text="$t('feedback.intro')"></p>
-        <label>
-          <span x-text="$t('feedback.categoryLabel')">Type</span>
-          <select x-model="feedback.category" :disabled="feedbackStatus === 'sending'">
-            <option value="" x-text="$t('feedback.categoryNone')">—</option>
-            <option value="bug" x-text="$t('feedback.categoryBug')">🐞 Bug</option>
-            <option value="idea" x-text="$t('feedback.categoryIdea')">💡 Idée</option>
-            <option value="score" x-text="$t('feedback.categoryScore')">🎼 Partition souhaitée</option>
-            <option value="other" x-text="$t('feedback.categoryOther')">Autre</option>
-          </select>
-        </label>
         <label>
           <span x-text="$t('feedback.messageLabel')">Message</span>
           <textarea x-model="feedback.message" rows="6" maxlength="5000" required :disabled="feedbackStatus === 'sending'" :placeholder="$t('feedback.messagePlaceholder')"></textarea>
@@ -287,7 +314,7 @@ const MODALS_HTML = `
               <input type="checkbox" x-model="feedbackShotWanted" :disabled="feedbackStatus === 'sending'" />
               <span x-text="$t('feedback.screenshotLabel')">Joindre l’image de l’écran</span>
             </label>
-            <img class="pt-feedback-shot__preview" x-show="feedbackShotWanted" :src="feedbackShot" :alt="$t('feedback.screenshotAlt')" />
+            <img class="pt-feedback-shot__preview" x-show="feedbackShotWanted" :src="feedbackShot.image" :alt="$t('feedback.screenshotAlt')" />
           </div>
         </template>
         <small class="pt-feedback-privacy" x-text="$t('feedback.privacy')"></small>

@@ -21,4 +21,23 @@ describe('capture.sh', () => {
     expect(pages).not.toHaveLength(0)
     for (const page of pages) expect(read(`public/${page}`), page).toContain('</head>')
   })
+
+  // The history is opened, then put on a tab, by the labels of their buttons
+  // (play.js, democlick): a label reworded would leave the shot on the score.
+  it('clicks buttons by labels the French locale still has', () => {
+    const [, clicks] = /democlick=([^"&\s]+)/.exec(capture)
+    const labels = decodeURIComponent(clicks).split(',')
+    expect(labels).toHaveLength(2)
+    const french = read('public/js/locales/fr.js')
+    for (const label of labels) expect(french, label).toContain(`'${label}'`)
+  })
+
+  // The history it seeds is of bars: one the score does not have is practice
+  // the app counts and its maps cannot show.
+  it('seeds each piece with the bars its file has', () => {
+    const barCounts = JSON.parse(read('test/js/bar-counts.json'))
+    const pieces = [...read('scripts/demo/seed.js').matchAll(/file: '([^']+)', measures: (\d+)/g)]
+    expect(pieces).not.toHaveLength(0)
+    for (const [, file, measures] of pieces) expect(Number(measures), file).toBe(barCounts[file])
+  })
 })

@@ -4,12 +4,16 @@
     python3 scripts/appstore/push_listing.py                 # metadata only
     python3 scripts/appstore/push_listing.py --screenshots tmp/appstore-screenshots
     python3 scripts/appstore/push_listing.py --attach-build  # newest valid build
+    python3 scripts/appstore/push_listing.py --skip-metadata --submit  # to App Review
 
 Idempotent: it looks everything up by bundle id rather than carrying pasted
 identifiers, so it still works on version 1.1, and re-running overwrites rather
-than duplicating. Screenshots replace what is already in each set.
+than duplicating. Screenshots replace what is already in each set. With
+--attach-build and no version being prepared, it makes the one the build was
+made as, which Apple fills from the version before.
 
-It never submits for review — that stays a deliberate human act.
+It submits for review only on --submit, last of all: handing a version to
+Apple is a decision, never a side effect of pushing its listing.
 
 Two things it cannot do, because the API has no endpoint for them:
 
@@ -49,14 +53,16 @@ EDITABLE_STATES = {
 }
 
 
-def find_ids():
+def find_ids(create_version):
     app_id = asc.app_id()
 
     _, d = asc.call("GET", f"/v1/apps/{app_id}/appStoreVersions?limit=10")
     d_versions = d.get("data", [])
     versions = [v for v in d_versions if v["attributes"]["appStoreState"] in EDITABLE_STATES]
+    if not versions and create_version:
+        versions = [version_of_newest_build(app_id)]
     if not versions:
-        raise SystemExit("no editable version — create one in App Store Connect first")
+        raise SystemExit("no editable version — pass --attach-build to make the newest build's")
     version_id = versions[0]["id"]
 
     # Once a version is on sale, its app info is locked and a second one takes
@@ -85,6 +91,17 @@ def find_ids():
         "info_loc": localization(f"/v1/appInfos/{app_info_id}/appInfoLocalizations",
                                  "app info localization"),
     }
+
+
+def version_of_newest_build(app_id):
+    build = asc.newest_build(app_id)
+    _, pre = asc.call("GET", f"/v1/builds/{build['id']}/preReleaseVersion")
+    number = pre["data"]["attributes"]["version"]
+    created = asc.expect(f"create version {number}", *asc.call("POST", "/v1/appStoreVersions", {
+        "data": {"type": "appStoreVersions",
+                 "attributes": {"platform": "IOS", "versionString": number},
+                 "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}}))
+    return created["data"]
 
 
 def push_metadata(ids):
@@ -250,20 +267,70 @@ def attach_newest_build(ids):
         {"data": {"type": "builds", "id": newest["id"]}}))
 
 
+# What Apple's approval does to a version, by its release type.
+ON_APPROVAL = {
+    "AFTER_APPROVAL": "goes on sale as soon as Apple approves it",
+    "MANUAL": "waits to be released by hand once Apple approves it",
+    "SCHEDULED": "goes on sale on its scheduled date once Apple approves it",
+}
+
+
+def submit_for_review(ids):
+    """Hand the version to App Review. Everything a run pushes before this is a
+    draft that can be pushed again; this is the one step that is not."""
+    print("Review")
+    _, got = asc.call("GET", f"/v1/appStoreVersions/{ids['version']}")
+    version = got["data"]["attributes"]
+    if version["appStoreState"] == "WAITING_FOR_REVIEW":
+        print(f"  --    {version['versionString']} is already waiting for review, nothing submitted")
+        return
+    _, build = asc.call("GET", f"/v1/appStoreVersions/{ids['version']}/build")
+    if not build.get("data"):
+        raise SystemExit("  FAIL  no build on the version — pass --attach-build")
+
+    # Apple keeps one submission open per platform, so one a run left behind
+    # when it failed half-way is taken up again rather than tripped over.
+    _, d = asc.call("GET", f"/v1/reviewSubmissions?filter[app]={ids['app']}"
+                           "&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW")
+    left_open = d.get("data") or []
+    if left_open:
+        submission = left_open[0]["id"]
+        _, d = asc.call("GET", f"/v1/reviewSubmissions/{submission}/items")
+        has_version = bool(d.get("data"))
+    else:
+        created = asc.expect("open a submission", *asc.call("POST", "/v1/reviewSubmissions", {
+            "data": {"type": "reviewSubmissions", "attributes": {"platform": "IOS"},
+                     "relationships": {"app": {"data": {"type": "apps", "id": ids["app"]}}}}}))
+        submission, has_version = created["data"]["id"], False
+
+    if not has_version:
+        asc.expect(f"add version {version['versionString']}", *asc.call("POST", "/v1/reviewSubmissionItems", {
+            "data": {"type": "reviewSubmissionItems", "relationships": {
+                "reviewSubmission": {"data": {"type": "reviewSubmissions", "id": submission}},
+                "appStoreVersion": {"data": {"type": "appStoreVersions", "id": ids["version"]}}}}}))
+    asc.expect("submit for review", *asc.call("PATCH", f"/v1/reviewSubmissions/{submission}", {
+        "data": {"type": "reviewSubmissions", "id": submission, "attributes": {"submitted": True}}}))
+    print(f"        {version['versionString']} {ON_APPROVAL.get(version['releaseType'], version['releaseType'])}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--screenshots", type=pathlib.Path, metavar="DIR",
                         help="upload the PNGs in DIR (see scripts/demo/capture.sh)")
     parser.add_argument("--attach-build", action="store_true",
-                        help="attach the newest valid build to the version")
+                        help="attach the newest valid build to the version, "
+                             "making the version if none is being prepared")
     parser.add_argument("--price-free", action="store_true",
                         help="create the free price schedule (only needed once)")
     parser.add_argument("--skip-metadata", action="store_true")
+    parser.add_argument("--submit", action="store_true",
+                        help="submit the version for review, once everything "
+                             "else asked for is pushed")
     args = parser.parse_args()
 
     try:
-        ids = find_ids()
+        ids = find_ids(create_version=args.attach_build)
     except asc.ConfigError as e:
         raise SystemExit(f"error: {e}")
 
@@ -277,12 +344,15 @@ def main():
         push_screenshots(ids, args.screenshots)
     if args.attach_build:
         attach_newest_build(ids)
+    if args.submit:
+        submit_for_review(ids)
 
     print("\nStill by hand in App Store Connect:")
     print("  • App Privacy (the nutrition labels) — no API endpoint exists")
     if not contact_written and not args.skip_metadata:
         print("  • Review contact: first name, last name, phone, email")
-    print("  • Submitting for review")
+    if not args.submit:
+        print("  • Submitting for review — or run again with --skip-metadata --submit")
 
 
 if __name__ == "__main__":

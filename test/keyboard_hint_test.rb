@@ -7,11 +7,7 @@ require_relative 'test_helper'
 # two-measures.xml is one whole note per bar, C4 then D4, right hand.
 class KeyboardHintTest < CapybaraTestBase
   def setup
-    # The strip fades in, and under a parked clock that fade can sit at its
-    # first frame — opacity 0, which Capybara takes for not visible. Reduced
-    # motion drops it: the strip is there the moment x-show reveals it.
-    page.driver.browser.page.command('Emulation.setEmulatedMedia',
-                                     features: [{ name: 'prefers-reduced-motion', value: 'reduce' }])
+    reduce_motion
   end
 
   def test_wrong_keys_for_a_note_bring_the_keyboard_up_with_that_note_lit
@@ -113,7 +109,7 @@ class KeyboardHintTest < CapybaraTestBase
   end
 
   # Feedback dea5ac23: a player who reads fluently was closing it at every
-  # session. "Ne plus l'afficher" puts it away beyond the day, and the ⚙️ menu
+  # session. "Ne plus l'afficher" puts it away beyond the day, and the settings menu
   # is the way back.
   def test_it_can_be_put_away_for_good_and_let_back_from_the_menu
     open_two_measures
@@ -190,23 +186,16 @@ class KeyboardHintTest < CapybaraTestBase
   # count toward the next mode either.
   def test_strict_mode_never_brings_it_up
     open_two_measures
-    click_on '⏱ Mode strict'
+    click_on 'Métronome'
     3.times { play_note('G4') }
     assert_no_selector '.pt-keyhint'
 
-    click_on 'Libre'
+    click_on 'Métronome'
     play_note('G4')
     assert_no_selector '.pt-keyhint'
   end
 
   private
-
-  # The beat after the last note, which takes the cursor back to the top.
-  # Waited for before the clock is parked: parked ahead of it, a 20 s advance
-  # was seen not to reach the wait the keyboard counts from there.
-  def assert_back_at_the_top
-    assert_no_selector 'svg g.vf-notehead.played-note'
-  end
 
   def assert_stays_down_on_the_next_score
     open_two_measures
@@ -216,12 +205,6 @@ class KeyboardHintTest < CapybaraTestBase
       advance_clock(100)
       assert_keyboard_down
     end
-  end
-
-  # Down the way x-show puts it, rather than merely not visible: a strip
-  # caught mid-fade would pass assert_no_selector.
-  def assert_keyboard_down
-    assert_selector '.pt-keyhint[style*="display: none"]', visible: :all
   end
 
   # However long the results are read, and after they are closed. Inside

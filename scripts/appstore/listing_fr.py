@@ -22,11 +22,11 @@ Le clavier se connecte en USB ou en Bluetooth. Chaque note jouée est comparée 
 la partition et se colore aussitôt. Une fausse note ne passe pas : le morceau \
 attend la bonne.
 
-TROIS FAÇONS DE TRAVAILLER
-• Déchiffrage libre — vous avancez à votre rythme, sans contrainte de tempo.
-• Mode entraînement — chaque mesure doit être jouée trois fois sans erreur \
-avant de passer à la suivante.
-• Mode strict — au tempo, sans fausse note, avec un score de justesse à la fin.
+QUATRE FAÇONS DE TRAVAILLER
+• Jeu libre — vous avancez à votre rythme, sans contrainte de tempo.
+• Boucle — un passage de votre choix, repris jusqu'à ce qu'il tienne.
+• Métronome — au clic, avec un score de justesse à la fin.
+• Par cœur — les notes masquées : la mesure se dévoile si vous bloquez.
 
 CE QUE VOUS DEVEZ TRAVAILLER
 L'app repère les mesures qui vous résistent — celles dont le taux d'erreur ne \
@@ -39,7 +39,7 @@ au clavier, les lectures complètes et les séries de jours tenus. De quoi voir 
 les semaines assidues et les trous, sans se raconter d'histoires.
 
 UNE BIBLIOTHÈQUE CLASSIQUE
-Plus de 65 partitions du domaine public : les inventions de Bach, les \
+Plus de 75 partitions du domaine public : les inventions de Bach, les \
 arabesques de Debussy, les nocturnes de Chopin, le Hanon au complet. \
 Recherchables en jouant leurs premières notes au clavier. Vous pouvez aussi \
 ouvrir vos propres fichiers MusicXML.
@@ -90,12 +90,13 @@ pratique.
 # what an update changes for someone who has the app. Rewrite it for each
 # release. 4000 max.
 WHATS_NEW = """\
-L'export de sauvegarde fonctionne enfin dans l'app : il ouvre le partage \
-d'iOS, pour enregistrer le fichier dans Fichiers ou l'envoyer par AirDrop ou \
-Mail.
+Jouer par cœur : l'interrupteur « Par cœur » masque les notes, et la mesure se \
+dévoile si vous bloquez. L'historique tient la carte de ce que vous savez, \
+mesure par mesure, jusqu'au statut « Par cœur ».
 
-« Connecter clavier MIDI » ouvre directement le jumelage Bluetooth d'iOS, et la \
-fenêtre se referme d'elle-même dès que le clavier est connecté.
+Aussi : une fiche « À propos » pour les grands morceaux (l'œuvre, son \
+compositeur, comment la travailler), l'historique d'une partition en trois \
+onglets, et l'assiduité résumée mois par mois.
 """
 
 REVIEW_NOTES = """\

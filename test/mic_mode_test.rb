@@ -29,16 +29,16 @@ class MicModeTest < CapybaraTestBase
     # The test environment connects the mock keyboard, which hides the mic
     # button: take it away as a keyboard switched off would.
     page.execute_script('Alpine.$data(document.documentElement).bluetoothConnected = false')
-    click_on '🎤 Mode micro'
-    assert_button '🎤 Micro actif'
+    click_on 'Mode micro'
+    assert_button 'Micro actif'
 
     sing('C4')
-    assert_selector 'svg g.vf-notehead.played-note', count: 1
+    assert_selector 'svg .vf-notehead.played-note', count: 1
     sing('E4') # legato: the new pitch takes over, releasing the old one
-    assert_selector 'svg g.vf-notehead.played-note', count: 2
+    assert_selector 'svg .vf-notehead.played-note', count: 2
 
-    click_on '🎤 Micro actif'
-    assert_button '🎤 Mode micro'
+    click_on 'Micro actif'
+    assert_button 'Mode micro'
   end
 
   private

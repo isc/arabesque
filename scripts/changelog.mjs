@@ -54,6 +54,7 @@
 import { readFileSync, writeFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { mergeChangelog } from '../public/js/changelog.js'
+import { collapse } from '../public/js/utils.js'
 import { replaceOnce } from './replace-once.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
@@ -77,11 +78,6 @@ const INDENT = '  '
 const fail = (name, problem) => {
   throw new Error(`changelog.d/${name}: ${problem}`)
 }
-
-// Spaces and tabs only, never \s: French copy is full of U+00A0 (« 94 % »,
-// « ⏸ : »), and collapsing those would take away the space the typography
-// needs.
-const collapse = (text) => text.replace(/[ \t\r\n]+/g, ' ').trim()
 
 // → { date, name, fr, en }. Throws on anything a reader would call malformed,
 // naming the file, so a mistake is caught by the test suite rather than by a

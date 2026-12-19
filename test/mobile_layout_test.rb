@@ -2,13 +2,13 @@ require_relative 'test_helper'
 
 # Phone-width layout. Every assertion here stands for a bug that shipped: on a
 # 390px screen the library table forced the whole page 254px sideways, the score
-# page put the ⚙️ button off-screen, the backup file picker did the same to the
+# page put the settings button off-screen, the backup file picker did the same to the
 # data page, and the engraved title took a third of the width. None of them are
 # visible at desktop width, which is why they lasted.
 class MobileLayoutTest < CapybaraTestBase
   PHONE = [390, 844].freeze # iPhone 13, the narrow end of what the app meets
   # A catalog score, not an uploaded file: only a score with a URL gets the
-  # "Historique" pill, and it is the one that pushed ⚙️ off the right edge.
+  # "Historique" pill, and it is the one that pushed the settings button off the right edge.
   SCORE_URL = 'scores/Waltz_in_A_MinorChopin.mxl'.freeze
 
   # A page wider than the viewport is the failure mode this whole breakpoint
@@ -41,7 +41,7 @@ class MobileLayoutTest < CapybaraTestBase
   end
 
   # The topbar's actions don't shrink, so on a phone they have to wrap onto a
-  # row of their own — otherwise the last one (⚙️) is drawn past the edge.
+  # row of their own — otherwise the last one (the settings button) is drawn past the edge.
   def test_topbar_actions_stay_on_screen
     page.current_window.resize_to(*PHONE)
     visit "/score.html?url=#{SCORE_URL}"
@@ -141,6 +141,30 @@ class MobileLayoutTest < CapybaraTestBase
     assert_selector '.pt-library__main', visible: true
     assert_selector '.pt-filters', visible: true
     assert_no_selector '.pt-librarytabs', visible: true
+  end
+
+  # On a tablet the journal and the score list each scroll within the screen,
+  # and both stopped 32px short of its bottom edge: the page's padding and the
+  # grid's sat under them as a band of plain background. That room belongs at
+  # the end of what each list scrolls, where it shows once the list is done.
+  def test_the_library_lists_run_to_the_bottom_of_a_tablet_screen
+    page.current_window.resize_to(*IPAD)
+    visit '/library.html'
+    assert_selector 'tbody tr'
+
+    edges = page.evaluate_script(<<~JS)
+      [...document.querySelectorAll('.pt-library__sidebar, .pt-library__main')].map(list => {
+        list.scrollTop = list.scrollHeight
+        const end = list.getBoundingClientRect().bottom
+        // Alpine's <template>s come last and take no room.
+        const last = [...list.children].filter(child => child.getClientRects().length).pop()
+        return { bottom: innerHeight - end, room: end - last.getBoundingClientRect().bottom }
+      })
+    JS
+    edges.each do |edge|
+      assert_in_delta 0, edge['bottom'], 1, "a list stops #{edge['bottom']}px above the screen's bottom edge"
+      assert_operator edge['room'], :>=, 15, 'the end of a list sits flush on the edge'
+    end
   end
 
   # A score title and a journal line sit one above the other on a phone; 8px of
