@@ -638,6 +638,9 @@ export default {
     back: 'Revenir à la version publiée',
     shown: 'préversions affichées dans le menu',
     hidden: 'préversions masquées',
+    // A developer's page (dev/mic-capture.html), reached from here because
+    // the iOS app has no address bar.
+    micCapture: 'Prise pour le mode micro',
   },
   notFound: {
     heading: 'Page introuvable',

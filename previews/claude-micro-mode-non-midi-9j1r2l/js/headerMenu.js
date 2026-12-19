@@ -15,15 +15,15 @@
 // Page-specific seam (kept out of here): feedbackContext() — extra,
 // non-identifying context merged into a report (practice stats on the library,
 // current score on the score page).
-import { CHANGELOG } from './changelog.js?v=64ee3a241a7e'
-import { startOfLocalDay } from './days.js?v=64ee3a241a7e'
-import { feedbackEnabled, buildBaseContext, submitFeedback, defaultFeedbackEmail } from './feedback.js?v=64ee3a241a7e'
-import { getLang, locale } from './i18n.js?v=64ee3a241a7e'
-import { INSTALL_AVAILABLE_EVENT, installAvailable, promptInstall } from './installPrompt.js?v=64ee3a241a7e'
-import { nativePairingAvailable, openNativePairing } from './midi.js?v=64ee3a241a7e'
-import { keyHintAllowed, storeKeyHintAllowed } from './keyHintSetting.js?v=64ee3a241a7e'
-import { recordError } from './errorLog.js?v=64ee3a241a7e'
-import { openPreviews, previewSlug, previewUrl, previewsWanted, productionUrl } from './previews.js?v=64ee3a241a7e'
+import { CHANGELOG } from './changelog.js?v=8451437a5763'
+import { startOfLocalDay } from './days.js?v=8451437a5763'
+import { feedbackEnabled, buildBaseContext, submitFeedback, defaultFeedbackEmail } from './feedback.js?v=8451437a5763'
+import { getLang, locale } from './i18n.js?v=8451437a5763'
+import { INSTALL_AVAILABLE_EVENT, installAvailable, promptInstall } from './installPrompt.js?v=8451437a5763'
+import { nativePairingAvailable, openNativePairing } from './midi.js?v=8451437a5763'
+import { keyHintAllowed, storeKeyHintAllowed } from './keyHintSetting.js?v=8451437a5763'
+import { recordError } from './errorLog.js?v=8451437a5763'
+import { openPreviews, previewSlug, previewUrl, previewsWanted, productionUrl } from './previews.js?v=8451437a5763'
 
 const CHANGELOG_SEEN_KEY = 'arabesque:changelog-seen'
 const CHANGELOG_DATE_FORMATTER = new Intl.DateTimeFormat(locale(), {
@@ -163,7 +163,7 @@ export function headerMenu() {
       // visit ever opens the form. Nothing waits on the result — null,
       // from a capture that failed or a browser that could not make one, simply
       // means the form offers no picture and the report goes as words alone.
-      const { captureViewport } = await import('./screenshot.js?v=64ee3a241a7e')
+      const { captureViewport } = await import('./screenshot.js?v=8451437a5763')
       this.feedbackShot = await captureViewport()
     },
 
@@ -253,6 +253,7 @@ const TRIGGER_HTML = `
         </button>
       </template>
       <small class="pt-hint" x-show="previewList?.length === 0" x-text="$t('previews.none')"></small>
+      <a href="dev/mic-capture.html" class="pt-menu-item" data-icon="mic" x-text="$t('previews.micCapture')">Prise pour le mode micro</a>
       <small class="pt-hint" x-show="previewList === null" x-text="$t('previews.unavailable')"></small>
     </div>
   </div>

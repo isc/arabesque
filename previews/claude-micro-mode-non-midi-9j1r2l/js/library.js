@@ -1,20 +1,20 @@
-import { initMidi } from './midi.js?v=64ee3a241a7e'
-import { initPracticeTracker } from './practiceTracker.js?v=64ee3a241a7e'
-import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js?v=64ee3a241a7e'
-import { statusCriteria } from './statusCriteria.js?v=64ee3a241a7e'
-import { initStorage } from './storage.js?v=64ee3a241a7e'
-import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js?v=64ee3a241a7e'
-import { journalEntryHelpers } from './journalEntries.js?v=64ee3a241a7e'
-import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js?v=64ee3a241a7e'
-import { headerMenu } from './headerMenu.js?v=64ee3a241a7e'
-import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js?v=64ee3a241a7e'
-import { initAutoSync } from './autoSync.js?v=64ee3a241a7e'
-import { onDayChange } from './dayRollover.js?v=64ee3a241a7e'
-import { daysBetween } from './days.js?v=64ee3a241a7e'
-import { t, locale } from './i18n.js?v=64ee3a241a7e'
-import { recordError } from './errorLog.js?v=64ee3a241a7e'
-import { MIN_MATCH } from './fingerprints.js?v=64ee3a241a7e'
-import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js?v=64ee3a241a7e'
+import { initMidi } from './midi.js?v=8451437a5763'
+import { initPracticeTracker } from './practiceTracker.js?v=8451437a5763'
+import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js?v=8451437a5763'
+import { statusCriteria } from './statusCriteria.js?v=8451437a5763'
+import { initStorage } from './storage.js?v=8451437a5763'
+import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js?v=8451437a5763'
+import { journalEntryHelpers } from './journalEntries.js?v=8451437a5763'
+import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js?v=8451437a5763'
+import { headerMenu } from './headerMenu.js?v=8451437a5763'
+import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js?v=8451437a5763'
+import { initAutoSync } from './autoSync.js?v=8451437a5763'
+import { onDayChange } from './dayRollover.js?v=8451437a5763'
+import { daysBetween } from './days.js?v=8451437a5763'
+import { t, locale } from './i18n.js?v=8451437a5763'
+import { recordError } from './errorLog.js?v=8451437a5763'
+import { MIN_MATCH } from './fingerprints.js?v=8451437a5763'
+import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js?v=8451437a5763'
 
 const STATUS_RANK = Object.fromEntries(STATUS_ORDER.map((s, i) => [s, i]))
 // Two weeks of journal: eight days dropped a Tuesday/Wednesday pair out of
@@ -678,16 +678,21 @@ export function libraryApp() {
     // can hide the sub-line entirely instead of leaving an empty row. Runs
     // played with one hand are counted apart: they are not the piece played
     // in full, and they don't move "last played in full".
+    //
+    // The line may break before the date and nowhere else. Kept on one line,
+    // "153× joué · 28× une main · il y a 2 mois" made the table wider than
+    // its column beside the journal on a 1024px iPad, and the list scrolled
+    // sideways (feedback ab578a85).
     getPracticeSubline(score) {
       const agg = this.aggregateFor(score)
       const last = agg?.lastCompletedAt || agg?.lastPlayedAt
       const times = agg?.timesCompleted || 0
       const oneHand = agg?.timesCompletedOneHand || 0
-      const parts = []
-      if (times > 0) parts.push(t('library.timesPlayed', { n: times }))
-      if (oneHand > 0) parts.push(t('library.timesPlayedOneHand', { n: oneHand }))
-      if (last) parts.push(formatRelativeDate(last))
-      return parts.join(' · ')
+      const counts = []
+      if (times > 0) counts.push(t('library.timesPlayed', { n: times }))
+      if (oneHand > 0) counts.push(t('library.timesPlayedOneHand', { n: oneHand }))
+      const parts = [counts.join(' · '), last && formatRelativeDate(last)].filter(Boolean)
+      return parts.map((part) => part.replaceAll(' ', ' ')).join(' · ')
     },
 
     formatDate,
