@@ -6,16 +6,16 @@
 // per year in memory: the year arrows then redraw without touching IndexedDB,
 // and the streaks stay honest across a year boundary, which a per-year read
 // could not do.
-import { initStorage } from './storage.js?v=3e67fdf53190'
-import { initPracticeTracker } from './practiceTracker.js?v=3e67fdf53190'
-import { LEVELS, levelFor, practiceMonths, practiceStreaks, practiceYearStats } from './practiceJournal.js?v=3e67fdf53190'
-import { localDayKey, startOfLocalDay } from './days.js?v=3e67fdf53190'
-import { initAutoSync } from './autoSync.js?v=3e67fdf53190'
-import { onDayChange } from './dayRollover.js?v=3e67fdf53190'
-import { capitalized, formatDuration, formatVerboseDate } from './utils.js?v=3e67fdf53190'
-import { journalEntryHelpers } from './journalEntries.js?v=3e67fdf53190'
-import { headerMenu } from './headerMenu.js?v=3e67fdf53190'
-import { t, tn, locale } from './i18n.js?v=3e67fdf53190'
+import { initStorage } from './storage.js?v=4640262a5254'
+import { initPracticeTracker } from './practiceTracker.js?v=4640262a5254'
+import { LEVELS, levelFor, practiceMonths, practiceStreaks, practiceYearStats } from './practiceJournal.js?v=4640262a5254'
+import { localDayKey, startOfLocalDay } from './days.js?v=4640262a5254'
+import { initAutoSync } from './autoSync.js?v=4640262a5254'
+import { onDayChange } from './dayRollover.js?v=4640262a5254'
+import { capitalized, formatDuration, formatVerboseDate } from './utils.js?v=4640262a5254'
+import { journalEntryHelpers } from './journalEntries.js?v=4640262a5254'
+import { headerMenu } from './headerMenu.js?v=4640262a5254'
+import { t, tn, locale } from './i18n.js?v=4640262a5254'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat(locale(), { month: 'short' })
 const MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' })

@@ -1612,7 +1612,9 @@ a:hover { text-decoration: underline; }
 
 /* The "last played" cell. */
 .pt-row__time { color: var(--pt-text-muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
-.pt-row__time small { display: block; color: var(--pt-text-subtle); font-size: var(--pt-font-size-xs); margin-top: 2px; }
+/* Its sub-line wraps, but only where getPracticeSubline() leaves a plain space:
+   before the date. */
+.pt-row__time small { display: block; color: var(--pt-text-subtle); font-size: var(--pt-font-size-xs); margin-top: 2px; white-space: normal; }
 
 /* Library uses an app-shell layout: the page fills the viewport and never
    scrolls itself; only the sidebar and the table list scroll, each within
