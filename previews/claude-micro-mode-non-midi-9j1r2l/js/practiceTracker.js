@@ -1,10 +1,10 @@
-import { initStorage } from './storage.js'
-import { TWO_HANDS, handsKey } from './hands.js'
-import { scopedKey } from './profiles.js'
-import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js'
-import { loadCatalog } from './catalog.js'
-import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js'
-import { measuresToReinforce } from './reinforcement.js'
+import { initStorage } from './storage.js?v=64ee3a241a7e'
+import { TWO_HANDS, handsKey } from './hands.js?v=64ee3a241a7e'
+import { scopedKey } from './profiles.js?v=64ee3a241a7e'
+import { localDayKey, shiftDayKey, startOfLocalDay, byStartedAt, sessionDay } from './days.js?v=64ee3a241a7e'
+import { fileUrl, isCollection, loadCatalog, partsOf } from './catalog.js?v=64ee3a241a7e'
+import { getFullPlaythroughs, getLastMeasureEndTime, sessionAttempts } from './practiceTime.js?v=64ee3a241a7e'
+import { measuresToReinforce } from './reinforcement.js?v=64ee3a241a7e'
 import {
   AGGREGATES_VERSION,
   applyName,
@@ -12,8 +12,8 @@ import {
   foldSession,
   knownNames,
   titleOf,
-} from './aggregates.js'
-import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js'
+} from './aggregates.js?v=64ee3a241a7e'
+import { buildDailyLog, buildPracticeCalendar, buildScoreHistory } from './practiceJournal.js?v=64ee3a241a7e'
 
 // Where a session interrupted by a page teardown waits to be closed properly
 // (see stashPendingSession). The profile's own: the snapshot must be replayed
@@ -34,6 +34,9 @@ export function initPracticeTracker(storageInstance = null) {
 
   let currentSession = null
   let currentMeasureAttempt = null
+  // By heart, the notes masked (musicxml.js): every attempt filed meanwhile
+  // says so, whichever engine played it.
+  let byHeart = false
   // Set once ensureAggregateTitle() has written title/composer for the
   // current session, so later measures skip the IndexedDB round-trip.
   let aggregateTitleEnsured = false
@@ -57,9 +60,11 @@ export function initPracticeTracker(storageInstance = null) {
     toggleMode,
     startMeasureAttempt,
     recordWrongNote,
+    setByHeart: (on) => { byHeart = on },
     recordSteadiness,
     endMeasureAttempt,
     recordStrictRun,
+    recordDrillRun,
     markScoreCompleted,
     restartPlaythrough,
     setActiveHands,
@@ -69,10 +74,12 @@ export function initPracticeTracker(storageInstance = null) {
     getDailyLog,
     getDailyLogs,
     getPracticeCalendar,
+    getPieces,
     getScoreHistory,
     getAllPlaythroughs,
     getScoreSessions: scoreSessions,
     rebuildAggregates,
+    deleteSession,
     getCurrentSession: () => currentSession,
   }
 
@@ -244,6 +251,13 @@ export function initPracticeTracker(storageInstance = null) {
     await storage.replaceAggregates([...rebuilt.values()])
   }
 
+  // A session taken back from the history, say a demo played on the wrong
+  // profile: everything counted from it goes with it.
+  async function deleteSession(id) {
+    await storage.deleteSessions([id])
+    await rebuildAggregates()
+  }
+
   // Every run through the score, most recent first: the ranking at the end of
   // a piece. Off the sessions the reinforcement suggestions read, which the
   // end of a piece asks for next — one read of the score's history, not two.
@@ -379,14 +393,16 @@ export function initPracticeTracker(storageInstance = null) {
   // called since it opened. An attempt is one measure's, not the passage's: a
   // fumble in the third bar of a passage spoils the repetition, but the first
   // two were played clean, and the journal — and the measures it suggests
-  // reinforcing — go on saying so.
-  async function endMeasureAttempt() {
+  // reinforcing — go on saying so. `peeked`, by heart, when the bar had to be
+  // shown again (musicxml.js): not played from memory, which leaves `clean`
+  // alone, as a hole does.
+  async function endMeasureAttempt({ peeked = false } = {}) {
     if (!currentSession || !currentMeasureAttempt) return null
 
     const startTime = new Date(currentMeasureAttempt.startedAt).getTime()
     currentMeasureAttempt.durationMs = Date.now() - startTime
 
-    const completedAttempt = { ...currentMeasureAttempt }
+    const completedAttempt = { ...currentMeasureAttempt, ...(peeked && { peeked }) }
     currentMeasureAttempt = null
     recordMeasureAttempt(completedAttempt)
     return completedAttempt
@@ -403,7 +419,7 @@ export function initPracticeTracker(storageInstance = null) {
   // itself right after: filing a whole run would otherwise write the session,
   // growing as it goes, once per measure.
   function recordMeasureAttempt(
-    { sourceMeasureIndex, startedAt, durationMs, wrongNotes = 0, clean = true, hands = TWO_HANDS, hesitations, joined, entryRatio, entryHole, entryWrongNotes, partial },
+    { sourceMeasureIndex, startedAt, durationMs, wrongNotes = 0, clean = true, hands = TWO_HANDS, hesitations, joined, entryRatio, entryHole, entryWrongNotes, partial, peeked },
     { persist = true } = {}
   ) {
     if (!currentSession) return
@@ -426,6 +442,8 @@ export function initPracticeTracker(storageInstance = null) {
       ...(entryHole && { entryHole }),
       ...(entryWrongNotes && { entryWrongNotes }),
       ...(partial && { partial }),
+      ...(byHeart && { byHeart }),
+      ...(peeked && { peeked }),
     })
 
     // Save session incrementally (don't await - fire and forget)
@@ -442,9 +460,12 @@ export function initPracticeTracker(storageInstance = null) {
     ensureAggregateTitle(currentSession)
   }
 
-  function markScoreCompleted() {
+  // `pace` is the one a free run held (playthroughOf); a run to the click has
+  // its tempo in its verdict instead.
+  function markScoreCompleted({ pace } = {}) {
     if (!currentSession) return
     currentSession.completedAt = new Date().toISOString()
+    if (pace) currentSession.pace = pace
   }
 
   // Files a strict run into the session under way: its measures as attempts,
@@ -458,6 +479,15 @@ export function initPracticeTracker(storageInstance = null) {
     for (const attempt of measures) recordMeasureAttempt(attempt, { persist: false })
     if (completed) markScoreCompleted()
     currentSession.strict = verdict
+  }
+
+  // A drill's run to the click (ladder.js), its measures filed as attempts in
+  // the session under way, which goes on: the drill's other goes are filed
+  // there as they come.
+  function recordDrillRun(measures) {
+    if (!currentSession) return
+    for (const attempt of measures) recordMeasureAttempt(attempt, { persist: false })
+    storage.saveSession({ ...currentSession })
   }
 
   // `at` (an ISO string) dates the restart, for a caller that knows when the
@@ -577,7 +607,8 @@ export function initPracticeTracker(storageInstance = null) {
   // question — which scores, which measures, how many full playthroughs, with
   // an aggregate lookup per score — and its cost grows with the number of days
   // asked for. A year of coloured squares needs one duration per day, so this
-  // walks the sessions once and keeps only what a square and its tooltip show.
+  // walks the sessions once and keeps only what a square and its tooltip show,
+  // and the same two figures per score for the months below (getPieces).
   async function getPracticeCalendar() {
     return buildPracticeCalendar(await storage.getSessions())
   }
@@ -610,16 +641,47 @@ export function initPracticeTracker(storageInstance = null) {
       scoreIds.add(session.scoreId)
     }
 
-    // A score the catalog lists goes by the catalog's name, as the library
-    // shows it: the one its sessions were stored under is the file's own,
-    // which disagrees with the catalog's on a quarter of it. The row's name is
-    // for the others — and for all of them when the catalog cannot be read.
+    const names = await scoreNames(scoreIds, catalog)
+    return dates.map((date) => buildDailyLog(byDay.get(localDayKey(date)) ?? [], names))
+  }
+
+  // What the pages call these score files (scoreId → { title, composer }).
+  // A score the catalog lists goes by the catalog's name, as the library
+  // shows it: the one its sessions were stored under is the file's own,
+  // which disagrees with the catalog's on a quarter of it. The row's name is
+  // for the others — and for all of them when the catalog cannot be read.
+  async function scoreNames(scoreIds, catalog) {
     const names = new Map((await storage.getAggregates([...scoreIds])).map((row) => [row.scoreId, titleOf(row)]))
     for (const scoreId of scoreIds) {
       const listed = catalog?.byUrl.get(scoreId)
       if (listed) names.set(scoreId, listed.name)
     }
-    return dates.map((date) => buildDailyLog(byDay.get(localDayKey(date)) ?? [], names))
+    return names
+  }
+
+  // The pieces the score files of a calendar's days (getPracticeCalendar) are
+  // worked as, for the practice page's months (practiceMonths): each file
+  // named as the journal names it, but a part of a collection filed under the
+  // collection — one piece, as it is one row of the library. A file with no
+  // name at all is left out.
+  async function getPieces(calendar) {
+    const scoreIds = new Set([...calendar.values()].flatMap((day) => [...day.scores.keys()]))
+    const catalog = await loadCatalog().catch(() => null)
+    const names = await scoreNames(scoreIds, catalog)
+    const pieces = new Map()
+    for (const scoreId of scoreIds) {
+      const listed = catalog?.byUrl.get(scoreId)?.score
+      if (listed && isCollection(listed)) {
+        // Keyed by the file its library row falls back on: a key no other
+        // piece can have.
+        const { title, composer } = listed
+        pieces.set(scoreId, { key: fileUrl(catalog, partsOf(listed)[0].file), scoreTitle: title, composer })
+      } else if (names.has(scoreId)) {
+        const { title, composer } = names.get(scoreId)
+        pieces.set(scoreId, { key: scoreId, scoreTitle: title, composer })
+      }
+    }
+    return pieces
   }
 
   async function getScoreHistory(scoreId) {

@@ -9,12 +9,13 @@
 // The Supabase URL + publishable key live in supabaseConfig.js (safe to expose;
 // RLS guards writes). If they're ever blanked, `feedbackEnabled` is false and
 // the feedback button hides — the rest of the app is unaffected.
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, signedInEmail } from './supabaseConfig.js'
-import { CHANGELOG } from './changelog.js'
-import { getLang } from './i18n.js'
-import { KEY_PREFIX } from './legacyKeys.js'
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, signedInEmail } from './supabaseConfig.js?v=64ee3a241a7e'
+import { CHANGELOG } from './changelog.js?v=64ee3a241a7e'
+import { getLang } from './i18n.js?v=64ee3a241a7e'
+import { KEY_PREFIX } from './legacyKeys.js?v=64ee3a241a7e'
 import { APP_VERSION as BUILD } from './version.js'
-import { recentErrors } from './errorLog.js'
+import { recentErrors } from './errorLog.js?v=64ee3a241a7e'
+import { updateReport } from './swRegister.js?v=64ee3a241a7e'
 
 export const feedbackEnabled = Boolean(SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY)
 
@@ -56,10 +57,15 @@ function rememberFeedbackEmail(address) {
 // Non-identifying environment captured with every submission, so a bug report
 // carries the context to reproduce it. No personal data, no stored identifiers.
 // The errors the app ran into lately ride along (errorLog.js), and are left
-// out when there were none. The form lists what goes (feedback.privacy), and
+// out when there were none. So does the iOS app's build and system
+// (ios/README.md), out of a report sent from a browser, and where the page
+// stands in the update cycle (swRegister.js), out of one no worker serves. The
+// form lists what goes (feedback.privacy), and
 // so does the privacy policy (privacy.feedbackBody): both follow this.
-export function buildBaseContext() {
+export async function buildBaseContext() {
   const errors = recentErrors()
+  const nativeApp = globalThis.__arabesqueApp
+  const serviceWorker = await updateReport()
   return {
     app_version: APP_VERSION,
     locale: getLang(),
@@ -68,6 +74,8 @@ export function buildBaseContext() {
       typeof window !== 'undefined'
         ? { w: window.innerWidth, h: window.innerHeight }
         : null,
+    ...(nativeApp && { native_app: nativeApp }),
+    ...(serviceWorker && { service_worker: serviceWorker }),
     ...(errors.length > 0 && { errors }),
   }
 }

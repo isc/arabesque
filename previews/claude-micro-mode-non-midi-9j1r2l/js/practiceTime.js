@@ -4,8 +4,8 @@
 // journal, the calendar, a score's history and its aggregate row all count by
 // these. Pure: sessions in, times and runs out; the tracker records the
 // sessions (practiceTracker.js).
-import { TWO_HANDS, playthroughHands } from './hands.js'
-import { byStartedAt } from './days.js'
+import { TWO_HANDS, playthroughHands } from './hands.js?v=64ee3a241a7e'
+import { byStartedAt } from './days.js?v=64ee3a241a7e'
 
 // Default knobs for interruption removal. A segment is "aberrant" (an
 // interruption) when it exceeds max(floor, factor × median) of its own kind.
@@ -58,6 +58,8 @@ export function sessionAttempts(session, start = -Infinity, end = Infinity) {
           joined: attempt.joined ?? false,
           entryHole: attempt.entryHole ?? false,
           entryRatio: attempt.entryRatio ?? null,
+          byHeart: attempt.byHeart ?? false,
+          peeked: attempt.peeked ?? false,
         })
       }
     }
@@ -116,6 +118,9 @@ function normalizedPlayingTime(intervals, start, end) {
   return Math.round(total)
 }
 
+// Whether a session holds a run through the whole score: started and finished.
+export const holdsRun = (session) => Boolean(session.completedAt && session.playthroughStartedAt)
+
 // The run a completed session holds: when the player started it and finished
 // it, and the attempts in between. A session carries at most one: the score
 // page ends it and opens the next one as soon as the piece is finished.
@@ -130,28 +135,49 @@ function playthroughRun(session) {
 export function playthroughOf(session) {
   const { start, end, attempts } = playthroughRun(session)
   return {
+    sessionId: session.id,
     startedAt: session.playthroughStartedAt,
     durationMs: attempts.length === 0 ? end - start : normalizedPlayingTime(attempts, start, end),
     hands: playthroughHands(attempts),
     ...playthroughWrongNotes(attempts),
+    holes: playthroughHoles(attempts),
+    byHeart: playthroughByHeart(attempts),
+    // The pace a free run held, in ms per whole note (steadiness' meanPace),
+    // since the hands last changed if they did; null for a run to the click,
+    // and for one from before it was kept.
+    pace: session.pace ?? null,
     // The strict engine's verdict on the run, for a run played to the
     // metronome; a free run has none.
     strict: session.strict ?? null,
   }
 }
 
+// The holes a run left, inside its bars and at its joins (steadiness.js). Null
+// for a run from before the pace was judged: an attempt only records a hole,
+// never the lack of one, so such a run would read as having none. What every
+// run since has is how its bars were entered.
+function playthroughHoles(attempts) {
+  if (!attempts.some((a) => a.entryRatio != null)) return null
+  return attempts.reduce((holes, a) => holes + a.hesitations + (a.entryHole ? 1 : 0), 0)
+}
+
+// What a run played by heart came to: how many bars it played, and those of
+// them shown again, a peek (source indices, in score order, each once). Null
+// unless every bar of it was played with its notes masked (musicxml.js).
+function playthroughByHeart(attempts) {
+  if (attempts.length === 0 || !attempts.every((a) => a.byHeart)) return null
+  return { bars: new Set(attempts.map((a) => a.sourceMeasureIndex)).size, peeked: barsOf(attempts.filter((a) => a.peeked)) }
+}
+
 // The wrong notes a run took, and the measures they fell in (source indices,
 // in score order, each once however many times it was played).
 function playthroughWrongNotes(attempts) {
-  let wrongNotes = 0
-  const measures = new Set()
-  for (const a of attempts) {
-    if (!a.wrongNotes) continue
-    wrongNotes += a.wrongNotes
-    measures.add(a.sourceMeasureIndex)
-  }
-  return { wrongNotes, wrongMeasures: [...measures].sort((a, b) => a - b) }
+  const wrong = attempts.filter((a) => a.wrongNotes)
+  return { wrongNotes: wrong.reduce((sum, a) => sum + a.wrongNotes, 0), wrongMeasures: barsOf(wrong) }
 }
+
+// The bars these attempts were at, in score order, each once.
+const barsOf = (attempts) => [...new Set(attempts.map((a) => a.sourceMeasureIndex))].sort((a, b) => a - b)
 
 // The hands the run held by a completed session was played with.
 function completedSessionHands(session) {
@@ -186,7 +212,7 @@ export function getLastMeasureEndTime(session) {
 // The runs through the whole score among `sessions`, most recent first.
 export function getFullPlaythroughs(sessions) {
   return sessions
-    .filter((session) => session.completedAt && session.playthroughStartedAt)
+    .filter(holdsRun)
     .map(playthroughOf)
     .sort((a, b) => byStartedAt(b, a))
 }

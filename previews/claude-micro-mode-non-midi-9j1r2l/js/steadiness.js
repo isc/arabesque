@@ -27,7 +27,7 @@
 // with the tempo of another one.
 //
 // Pure: attacks in, verdicts out, so the rule can be tested without a score.
-import { median } from './practiceTime.js'
+import { median } from './practiceTime.js?v=64ee3a241a7e'
 
 export const HOLE_FACTOR = 1.8
 export const HOLE_MIN_EXCESS_MS = 250
@@ -36,9 +36,16 @@ export const VERDICT_MIN = 3
 // The intervals the median is taken over, the last ones of the traversal: a
 // run through a whole piece slows and speeds up on its way.
 export const WINDOW = 32
+// Whether an interval that lasted `ms` where the pace expected `expected` is a
+// hole.
+export const isHole = (ms, expected) => ms > HOLE_FACTOR * expected && ms - expected > HOLE_MIN_EXCESS_MS
 // Closer than this in the score, in whole notes, two attacks are one gesture:
 // a grace note and its main note, the notes an ornament is spelled out into.
 const MIN_WRITTEN = 1 / 128
+
+// Where the score itself lets go of the pace between two attacks — an
+// ornament's notes, a fermata — so that there is nothing to hold the player to.
+export const outOfPace = (from, next) => from.decorative || next.decorative || from.fermata
 
 // What the score writes between two attacks, in whole notes: within a bar, or
 // across the line into the bar played next. Null for any other pair — a bar
@@ -57,9 +64,11 @@ export function writtenBetween(from, to) {
 // note, an ornament, a trill) and whether it is held under a fermata. `ref` is
 // the caller's, handed back with the verdict on the interval that ends on it.
 //
-// Every call returns the verdicts it reached, as { ref, ratio, hole, entry }:
-// the interval as a multiple of the reference, whether that is a hole, and
-// whether it crosses a bar line — the join into the bar `ref` is in. A bar
+// Every call returns the verdicts it reached, as { ref, ratio, hole, entry,
+// pace, ms }: the interval as a multiple of the reference, whether that is a
+// hole, whether it crosses a bar line — the join into the bar `ref` is in —
+// the reference itself, in ms per whole note, and how long the interval took
+// (what it cost past the pace is noteLogAnalysis' excess). A bar
 // entered from the one before also says so as it is entered, judged or not:
 // { ref, entry, joined: true, ratio: null } — with a wrong note on the way in,
 // never judged at all.
@@ -71,14 +80,19 @@ export function createSteadiness() {
   // The traversal's last WINDOW intervals since its last change of tempo.
   // Short of LIVE_MIN, none of them is judged yet; from there on, all are.
   let intervals = []
+  // Every interval of the traversal that says something of its pace, summed:
+  // the time they took and what the score writes over them.
+  let held = { ms: 0, written: 0 }
 
   function judge(interval, reference, verdicts) {
     const expected = reference * interval.written
     verdicts.push({
       ref: interval.ref,
       ratio: reference > 0 ? interval.value / reference : null,
-      hole: interval.ms > HOLE_FACTOR * expected && interval.ms - expected > HOLE_MIN_EXCESS_MS,
+      hole: isHole(interval.ms, expected),
       entry: interval.entry,
+      pace: reference,
+      ms: interval.ms,
     })
   }
 
@@ -114,16 +128,17 @@ export function createSteadiness() {
       settle(verdicts)
       return verdicts
     }
-    // Where the score itself lets go of the pace — an ornament's notes, a
-    // fermata — there is nothing to hold the player to. Nor where a wrong
-    // note was played: the time it took is that mistake's, already counted
-    // as one, and the note that came late after it is no hesitation.
-    if (from.decorative || next.decorative || from.fermata || afterFault) return verdicts
+    // Nothing to hold the player to where the score lets go of the pace. Nor
+    // where a wrong note was played: the time it took is that mistake's,
+    // already counted as one, and the note that came late after it is no
+    // hesitation.
+    if (outOfPace(from, next) || afterFault) return verdicts
     const written = writtenBetween(from, next)
     if (written == null || written < MIN_WRITTEN) return verdicts
 
     const ms = next.at - from.at
     const interval = { ms, written, value: ms / written, ref: next.ref, entry: next.measure !== from.measure }
+    held = { ms: held.ms + ms, written: held.written + written }
     if (intervals.length >= LIVE_MIN) judge(interval, reference(), verdicts)
     intervals.push(interval)
     if (intervals.length > WINDOW) intervals.shift()
@@ -142,6 +157,12 @@ export function createSteadiness() {
     get underway() {
       return previous !== null
     },
+    // The pace the traversal has held so far, in ms per whole note: the mean
+    // over all of it, where a verdict's `pace` is the median it was weighed
+    // against. Null before its second attack.
+    get meanPace() {
+      return held.written > 0 ? held.ms / held.written : null
+    },
     // The traversal is over: what it left pending is judged, and the next
     // attack starts a new one.
     close() {
@@ -149,6 +170,7 @@ export function createSteadiness() {
       settle(verdicts)
       previous = null
       faulted = false
+      held = { ms: 0, written: 0 }
       return verdicts
     },
     // The traversal was broken off — a bar clicked, a hand toggled, a mode
@@ -157,6 +179,7 @@ export function createSteadiness() {
       previous = null
       faulted = false
       intervals = []
+      held = { ms: 0, written: 0 }
     },
   }
 }

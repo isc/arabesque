@@ -1,27 +1,30 @@
-import { initMidi } from './midi.js'
-import { initPracticeTracker } from './practiceTracker.js'
-import { STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js'
-import { initStorage } from './storage.js'
-import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, matchesSearch } from './utils.js'
-import { journalEntryHelpers } from './journalEntries.js'
-import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js'
-import { headerMenu } from './headerMenu.js'
-import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js'
-import { initAutoSync } from './autoSync.js'
-import { onDayChange } from './dayRollover.js'
-import { daysBetween } from './days.js'
-import { t, tn, locale } from './i18n.js'
-import { recordError } from './errorLog.js'
-import { MIN_MATCH } from './fingerprints.js'
-import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js'
+import { initMidi } from './midi.js?v=64ee3a241a7e'
+import { initPracticeTracker } from './practiceTracker.js?v=64ee3a241a7e'
+import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js?v=64ee3a241a7e'
+import { statusCriteria } from './statusCriteria.js?v=64ee3a241a7e'
+import { initStorage } from './storage.js?v=64ee3a241a7e'
+import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js?v=64ee3a241a7e'
+import { journalEntryHelpers } from './journalEntries.js?v=64ee3a241a7e'
+import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js?v=64ee3a241a7e'
+import { headerMenu } from './headerMenu.js?v=64ee3a241a7e'
+import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js?v=64ee3a241a7e'
+import { initAutoSync } from './autoSync.js?v=64ee3a241a7e'
+import { onDayChange } from './dayRollover.js?v=64ee3a241a7e'
+import { daysBetween } from './days.js?v=64ee3a241a7e'
+import { t, locale } from './i18n.js?v=64ee3a241a7e'
+import { recordError } from './errorLog.js?v=64ee3a241a7e'
+import { MIN_MATCH } from './fingerprints.js?v=64ee3a241a7e'
+import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js?v=64ee3a241a7e'
 
-const STATUS_ORDER = ['dechiffrage', 'perfectionnement', 'repertoire']
 const STATUS_RANK = Object.fromEntries(STATUS_ORDER.map((s, i) => [s, i]))
 // Two weeks of journal: eight days dropped a Tuesday/Wednesday pair out of
 // sight after a single weekend, which reads as a hole in the history rather
 // than as the edge of the window.
 const DAYS_TO_SHOW = 14
 const STALE_DAYS = 7
+// See init. A cold start reads in a few hundred milliseconds, an aggregate
+// rebuild after an update in a second or two.
+const PRACTICE_READ_GRACE_MS = 2000
 // The focus chips, in the order they are offered — the library's own list, so
 // they read like STATUS_ORDER/statusLabel and PERIODS/periodLabel next door.
 const FOCUS_LABEL_KEYS = {
@@ -46,20 +49,6 @@ const FILTER_KEYS = Object.keys(FILTER_MATCHERS)
 // whenever the practice data behind them is reloaded — see refreshPracticeData.
 const collectionAggregates = new Map()
 
-// A score's searchable words, folded once. searchResults is read many times
-// per render — every facet option asks it for a count — and a catalog entry's
-// title and composer never change, so the folding is cached under the very
-// text it folds: no key to keep in step, and Alpine's proxies (a different
-// object each time it wraps one) can't miss it.
-const scoreSearchWords = new Map()
-
-function scoreWords(score) {
-  const text = `${score.title} ${score.composer}`
-  let words = scoreSearchWords.get(text)
-  if (!words) scoreSearchWords.set(text, (words = searchWords(text)))
-  return words
-}
-
 // The ways to release some of `keys`, fewest first — [a], [b], [a, b] — so a
 // pick gives up as little as it can. At most three filters are ever in play
 // besides the one being picked, so this is at most seven combinations.
@@ -82,6 +71,7 @@ export function libraryApp() {
   let fingerprints = []
   let matchPointers = {}
   let searchResetTimer = null
+  let lastSearch = null
   let sessionCountByScore = {}
 
   return {
@@ -186,12 +176,19 @@ export function libraryApp() {
 
       // The practice data is read as soon as the database is open, alongside
       // the two files: it needs neither. A read that fails costs its own
-      // column, not the list — the scores are set below either way. Both files
-      // are preloaded by library.html.
+      // column, not the list, and so does one that never ends — an iPad once
+      // left IndexedDB unanswered until the app was quit, and the library sat
+      // there without a single row (feedback 35e475a4). The list waits for the
+      // read PRACTICE_READ_GRACE_MS at most, so a slow one still comes in whole,
+      // then shows without it, the practice columns filling in if it lands.
+      // Both files are preloaded by library.html.
+      const practiceRead = practiceTracker.init()
+        .then(() => this.refreshPracticeViews())
+        .catch((error) => recordError(error, 'Practice data could not be read'))
       const [loaded, fingerprintsResponse] = await Promise.all([
         loadCatalog(),
         fetch('data/fingerprints.json'),
-        practiceTracker.init().then(() => this.refreshPracticeViews()),
+        Promise.race([practiceRead, new Promise((resolve) => setTimeout(resolve, PRACTICE_READ_GRACE_MS))]),
       ])
       catalog = loaded
 
@@ -220,11 +217,13 @@ export function libraryApp() {
       this.showScoresIfNarrowed()
 
       // The library is where synced data shows up (journal, status pills), so
-      // it syncs on open and on tab focus, and redraws whatever came down.
+      // it syncs on open and on tab focus, and redraws whatever came down —
+      // once its own read is in, which a sync's writes would otherwise race.
+      await practiceRead
       initAutoSync({ storage, practiceTracker }, {
         syncOnOpen: true,
         onSynced: (summary) => {
-          if (summary.pulled) this.refreshPracticeViews()
+          if (summary.sessionsChanged) this.refreshPracticeViews()
           if (summary.profilesChanged) {
             this.profiles = listProfiles()
             // Removed on another device, it keeps the name it had here.
@@ -331,10 +330,16 @@ export function libraryApp() {
       clearTimeout(searchResetTimer)
     },
 
+    // Read some sixty times per keystroke, every facet option asking it for a
+    // count, so a search only walks the catalog once.
     get searchResults() {
-      if (!this.searchQuery) return this.scores
-      const query = searchWords(this.searchQuery)
-      return this.scores.filter((score) => matchesSearch(scoreWords(score), query))
+      const { searchQuery, scores } = this
+      if (!searchQuery) return scores
+      if (lastSearch?.searchQuery !== searchQuery || lastSearch.scores !== scores) {
+        const query = searchWords(searchQuery)
+        lastSearch = { searchQuery, scores, results: scores.filter((score) => partsAnswering(score, query).length > 0) }
+      }
+      return lastSearch.results
     },
 
     // Does this score answer every filter the selection sets?
@@ -544,7 +549,7 @@ export function libraryApp() {
       if (focus === 'near-mastery') {
         return (
           agg.status === 'perfectionnement' &&
-          cleanMeasureRatio(agg, STATUS_THRESHOLDS.perfectionnement.cleanAttempts) >= 0.8
+          cleanMeasureRatio(agg, STATUS_THRESHOLDS.repertoire.cleanAttempts) >= 0.8
         )
       }
       if (focus === 'stale') {
@@ -571,7 +576,7 @@ export function libraryApp() {
     // asking what the filter means, and the answer was nowhere in the app —
     // the numbers come from the same constants the rules themselves judge by,
     // STATUS_THRESHOLDS and STALE_DAYS. Null when there is
-    // nothing to say: no filter, or Répertoire, which has no status above it.
+    // nothing to say: no filter, or the top status, which has none above it.
     get filterCriteria() {
       // Its label says the silence half and always did; what it never said is
       // the half added with the practice floor, which is the half that decides
@@ -589,21 +594,11 @@ export function libraryApp() {
       // "Proches du répertoire" is a subset of Perfectionnement, so it asks the
       // same question about the same next step.
       const from = this.focusFilter === 'near-mastery' ? 'perfectionnement' : this.statusFilter
-      // With no filter `from` is '', so STATUS_RANK[from] is undefined and the
-      // index NaN — the lookup yields undefined and the getter returns null.
-      const target = STATUS_ORDER[STATUS_RANK[from] + 1]
+      const target = from && nextStatus(from)
       if (!target) return null
 
-      const { cleanAttempts, measureRatio, practiceDays, timesCompleted } = STATUS_THRESHOLDS[target]
-      const items = [
-        measureRatio === 1
-          ? t('criteria.cleanMeasuresAll', { n: cleanAttempts })
-          : t('criteria.cleanMeasures', { percent: Math.round(measureRatio * 100), n: cleanAttempts }),
-        tn('criteria.completed', timesCompleted),
-      ]
-      if (practiceDays) items.push(t('criteria.practiceDays', { n: practiceDays }))
-
-      return { heading: t('criteria.heading', { status: statusLabel(target) }), items }
+      const { heading, ...rules } = statusCriteria(target)
+      return { heading, items: Object.values(rules) }
     },
 
     // A collection ("recueil", e.g. les 20 exercices de Hanon) is a single
@@ -623,6 +618,21 @@ export function libraryApp() {
 
     getScoreUrl(score) {
       return fileUrl(catalog, (this.lastPlayedPartOf(score) ?? partsOf(score)[0]).file)
+    },
+
+    // The part of a collection the search box is after, which its row names
+    // and opens: the first of several, in the order they are listed. A search
+    // every part answers ("Hanon") is after the collection itself, and the row
+    // stays as it was.
+    searchedPart(score) {
+      if (!isCollection(score) || !this.searchQuery) return null
+      const parts = partsAnswering(score, searchWords(this.searchQuery))
+      return parts.length < score.parts.length ? parts[0] : null
+    },
+
+    rowUrl(score) {
+      const part = this.searchedPart(score)
+      return part ? fileUrl(catalog, part.file) : this.getScoreUrl(score)
     },
 
     aggregateFor(score) {

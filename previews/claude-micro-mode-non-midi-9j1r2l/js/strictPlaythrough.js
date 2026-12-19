@@ -1,34 +1,37 @@
-import { scheduleCursorAdvances } from './playback.js'
+import { scheduleCursorAdvances, cancelCursorAdvances } from './playback.js?v=64ee3a241a7e'
 import {
   tsToSeconds,
-  buildMeasureStartTimes,
+  barTimeline,
+  msInBar,
+  msAtTimestamp,
   buildCursorTimeline,
   cursorStepsBeforeMeasure,
   measureIndexAt,
-} from './playbackTiming.js'
-import { handsKey } from './hands.js'
-import { prepareClick, playClick } from './metronomeClick.js'
+} from './playbackTiming.js?v=64ee3a241a7e'
+import { handsKey } from './hands.js?v=64ee3a241a7e'
+import { prepareClick, playClick, clickTrack } from './metronomeClick.js?v=64ee3a241a7e'
 import {
   requiredSequence,
   isNoteActiveForHands,
   sourceMeasuresToResetOnEntry,
   svgNoteheadFor,
-} from './noteExtraction.js'
+  handOfNote,
+} from './noteExtraction.js?v=64ee3a241a7e'
 import {
   findMatchingEvent,
+  nearestOwedEvent,
   chargesStrayStrike,
   expectedEvent,
   advanceEvent,
   isGraceStrike,
   EVENT_STATUS,
   CLASSIFICATION,
-} from './strictMatching.js'
+} from './strictMatching.js?v=64ee3a241a7e'
 
 const DEFAULT_TOLERANCE_MS = 150
 // Notes played beyond the strict tolerance but within this wider window are
 // counted as "off-tempo" instead of wrong notes.
 const DEFAULT_OFFTEMPO_WINDOW_MS = 450
-const FALLBACK_COUNT_IN_BEATS = 4
 // Buffer past the last miss timeout before finish() fires, so onComplete
 // always sees the final stats rather than a stale snapshot.
 const TAIL_PADDING_MS = 300
@@ -51,6 +54,7 @@ let stats = null
 let onCompleteCb = null
 let onProgressCb = null
 let onCountInCb = null
+let onMissedCb = null
 let activeHands = { right: true, left: true }
 let startedAtPerf = 0
 // Wall clock at the same instant as startedAtPerf, so the run's measures can be
@@ -59,6 +63,14 @@ let startedAtWall = 0
 // One entry per measure of the run, in playback order, holding when it played
 // and what went wrong in it (see measureAttempts).
 let measureRuns = []
+// From when on, on the run's clock, a strike nothing takes is no wrong note.
+// The run listens past the passage's last bar line for its last notes'
+// off-tempo windows, and a player going on into the next bar is not playing
+// wrong notes (feedback 9337d522: the downbeat after a loop cost a clean run
+// its ✅). So from a tolerance short of the bar line — a downbeat comes in a
+// little early as often as late — but never within the tolerance of the
+// passage's last note, which a key brushed with it would otherwise get away with.
+let straysFreeFromMs = Infinity
 // Whether the run covers the score from its first measure to its last, kept
 // for the result: teardown() runs before the callback, and only such a run can
 // count as the piece played in full — not one started partway, nor a passage
@@ -76,6 +88,20 @@ let currentOffTempoWindowMs = DEFAULT_OFFTEMPO_WINDOW_MS
 // verdict is re-applied by repaintMarks() and taken off by clearMarks(), both
 // of which look the notehead up again.
 let markedNotes = new Map()
+// The run before's verdict, as [noteData, notehead] pairs, while it stays up
+// through this run's count-in: what went wrong is what the player reads before
+// going again, and wiping it as ▶ was pressed — or as a loop started its next
+// run — left a second of red to read it in. It goes a window short of the first
+// beat, the earliest this run's first strike can land; the noteheads are
+// looked up at ▶, so that moment only takes the classes off.
+let fadingMarks = []
+let onAttemptStartedCb = null
+// What went wrong in the run, fault by fault, for the verdict the band says of
+// it (attemptVerdict.js).
+let faults = []
+// The keys down, for the notes a tie holds: one is heard to its end only while
+// the key that struck it stays down (checkHold).
+let keysDown = new Set()
 
 export function initStrictPlaythrough() {
   return {
@@ -84,6 +110,7 @@ export function initStrictPlaythrough() {
     clearMarks,
     repaintMarks,
     handleNoteOn,
+    handleNoteOff,
     setActiveHands,
     get isPlaying() { return isRunning },
   }
@@ -101,21 +128,6 @@ export function initStrictPlaythrough() {
 function setActiveHands(hands) {
   if (!isRunning) clearMarks()
   activeHands = { ...activeHands, ...hands }
-}
-
-// One full measure of count-in, expressed in quarter-note beats so it lines up
-// with the engine's quarter-note metronome. OSMD's measure Duration.RealValue
-// is a fraction of a whole note, so ×4 converts to quarter notes
-// (4/4 → 4, 3/4 → 3, 6/8 → 3, 2/2 → 4). Pickup measures are skipped so the
-// count-in lasts a full bar, not just the anacrusis.
-function quarterBeatsInFirstMeasure(sourceMeasures) {
-  if (!sourceMeasures?.length) return FALLBACK_COUNT_IN_BEATS
-  const fullBar = sourceMeasures.find((m) => !m.ImplicitMeasure) ?? sourceMeasures[0]
-  const dur = fullBar?.Duration?.RealValue
-  if (!dur) return FALLBACK_COUNT_IN_BEATS
-  // Floor at 1 so a degenerate sub-quarter first measure (e.g. 1/16)
-  // doesn't round to a zero-beat count-in.
-  return Math.max(1, Math.round(dur * 4))
 }
 
 // Returns [{ atMs, sources }] for each repeat-boundary crossing in allNotes,
@@ -139,9 +151,9 @@ function planRepeatResets(allNotes, runs) {
 }
 
 // What one note of the score asks the run for (requiredSequence says it, in
-// whole-note fractions; this puts it on the run's clock), or null when it asks
-// for nothing — the notes an ornament is spelled out in, and a pitch a tie
-// already holds.
+// whole-note fractions; this puts it on the run's clock, at the tempo of the
+// note's bar), or null when it asks for nothing — the notes an ornament is
+// spelled out in, and a pitch a tie already holds.
 function eventForNote(noteData, { timeMs, bpm, offTempoWindow, ...rest }) {
   const { sequence, delayTs, holdTs, alternating } = requiredSequence(noteData)
   if (sequence.length === 0) return null
@@ -161,13 +173,25 @@ function start({
   osmdInstance,
   tolerance = DEFAULT_TOLERANCE_MS,
   offTempoWindow = DEFAULT_OFFTEMPO_WINDOW_MS,
-  countInBeats,
   startMeasureIndex = 0,
   // Inclusive; the run goes to the end of the score by default.
   endMeasureIndex = null,
+  // Whether the page is to be left where it is as the cursor changes system
+  // (scheduleCursorAdvances).
+  staysPut,
   onComplete,
   onProgress,
   onCountIn,
+  // A note the run asked for and was not given, as handleNoteOn says a key:
+  // for the note log (noteLog.js).
+  onMissed,
+  // The music is about to come in: the run before is behind the player.
+  onAttemptStarted,
+  // Whether the run asks for a note: all of them, but for a drill of a
+  // fragment (ladder.js), which asks for those inside it as training does —
+  // and starts `from` where it does in its first bar, in whole notes.
+  owes = () => true,
+  from = 0,
 }) {
   if (isRunning || !osmdInstance || !allNotes?.length) {
     // Nothing to run: over before it began, and said so the way any aborted
@@ -177,13 +201,19 @@ function start({
   }
 
   prepareClick()
-  // Off with the last run's verdict, against the score it was earned on, before
-  // this run adopts its own.
-  clearMarks()
+  // The last run's verdict stays up, against the score it was earned on, until
+  // this run is about to come in (fadingMarks).
+  wipeFadingMarks()
+  fadingMarks = [...markedNotes.keys()].map((noteData) => [noteData, svgNoteheadFor(activeOsmd, noteData)])
+  markedNotes = new Map()
+  faults = []
+  keysDown = new Set()
   activeOsmd = osmdInstance
   onCompleteCb = onComplete
   onProgressCb = onProgress
   onCountInCb = onCountIn
+  onMissedCb = onMissed
+  onAttemptStartedCb = onAttemptStarted
   currentToleranceMs = tolerance
   currentOffTempoWindowMs = offTempoWindow
   isRunning = true
@@ -193,33 +223,52 @@ function start({
   runBpm = bpm
   const cursorSkipSteps = cursorStepsBeforeMeasure(allNotes, startMeasureIndex)
   allNotes = allNotes.slice(startMeasureIndex, lastMeasureIndex + 1)
-  const measureStartTimes = buildMeasureStartTimes(allNotes)
-  const beatMs = 60_000 / bpm
-  const resolvedCountInBeats = countInBeats ?? quarterBeatsInFirstMeasure(osmdInstance.Sheet.SourceMeasures)
-  const countInMs = resolvedCountInBeats * beatMs
+  // Each bar at its own tempo, the one the catalog gives it (barBpm): `bpm`
+  // is the piece's, the one the verdict is filed at.
+  const timeline = barTimeline(allNotes, bpm)
+  // Counted in on the time signature of the run's first bar, and on into that
+  // bar when it is a pickup, or straight into a run from partway into it
+  // (clickTrack). The run's first bar then starts before the count-in is over,
+  // by as much of it as the run leaves out.
+  const { countInMs, countInBeats, clicks } = clickTrack(allNotes, bpm, from)
+  const musicMs = countInMs - msInBar(timeline[0], from)
 
   pendingEvents = []
   graceNotes = []
   measureRuns = allNotes.map((measureData, i) => ({
     sourceMeasureIndex: measureData.sourceMeasureIndex,
-    startMs: countInMs + tsToSeconds(measureStartTimes[i], bpm) * 1000,
-    durationMs: tsToSeconds(measureData.duration, bpm) * 1000,
+    playbackIndex: measureData.measureIndex,
+    startMs: musicMs + timeline[i].startMs,
+    durationMs: timeline[i].durationMs,
     wrongNotes: 0,
+    // Some of its notes not asked for: its attempt says nothing of the bar
+    // as a whole (practiceTracker's `partial`).
+    partial: false,
   }))
-  const cursorTimes = buildCursorTimeline(allNotes, measureStartTimes, bpm, countInMs)
+  const cursorTimes = buildCursorTimeline(allNotes, timeline, musicMs)
 
   // Each note sorted into what the run asks for (pendingEvents) or merely lets
   // through (graceNotes), the former carrying the notehead it lights up — looked
-  // up here, once, rather than at every strike.
+  // up here, once, rather than at every strike. When the notes not asked for
+  // are due, for the end of the run below. And the notes a tie holds, each
+  // with the event that struck its tie: asked for nothing, but checked as they
+  // come round (checkHold) — they never turned green, held or not (feedback
+  // 7cd0121a).
+  const unowed = []
+  const struckTies = new Map()
+  const holds = []
   for (let i = 0; i < allNotes.length; i++) {
     const measureData = allNotes[i]
-    const measureOffset = measureStartTimes[i] - measureData.measureIndex
 
     for (const noteData of measureData.notes) {
       if (!isNoteActiveForHands(noteData, activeHands)) continue
 
-      const ts = measureOffset + noteData.timestamp
-      const noteTimeMs = countInMs + tsToSeconds(ts, bpm) * 1000
+      const noteTimeMs = musicMs + msAtTimestamp(timeline[i], measureData, noteData.timestamp)
+      if (!owes(noteData)) {
+        measureRuns[i].partial = true
+        unowed.push(noteTimeMs)
+        continue
+      }
 
       // Not asked for, and not wrong either: see isGraceStrike.
       if (noteData.isGrace) {
@@ -229,20 +278,39 @@ function start({
         continue
       }
 
+      const noteheadEl = svgNoteheadFor(activeOsmd, noteData)
       const event = eventForNote(noteData, {
         timeMs: noteTimeMs,
-        bpm,
+        bpm: timeline[i].bpm,
         offTempoWindow,
-        noteheadEl: svgNoteheadFor(activeOsmd, noteData),
+        noteheadEl,
         measureIndex: i,
         sourceMeasureIndex: measureData.sourceMeasureIndex,
       })
-      if (event) pendingEvents.push(event)
+      const tie = noteData.note?.NoteTie
+      if (event) {
+        pendingEvents.push(event)
+        if (tie && !noteData.isTieContinuation) struckTies.set(tie, event)
+      } else if (noteData.isTieContinuation) {
+        holds.push({
+          noteData,
+          noteheadEl,
+          timeMs: noteTimeMs,
+          sourceMeasureIndex: measureData.sourceMeasureIndex,
+          struck: struckTies.get(tie),
+        })
+      }
     }
   }
 
   pendingEvents.sort((a, b) => a.timeMs - b.timeMs)
   graceNotes.sort((a, b) => a.timeMs - b.timeMs)
+  const lastRun = measureRuns[measureRuns.length - 1]
+  const lastDueMs = pendingEvents[pendingEvents.length - 1]?.timeMs ?? 0
+  // A fragment ending inside its bar is gone on from where the rest of the
+  // bar comes in, as a passage is from its last bar line.
+  const goingOnMs = Math.min(lastRun.startMs + lastRun.durationMs, ...unowed.filter((ms) => ms > lastDueMs))
+  straysFreeFromMs = Math.max(goingOnMs - tolerance, lastDueMs + tolerance)
   stats = {
     total: pendingEvents.length,
     hit: 0,
@@ -255,28 +323,30 @@ function start({
   startedAtPerf = performance.now()
   startedAtWall = Date.now()
 
-  // Each count-in beat is reported as it lands, for a view that shows the count
-  // to a player who cannot hear it. Beat 0 means the count is over.
-  for (let i = 0; i < resolvedCountInBeats; i++) {
-    const t = i * beatMs
+  // The click, from the first beat of the count-in through the run's last bar,
+  // or until finish() cuts it short. Each count-in beat is also reported as it
+  // lands, for a view that shows the count to a player who cannot hear it. Beat
+  // 0 means the count is over.
+  for (const { atMs, beat, kind, countIn } of clicks) {
     timeouts.push(setTimeout(() => {
-      playClick({ accent: i === 0 })
-      onCountInCb?.({ beat: i + 1, beats: resolvedCountInBeats })
-    }, t))
+      playClick(kind)
+      if (countIn && kind !== 'subdivision') onCountInCb?.({ beat: beat + 1, beats: countInBeats })
+    }, atMs))
   }
-  timeouts.push(setTimeout(() => onCountInCb?.({ beat: 0, beats: resolvedCountInBeats }), countInMs))
+  timeouts.push(setTimeout(() => onCountInCb?.({ beat: 0, beats: countInBeats }), countInMs))
+  timeouts.push(setTimeout(() => {
+    wipeFadingMarks()
+    onAttemptStartedCb?.()
+  }, Math.max(0, countInMs - offTempoWindow)))
 
-  if (pendingEvents.length > 0) {
-    const lastTimeMs = pendingEvents[pendingEvents.length - 1].timeMs
-    const beatsDuringMusic = Math.ceil((lastTimeMs - countInMs) / beatMs) + 1
-    for (let i = 0; i <= beatsDuringMusic; i++) {
-      const t = countInMs + i * beatMs
-      timeouts.push(setTimeout(() => playClick(), t))
-    }
-  }
-
+  // On the run's first note: one from partway into its bar has the cursor
+  // wait there rather than walk the beats before it through the count-in.
   if (osmdInstance.cursor) {
-    timeouts.push(...scheduleCursorAdvances(osmdInstance.cursor, cursorTimes, { centerOnCursor: true, skipSteps: cursorSkipSteps }))
+    const before = Math.max(0, cursorTimes.findIndex((ms) => ms >= countInMs - 1))
+    scheduleCursorAdvances(osmdInstance.cursor, cursorTimes.slice(before), {
+      skipSteps: cursorSkipSteps + before,
+      staysPut,
+    })
   }
 
   // Schedule repeat-reset class wipes BEFORE the per-event window-open loop:
@@ -285,11 +355,13 @@ function start({
   // runs first and the new expected-note class survives.
   for (const { atMs, sources } of planRepeatResets(allNotes, measureRuns)) {
     timeouts.push(setTimeout(() => {
-      for (const event of pendingEvents) {
+      for (const event of [...pendingEvents, ...holds]) {
         if (sources.has(event.sourceMeasureIndex)) unmarkNote(event)
       }
     }, atMs))
   }
+
+  for (const hold of holds) timeouts.push(setTimeout(() => checkHold(hold), hold.timeMs))
 
   // Visual cue lights up at T (in sync with cursor). Match remains possible
   // until T + offTempoWindow — within tolerance is "in tempo", beyond is
@@ -341,45 +413,104 @@ function unmarkNote(event) {
   markedNotes.delete(event.noteData)
 }
 
+// A fault of the run, at the note `event` asked for.
+function addFault(kind, event) {
+  faults.push({ kind, bar: event.sourceMeasureIndex, hand: handOfNote(event.noteData) })
+}
+
+// A wrong key, put against the note it was meant for: that note turns red,
+// as free play's do (musicxml.js, FUMBLED). Counted and nothing more, a run
+// with two wrong notes ended all green, the score not saying where they were.
+// A note still owed waits to be played to turn red — the green it would get
+// would say it went clean.
+function fumble(event) {
+  addFault('wrong', event)
+  event.fumbled = true
+  if (event.status !== EVENT_STATUS.PENDING) markNote(event, CLS_MISSED)
+}
+
+// A note a tie holds, come round: heard only while the key that struck the tie
+// is still down — green then, and off the click's colour, a fault, where it was
+// let go before. Nothing is said of one whose tie went unstruck: that note is
+// already missed.
+function checkHold(hold) {
+  if (hold.struck?.status !== EVENT_STATUS.SETTLED) return
+  if (keysDown.has(hold.noteData.midiNumber)) {
+    markNote(hold, CLS_PLAYED)
+    return
+  }
+  addFault('released', hold)
+  markNote(hold, CLS_OFFTEMPO)
+}
+
 function missEvent(event) {
   event.status = EVENT_STATUS.MISSED
   stats.missed++
+  addFault('missed', event)
   markNote(event, CLS_MISSED)
   onProgressCb?.({ ...stats })
+  onMissedCb?.(verdictOn(event, 'missed', performance.now() - startedAtPerf))
 }
 
+// What the run made of a key, or of a note it asked for, in the shape the
+// note log takes it (noteLog.js): the note, the playback index of its bar,
+// the verdict — a CLASSIFICATION, 'wrong' or 'missed' — and how far from the
+// note's beat it came, negative ahead of it: the key, or for a note missed,
+// the moment it was given up on.
+const verdictOn = (event, verdict, now = null) => ({
+  noteData: event.noteData,
+  measureIndex: measureRuns[event.measureIndex].playbackIndex,
+  verdict,
+  offsetMs: now === null ? null : Math.round(now - event.timeMs),
+})
+
+// Note ON: says what the run made of the key (verdictOn), or null when it let
+// it through or is not running — a grace note, a key past the run's end, more
+// of an ornament that has answered for itself already.
 function handleNoteOn(midiNumber) {
-  if (!isRunning) return false
+  if (!isRunning) return null
+  keysDown.add(midiNumber)
   const now = performance.now() - startedAtPerf
   const match = findMatchingEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs)
   if (!match) {
     // A grace note leaning on the beat: not a hit, not a fault.
-    if (isGraceStrike(graceNotes, midiNumber, now, currentOffTempoWindowMs)) return true
-    if (!chargesStrayStrike(pendingEvents, midiNumber, now)) return false
+    if (isGraceStrike(graceNotes, midiNumber, now, currentOffTempoWindowMs)) return null
+    if (now >= straysFreeFromMs || !chargesStrayStrike(pendingEvents, midiNumber, now)) return null
     stats.wrongNotes++
     // Charged to the measure being played through. Anything struck during the
     // count-in belongs to no measure and is only counted in the run's stats.
     const run = runAt(now)
     if (run) run.wrongNotes++
+    // Put against the note it was most likely meant for; with none due, a key
+    // in a rest or the count-in, against its bar if it has one.
+    const owed = nearestOwedEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs)
+    if (owed) fumble(owed)
+    else faults.push({ kind: 'wrong', bar: run?.sourceMeasureIndex ?? null })
     onProgressCb?.({ ...stats })
-    return false
+    return owed ? verdictOn(owed, 'wrong', now) : { noteData: null, measureIndex: run?.playbackIndex ?? -1, verdict: 'wrong' }
   }
   const { event, delta } = match
   const classification = advanceEvent(event, delta, currentToleranceMs)
   // More of the ornament to come, or a trill still alternating past the
-  // realization it was credited for: the note is taken, nothing is settled yet.
-  if (!classification) return true
-  if (classification === CLASSIFICATION.HIT) {
-    stats.hit++
-    markNote(event, CLS_PLAYED)
-  } else {
+  // realization it was credited for: the note is taken, nothing is settled
+  // yet. The key goes in the log with the verdict of the ornament's first.
+  if (!classification) return verdictOn(event, event.classification, now)
+  const hit = classification === CLASSIFICATION.HIT
+  if (hit) stats.hit++
+  else {
     // Single offtempo status; early vs late is captured in the stats only.
-    if (classification === CLASSIFICATION.OFFTEMPO_EARLY) stats.offTempoEarly++
+    const early = classification === CLASSIFICATION.OFFTEMPO_EARLY
+    if (early) stats.offTempoEarly++
     else stats.offTempoLate++
-    markNote(event, CLS_OFFTEMPO)
+    addFault(early ? 'early' : 'late', event)
   }
+  markNote(event, event.fumbled ? CLS_MISSED : hit ? CLS_PLAYED : CLS_OFFTEMPO)
   onProgressCb?.({ ...stats })
-  return true
+  return verdictOn(event, classification, now)
+}
+
+function handleNoteOff(midiNumber) {
+  keysDown.delete(midiNumber)
 }
 
 // The measure being played through at `ms` from the start of the run, or null
@@ -419,6 +550,7 @@ function measureAttempts() {
       wrongNotes: run.wrongNotes,
       clean: counts.missed === 0 && run.wrongNotes === 0,
       hands,
+      ...(run.partial && { partial: true }),
     })
   }
   // pendingEvents is sorted by time, so the attempts come out in playing order.
@@ -428,6 +560,9 @@ function measureAttempts() {
 function teardown() {
   for (const id of timeouts) clearTimeout(id)
   timeouts = []
+  cancelCursorAdvances()
+  // A run stopped in its count-in: the verdict before it goes with it.
+  wipeFadingMarks()
   if (activeOsmd?.cursor) {
     activeOsmd.cursor.hide()
     activeOsmd.cursor.reset()
@@ -448,11 +583,21 @@ function teardown() {
 // Wipes the last run's marks off the score — what teardown() leaves for the
 // player to read, and what has no business staying once another mode is on.
 function clearMarks() {
+  wipeFadingMarks()
   for (const noteData of markedNotes.keys()) {
     svgNoteheadFor(activeOsmd, noteData)?.classList.remove(...STRICT_CLASSES)
   }
   markedNotes.clear()
   activeOsmd = null
+}
+
+// The run before's verdict off the score — but for a note this run has already
+// given a verdict of its own.
+function wipeFadingMarks() {
+  for (const [noteData, notehead] of fadingMarks) {
+    if (!markedNotes.has(noteData)) notehead?.classList.remove(...STRICT_CLASSES)
+  }
+  fadingMarks = []
 }
 
 // Puts the last run's verdict back on a score that has just been redrawn.
@@ -477,7 +622,7 @@ function finish(aborted) {
   teardown()
   // The verdict — what the run is judged by — travels as one value, so what
   // stores it need not know its fields.
-  onCompleteCb?.({ verdict: { ...finalStats, bpm: runBpm }, aborted, measures, wholeScore, completed })
+  onCompleteCb?.({ verdict: { ...finalStats, bpm: runBpm }, aborted, measures, wholeScore, completed, faults })
 }
 
 function stop() {

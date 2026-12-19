@@ -11,16 +11,17 @@
 // Every trigger here is best-effort: silent when nobody is signed in or when
 // the network fails. The data page stays the one place that reports a sync's
 // outcome.
-import { lastSyncAt, pullNoteLogs, runSync } from './sync.js'
-import { signedInOnThisDevice } from './supabaseConfig.js'
-import { onIdle, onForeground } from './utils.js'
-import { recordError } from './errorLog.js'
+import { lastSyncAt, pullNoteLogs, runSync } from './sync.js?v=64ee3a241a7e'
+import { signedInOnThisDevice } from './supabaseConfig.js?v=64ee3a241a7e'
+import { onIdle, onForeground } from './utils.js?v=64ee3a241a7e'
+import { recordError } from './errorLog.js?v=64ee3a241a7e'
 
 // How long each trigger waits behind the previous sync. A tab coming back or a
 // page opening brings nothing new of our own, so one round-trip a minute is
 // plenty. A session that just ended *is* new data: push it right away, only
-// collapsing bursts (a run of short Hanon playthroughs).
-const MIN_INTERVAL_MS = { 'session ended': 5000 }
+// collapsing bursts (a run of short Hanon playthroughs). A session deleted is
+// too, and comes one click at a time.
+const MIN_INTERVAL_MS = { 'session ended': 5000, 'session deleted': 0 }
 const DEFAULT_MIN_INTERVAL_MS = 60000
 
 let deps = null
@@ -51,7 +52,7 @@ export function initAutoSync(
   // Fetching @supabase/supabase-js lazily is what keeps it off pages of signed
   // out users — but paying for the CDN waterfall at the end of a playthrough
   // would put it right on the result screen. Warm it while idle instead.
-  if (signedInOnThisDevice()) onIdle(() => import('./supabaseClient.js').catch(() => {}))
+  if (signedInOnThisDevice()) onIdle(() => import('./supabaseClient.js?v=64ee3a241a7e').catch(() => {}))
 }
 
 // Time since the last sync: attempted on this page, or completed on a previous
@@ -66,7 +67,7 @@ function msSinceLastSync() {
 // Imported on demand (see initAutoSync). The user id comes from the local
 // session, so runSync doesn't have to ask the server who we are.
 async function signedInClient() {
-  const { supabase } = await import('./supabaseClient.js')
+  const { supabase } = await import('./supabaseClient.js?v=64ee3a241a7e')
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
   return data.session ? { supabase, userId: data.session.user.id } : null
