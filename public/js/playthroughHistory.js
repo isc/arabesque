@@ -33,14 +33,20 @@ export function holesText(n) {
   return n ? tn('score.holes', n) : t('score.noHole')
 }
 
+// The bars a run by heart had to be shown again (playthroughByHeart in
+// practiceTime.js).
+const peeksOf = (pt) => pt.byHeart.peeked.length
+const peeksText = (n) => (n ? tn('verdict.peek', n) : t('score.noPeek'))
+
 // How clean a free run was: its wrong notes, its holes when it has a count
-// (playthroughHoles in practiceTime.js), and for a run by heart, that it was
-// and its peeks (playthroughByHeart).
-export function faultsText(pt) {
+// (playthroughHoles in practiceTime.js), and by heart, its peeks — which only
+// runs by heart are listed with (hands' playthroughGroups), under words that
+// say so.
+function faultsText(pt) {
   return [
     wrongNotesText(pt.wrongNotes),
     pt.holes != null && holesText(pt.holes),
-    pt.byHeart && `${t('score.byHeart')}, ${pt.byHeart.peeked.length ? tn('verdict.peek', pt.byHeart.peeked.length) : t('score.noPeek')}`,
+    pt.byHeart && peeksText(peeksOf(pt)),
   ].filter(Boolean).join(', ')
 }
 
@@ -144,8 +150,17 @@ const RUN_KINDS = {
   },
 }
 
-function runKind(strict) {
-  return strict ? RUN_KINDS.strict : RUN_KINDS.free
+// By heart, a run of either kind is also measured by its peeks, the bars it
+// had to be shown again: fewer than before is a piece better known.
+const PEEKS_STRIP = { key: 'peeks', name: 'score.wherePeek', value: peeksOf, draw: countBars }
+const PEEKS_RECORD = { key: 'peeks', title: 'score.recordPeeks', value: peeksOf, lower: true, format: peeksText }
+const BY_HEART_KINDS = Object.fromEntries(Object.entries(RUN_KINDS).map(([name, kind]) =>
+  [name, { ...kind, records: [...kind.records, PEEKS_RECORD], strips: [...kind.strips, PEEKS_STRIP] }]))
+
+// The kind of a run, or of a group of them (hands' playthroughGroups).
+function runKind({ strict, byHeart }) {
+  const kinds = byHeart ? BY_HEART_KINDS : RUN_KINDS
+  return strict ? kinds.strict : kinds.free
 }
 
 // A strict run's line, from its verdict: the tempo trainer's result lists them.
@@ -172,7 +187,7 @@ export function rankingOf(allPlaythroughs) {
   const ranked = latest?.strict ? atTempo(comparable, latest) : comparable
   return ranked
     .map((pt) => ({ ...pt, isCurrent: pt === latest }))
-    .sort(runKind(Boolean(latest?.strict)).rank)
+    .sort(runKind(latest ?? {}).rank)
 }
 
 // What the ranking is headed with: the tempo of a strict one, all at one.
@@ -197,10 +212,10 @@ export function otherTempi(allPlaythroughs) {
 
 // A ranked run's figure, and what it got wrong, as the ranking shows them.
 export function runFigure(pt) {
-  const kind = runKind(Boolean(pt.strict))
+  const kind = runKind(pt)
   return kind.format(kind.value(pt))
 }
-export const runFaults = (pt) => runKind(Boolean(pt.strict)).faults(pt)
+export const runFaults = (pt) => runKind(pt).faults(pt)
 
 // What the most recent run beat, axis by axis (RUN_KINDS' records): its figure
 // and the best before it among the runs it is measured against, `before` null
@@ -210,7 +225,7 @@ export function runRecords(allPlaythroughs) {
   const [latest] = allPlaythroughs
   const comparable = comparableRuns(allPlaythroughs)
   if (comparable.length < 2) return []
-  return runKind(Boolean(latest.strict)).records.flatMap((axis) => {
+  return runKind(latest).records.flatMap((axis) => {
     const value = axis.value(latest)
     if (value == null) return []
     const pool = axis.atTempo ? atTempo(comparable, latest) : comparable
@@ -293,7 +308,7 @@ export function withRunLines(day) {
       runs: chronological(group).map((pt) => ({
         sessionId: pt.sessionId,
         time: RUN_TIME.format(new Date(pt.startedAt)),
-        label: runKind(group.strict).label(pt),
+        label: runKind(group).label(pt),
       })),
     })),
   }
@@ -306,13 +321,13 @@ function chronological(group) {
 
 function playthroughsSummary(group) {
   const runs = chronological(group)
-  const list = runs.map(runKind(group.strict).label)
+  const list = runs.map(runKind(group).label)
   const summary = t('score.playthroughsSummary', { n: runs.length, list: PLAYTHROUGH_LIST_FORMATTER.format(list) })
   return withRunKind(summary, group)
 }
 
 function chartTitle(group) {
-  return withRunKind(t(runKind(group.strict).title), group)
+  return withRunKind(t(runKind(group).title), group)
 }
 
 // One evolution chart per kind of run and hand selection — play time for free
@@ -324,7 +339,7 @@ export function playthroughCharts(playthroughs) {
   return playthroughGroups(playthroughs)
     .filter((group) => group.playthroughs.length >= MIN_PLOTTED)
     .map((group) => {
-      const metric = runKind(group.strict)
+      const metric = runKind(group)
       const best = metric.best(...group.playthroughs.map(metric.value))
       return {
         key: group.key,
@@ -341,7 +356,7 @@ export function playthroughCharts(playthroughs) {
 // the history's is: empty below two runs.
 export function resultCharts(runs) {
   if (runs.length < MIN_PLOTTED) return []
-  const metric = runKind(runs[0].strict)
+  const metric = runKind(runs[0])
   const strips = metric.strips.filter((strip) => strip !== TEMPO_STRIP)
   return [{ key: metric.title, title: t(metric.title), draw: (width) => chartSvg(runs, metric, strips, width) }]
 }

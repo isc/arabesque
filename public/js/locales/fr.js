@@ -409,6 +409,7 @@ export default {
     recordTime: 'Record de temps',
     recordWrongNotes: 'Record de fausses notes',
     recordHoles: 'Record de trous',
+    recordPeeks: 'Record de coups d’œil',
     recordAccuracy: 'Record de justesse à {bpm} BPM',
     recordStrictFaults: 'Record de fautes à {bpm} BPM',
     recordTempo: 'Record de tempo propre',
