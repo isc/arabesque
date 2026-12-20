@@ -4,14 +4,14 @@
 // the keys it heard against the keys played. A developer's tool, reached like
 // the capture page from the previews section of the ⚙️ menu.
 //
-// The count is a live reading, on the page's clock: the figures a decision
-// rests on come from takes (mic-capture.html), which scripts/mic-captures.mjs
-// replays through the same network on one clock.
+// A live reading, to watch: the figures a decision rests on come from takes
+// (mic-capture.html), which run this network too and carry what it heard and
+// what it cost, for scripts/mic-captures.mjs to score on one clock.
 
 import { isNoteOn, noteName } from '../js/midi.js'
 import { median } from '../js/practiceTime.js'
-import { parseSafetensors, createListener, LOWEST_MIDI, ROW_MS } from './jitMpe.js'
-import { scalarKernels, simdKernels } from './jitKernels.js'
+import { LOWEST_MIDI, ROW_MS } from './jitMpe.js'
+import { ENGINES, loadNetwork, fullSpeedCost, timedListener } from './chordsNetwork.js'
 import { $, show, listenToKeyboards, checkMicrophone, openMicrophone } from './devPage.js'
 
 const MATCH_MS = 600 // how long after a key the microphone may still announce it
@@ -20,37 +20,12 @@ const RECENT = 500 // rows the cost is read over: ten seconds
 // One way of doing the arithmetic per page load, so choosing the other loads
 // the page again: an engine tried after the other runs slower for the code
 // they share having seen both.
-const engine = new URLSearchParams(location.search).get('calcul') !== 'js' && simdKernels
-  ? { value: 'simd', name: 'WebAssembly SIMD', kernels: simdKernels }
-  : { value: 'js', name: 'JavaScript', kernels: scalarKernels }
-$('engine').value = engine.value
+const asked = new URLSearchParams(location.search).get('calcul')
+const engine = ENGINES.find(({ id }) => id === asked) ?? ENGINES[0]
+$('engine').value = engine.id
 $('engine').addEventListener('change', () => location.assign(`?calcul=${$('engine').value}`))
 
 let session = null // the microphone while it is listened to
-let network = null // the weights, fetched once
-
-async function loadNetwork() {
-  const [weights, calibration] = await Promise.all([
-    fetch('jit-mpe/S-s1.safetensors').then((r) => r.arrayBuffer()),
-    fetch('jit-mpe/S-s1.calibration.json').then((r) => r.json()),
-  ])
-  return { tensors: parseSafetensors(weights), calibration, kernels: engine.kernels }
-}
-
-// What a row costs with the processor at full speed, on a network of its own.
-// Fed by the microphone it rests between rows, and a processor that rests
-// slows down: the live figure reads several times this one on a machine with
-// room to spare, so this is the one that says how much room there is.
-function fullSpeedCost(options) {
-  const listener = createListener(options)
-  const hiss = Float32Array.from({ length: listener.hop }, (_, n) => 0.01 * Math.sin(n * 12.9898))
-  const run = (rows) => { for (let i = 0; i < rows; i++) listener.push(hiss) }
-  run(20) // the engine's own warming up
-  // Timed as a whole: Safari's clock only counts whole milliseconds.
-  const started = performance.now()
-  run(60)
-  return (performance.now() - started) / 60
-}
 
 // Keys the keyboard said were played and the microphone has not announced yet.
 function onMidi(event) {
@@ -93,30 +68,28 @@ function report() {
 
 async function start() {
   show('result', 'Chargement du réseau…')
-  network ??= await loadNetwork()
+  const network = await loadNetwork()
   const microphone = await openMicrophone({ block: 1024 })
   const { context, recorder, track } = microphone
-  const options = { sampleRate: context.sampleRate, ...network }
+  const options = { sampleRate: context.sampleRate, ...network, kernels: engine.kernels }
   show('speed', `${engine.name}, ${fullSpeedCost(options).toFixed(1)} ms la trame`)
   session = { microphone, costs: [], worst: 0, spent: 0, rows: 0, frames: 0, offset: Infinity, behind: 0, late: 0, sounding: [], waiting: [], delays: [], played: 0, matched: 0, missed: 0, extra: 0 }
-  const listener = createListener({
+  const hear = timedListener({
     ...options,
     onNote,
     onRow: ({ sounding }) => {
-      session.rows++
       session.sounding = [...sounding].flatMap((on, p) => (on ? [LOWEST_MIDI + p] : []))
     },
   })
   recorder.port.onmessage = ({ data }) => {
     if (!session) return
-    const before = session.rows, started = performance.now()
-    listener.push(data)
-    const rows = session.rows - before, now = performance.now()
+    const { cost, rows } = hear(data)
+    const now = performance.now()
     if (rows) {
-      const cost = (now - started) / rows
-      session.spent += now - started
-      session.worst = Math.max(session.worst, cost)
-      for (let i = 0; i < rows; i++) session.costs.push(cost)
+      session.rows += rows
+      session.spent += cost
+      session.worst = Math.max(session.worst, cost / rows)
+      for (let i = 0; i < rows; i++) session.costs.push(cost / rows)
       if (session.costs.length > RECENT) session.costs.splice(0, session.costs.length - RECENT)
     }
     // How far the page runs behind the sound: the clock against the samples

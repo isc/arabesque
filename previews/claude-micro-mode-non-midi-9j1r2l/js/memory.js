@@ -8,9 +8,9 @@
 // that makes a bar known is worked out from those, so the rule can change and
 // every session already played be read again by the new one
 // (AGGREGATES_VERSION). Pure: a memory and a session in, the memory out.
-import { TWO_HANDS, attemptHands } from './hands.js?v=d49c9cce3aa7'
-import { localDayKey, sessionDay } from './days.js?v=d49c9cce3aa7'
-import { holdsRun, playthroughOf } from './practiceTime.js?v=d49c9cce3aa7'
+import { TWO_HANDS, attemptHands } from './hands.js?v=ba20e106d238'
+import { localDayKey, sessionDay } from './days.js?v=ba20e106d238'
+import { holdsRun, playthroughOf } from './practiceTime.js?v=ba20e106d238'
 
 // A bar is known once played from memory on this many different days: a bar
 // looped until it comes out clean is in the fingers for ten minutes, and only
