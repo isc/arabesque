@@ -1,10 +1,10 @@
-import { isTestEnv, onForeground } from './utils.js?v=e7ea66d21517'
-import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=e7ea66d21517'
-import { t } from './i18n.js?v=e7ea66d21517'
-import { recordError } from './errorLog.js?v=e7ea66d21517'
+import { isTestEnv, onForeground } from './utils.js?v=5b945b3ebdad'
+import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=5b945b3ebdad'
+import { t } from './i18n.js?v=5b945b3ebdad'
+import { recordError } from './errorLog.js?v=5b945b3ebdad'
 
-const NOTE_ON = 144
-const NOTE_OFF = 128
+export const NOTE_ON = 144
+export const NOTE_OFF = 128
 const CONTROL_CHANGE = 176
 const SUSTAIN_PEDAL = 64
 const NOTE_NAMES = 'C C# D D# E F F# G G# A A# B'.split(' ')
@@ -36,6 +36,10 @@ let callbacks = {
   onNoteReleased: null,
   // The sustain pedal's value, 0 to 127: what the note log keeps of it.
   onPedal: null,
+  // (event) Every message as the keyboard sent it, with the time it came at:
+  // what a recording of the session keeps (sessionCapture.js). The keyboard's
+  // only: what mic mode hears comes in through parseMidiMessage.
+  onKeyboardMessage: null,
   // A port coming or going on its own, without connectMIDI() being called. The
   // page mirrors this state in its own UI, and nothing else tells it: on iOS
   // the keyboard is paired in the system sheet, so the connection always
@@ -47,6 +51,9 @@ export function initMidi() {
   return {
     connectMIDI,
     connectAtLoad,
+    // Mic mode's way in: the notes it hears arrive as the messages a keyboard
+    // would have sent (micInput.js).
+    parseMidiMessage,
     setCallbacks,
     state,
   }
@@ -237,7 +244,7 @@ function selectMIDIOutput(output) {
 }
 
 function selectMIDIInput(input) {
-  input.onmidimessage = (event) => parseMidiMessage(event.data)
+  input.onmidimessage = receive
   setConnectedInput(input)
 }
 
@@ -259,35 +266,52 @@ function setConnectedInput(input) {
 
 async function connectMIDIMock() {
   // Use mock for testing
-  mockMIDI.connect((data) => {
-    parseMidiMessage(data)
-  })
+  mockMIDI.connect((data) => receive({ data, timeStamp: performance.now() }))
   setConnectedInput({ name: MOCK_DEVICE_NAME })
+}
+
+// Note On: status 144-159 (0x90-0x9F), on any channel. One with velocity 0
+// is a Note Off by another name.
+export function isNoteOn([status, note, velocity]) {
+  return (status & 0xf0) === NOTE_ON && velocity > 0 && note < 128
+}
+
+// A message from the keyboard: read, then handed whole to whoever keeps them all.
+function receive(event) {
+  parseMidiMessage(event.data)
+  callbacks.onKeyboardMessage?.(event)
+}
+
+// A key let go: Note Off, status 128-143 (0x80-0x8F), or the Note On with
+// velocity 0 that stands for it.
+export function isNoteOff([status, , velocity]) {
+  const statusType = status & 0xf0
+  return statusType === NOTE_OFF || (statusType === NOTE_ON && velocity === 0)
+}
+
+// The sustain pedal's value in a message that carries it, null in any other.
+export function pedalValue([status, controller, value]) {
+  return (status & 0xf0) === CONTROL_CHANGE && controller === SUSTAIN_PEDAL ? value : null
 }
 
 // Parse standard MIDI messages (from Web MIDI API)
 function parseMidiMessage(data) {
-  const status = data[0]
   const note = data[1]
-  const velocity = data[2]
 
-  // Note On: status 144-159 (0x90-0x9F)
-  // Note Off: status 128-143 (0x80-0x8F)
-  const statusType = status & 0xf0
-
-  if (statusType === NOTE_ON && velocity > 0 && note < 128) {
-    callbacks.onNotePlayed?.(note, velocity)
+  if (isNoteOn(data)) {
+    callbacks.onNotePlayed?.(note, data[2])
     if (LOG_NOTES) console.log('Note ON detected:', noteName(note))
   }
-  if (statusType === NOTE_OFF || (statusType === NOTE_ON && velocity === 0)) {
+  if (isNoteOff(data)) {
     callbacks.onNoteReleased?.(note)
     if (LOG_NOTES) console.log('Note OFF detected:', noteName(note))
   }
-  if (statusType === CONTROL_CHANGE && note === SUSTAIN_PEDAL) callbacks.onPedal?.(velocity)
+  const pedal = pedalValue(data)
+  if (pedal !== null) callbacks.onPedal?.(pedal)
 }
 
 // A MIDI note number as the log names it: "C#4".
-function noteName(n) {
+export function noteName(n) {
   const octave = Math.floor(n / 12) - 1
   return NOTE_NAMES[n % 12] + octave
 }

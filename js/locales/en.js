@@ -312,6 +312,9 @@ export default {
     midiConnected: 'MIDI keyboard connected',
     midiKeyboard: 'MIDI keyboard',
     connectMidi: 'Connect MIDI keyboard',
+    micButton: 'Mic mode',
+    micActive: 'Mic on',
+    micTitle: 'Mic mode (beta): note detection through the microphone, one note at a time — chords are not recognised',
     history: 'History',
     // The About window (about.js).
     about: 'About',
@@ -506,6 +509,9 @@ export default {
     windowsStep3: 'Set up BLE MIDI Bridge to route to the loopMIDI port',
     windowsReturn: 'Once the bridge is set up, come back to this page and click “Connect MIDI keyboard”.',
     linuxBody: 'Connect your MIDI keyboard over USB or set up the Bluetooth MIDI connection via BlueZ. Then come back to this page and click “Connect MIDI keyboard”.',
+    micHelpAlt:
+      'Acoustic piano or no MIDI? Try mic mode (beta): the app listens to your piano through the microphone and validates the notes you play, one note at a time (chords are not recognised yet).',
+    midiHelpTryMic: 'Try mic mode (beta)',
     midiHelpRetry: 'Retry the connection',
     resultTitleStrict: 'Played in strict mode',
     resultTitleStrictByHeart: 'Played in strict mode · by heart',
@@ -542,6 +548,8 @@ export default {
     midiConnection: 'MIDI connection error: {message}',
     invalidMusicXml: 'This file does not appear to be a valid MusicXML file',
     musicXmlLoad: 'Error loading the MusicXML file',
+    micUnsupported: 'Microphone access is not supported by this browser',
+    micDenied: 'Could not access the microphone. Check your browser permissions.',
   },
   landing: {
     pageTitle: 'Arabesque · Learn the piano with real-time feedback',
@@ -641,6 +649,10 @@ export default {
     back: 'Back to the published version',
     shown: 'previews shown in the menu',
     hidden: 'previews hidden',
+    // A developer's page (dev/mic-capture.html), reached from here because
+    // the iOS app has no address bar.
+    micCapture: 'Mic-mode capture',
+    micKeys: 'Chords through the mic (trial)',
   },
   notFound: {
     heading: 'Page not found',

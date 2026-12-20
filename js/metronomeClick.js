@@ -16,9 +16,9 @@
 // other half the other way — the app sounding the player's own keys too, so
 // that everything arrives in the same headphones — was tried and withdrawn as
 // well; playback.js says why.
-import { barLength } from './noteExtraction.js?v=e7ea66d21517'
-import { POSITION_EPSILON } from './noteLogAnalysis.js?v=e7ea66d21517'
-import { barTimeline, msInBar, tsToSeconds } from './playbackTiming.js?v=e7ea66d21517'
+import { barLength } from './noteExtraction.js?v=5b945b3ebdad'
+import { POSITION_EPSILON } from './noteLogAnalysis.js?v=5b945b3ebdad'
+import { barTimeline, msInBar, tsToSeconds } from './playbackTiming.js?v=5b945b3ebdad'
 
 let audioContext = null
 
@@ -142,6 +142,10 @@ const CLICK_SOUNDS = {
   beat: { frequency: 2400, peak: 0.9 },
   subdivision: { frequency: 2400, peak: 0.35 },
 }
+
+// What mic mode filters out of the microphone (micInput.js), which hears the
+// click come back from the speakers.
+export const CLICK_FREQUENCIES = [...new Set(Object.values(CLICK_SOUNDS).map(({ frequency }) => frequency))]
 
 // Call on the gesture that starts a run: an AudioContext created outside a user
 // gesture starts suspended and stays silent.
