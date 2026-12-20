@@ -8,13 +8,20 @@
 // (chords, two hands) needs a different approach entirely (e.g. an Onsets
 // and Frames-style transcription model) — see ROADMAP.
 
-import { PitchDetector } from '../vendor/pitchy.4.1.0.bundle.min.js?v=b30bc9a74580'
+import { PitchDetector } from '../vendor/pitchy.4.1.0.bundle.min.js?v=37e6f1861b32'
 
 // The analysis window and how often it is read. 4096 samples ≈ 93 ms at
-// 44.1 kHz — long enough to resolve the lowest piano strings, short enough
-// to keep note-on latency playable.
+// 44.1 kHz: what the lowest piano strings need to be told apart.
 export const FFT_SIZE = 4096
-export const FRAME_MS = 40
+export const FRAME_MS = 20
+
+// Above BASS_HZ, between D#3 and E3, the last half of the window is enough,
+// and it is what a melody needs: over the whole of it a note still shares the
+// window with the one before for most of its length. On takes of a C minor
+// prelude at five notes a second, recorded on the music desk of an acoustic
+// piano, that and the slower floor below took the notes found from 76% to 91%.
+const SHORT_WINDOW = FFT_SIZE / 2
+const BASS_HZ = 160
 
 // One detector per buffer size (it preallocates FFT scratch space).
 const detectors = new Map()
@@ -65,9 +72,12 @@ export const MIN_RMS = 0.0002
 // (micInput.js) and the replay of a capture (scripts/mic-captures.mjs) both
 // go through here, so a capture is judged by the very code that listens.
 export function readFrame(samples, sampleRate) {
-  const rms = computeRms(samples)
+  const recent = samples.subarray(samples.length - SHORT_WINDOW)
+  const rms = computeRms(recent)
   // Most frames are silence between notes: no pitch to look for there.
-  const frequency = rms < MIN_RMS ? null : detectPitch(samples, sampleRate)
+  if (rms < MIN_RMS) return { rms, midi: null }
+  const frequency =
+    detectPitch(recent, sampleRate, { minFreq: BASS_HZ }) ?? detectPitch(samples, sampleRate, { maxFreq: BASS_HZ })
   return { rms, midi: frequency === null ? null : freqToMidi(frequency) }
 }
 
@@ -79,11 +89,15 @@ export function readFrame(samples, sampleRate) {
 // previous one.
 //
 // A pitch counts only if it stands noiseMargin times above the room's
-// background: the quietest the input has been lately, read as the lowest
-// level seen, drifting up by floorRise per frame so a room getting noisier is
-// caught up with in a few seconds. A fixed threshold was tried first, and cut
-// whole notes or let none through depending on the device. Hum and a fan's
-// whine are steady, so they become the floor rather than notes.
+// background, the quietest the input has been. A fixed threshold was tried
+// first, and cut whole notes or let none through depending on the device.
+// That floor used to drift up, for a room getting noisier; but legato playing
+// leaves no silence to bring it back down, and within ten seconds of a
+// prelude it had climbed to the notes themselves and swallowed them. Nor is
+// there a need: noise without a pitch is no note however loud. A hum or a
+// fan's whine is one, so what is told apart is the note that does not fade:
+// held steadyFrames within steadyRatio of its peak, which no string does, it
+// is the room, and becomes the floor.
 //
 // The same key struck again never changes the pitch — the new note takes over
 // from the old one's decay without a gap — so it is told apart by loudness
@@ -95,12 +109,13 @@ export function readFrame(samples, sampleRate) {
 export function createNoteTracker({
   onNoteOn,
   onNoteOff,
-  minOnFrames = 2,
-  offFrames = 3,
+  minOnFrames = 3,
+  offFrames = 6,
   minRms = MIN_RMS,
-  noiseMargin = 2,
-  floorRise = 1.01,
-  reattackFrames = 3,
+  noiseMargin = 3,
+  steadyFrames = 200,
+  steadyRatio = 0.7,
+  reattackFrames = 6,
   reattackRatio = 2,
 } = {}) {
   let noiseFloor = Infinity
@@ -109,6 +124,8 @@ export function createNoteTracker({
   let candidateCount = 0
   let missCount = 0
   let recentRms = [] // the held note's loudness over its last few frames
+  let heldFrames = 0
+  let peakRms = 0 // the held note at its loudest
 
   function release() {
     if (activeNote !== null) onNoteOff(activeNote)
@@ -122,20 +139,27 @@ export function createNoteTracker({
     candidate = null
     candidateCount = 0
     recentRms = []
+    heldFrames = 0
+    peakRms = 0
     onNoteOn(note)
   }
 
   function push({ midi, rms }) {
     const loudEnough = rms >= noiseFloor * noiseMargin
     // Digital silence — a microphone still waking up, a device that gates
-    // its own noise — is the quietest room there is, not a floor of zero
-    // that no rise could ever lift.
-    noiseFloor = Math.min(Math.max(rms, minRms), noiseFloor * floorRise)
+    // its own noise — is the quietest room there is, not a floor of zero.
+    noiseFloor = Math.min(Math.max(rms, minRms), noiseFloor)
     const heard = loudEnough && midi != null ? midi : null
 
     if (heard !== null && heard === activeNote) {
       if (recentRms.length === reattackFrames && rms >= Math.min(...recentRms) * reattackRatio) {
         noteOn(heard)
+        return
+      }
+      peakRms = Math.max(peakRms, rms)
+      if (++heldFrames >= steadyFrames && rms >= peakRms * steadyRatio) {
+        noiseFloor = peakRms
+        release()
         return
       }
       missCount = 0
