@@ -5,7 +5,8 @@ import { scalarKernels, simdKernels } from '../../public/dev/jitKernels.js'
 import expected from './jit-mpe-logits.json'
 
 // The port is held to the original network's own answers (support/jit-mpe-fixture.py
-// wrote them from PyTorch), on a signal both sides build alike: a chord, then a key over it.
+// wrote them from PyTorch), on a signal both sides build alike: a chord, a key over it, then
+// a key of the chord struck again while it rings.
 function signal({ sampleRate, seconds, notes }) {
   const samples = new Float32Array(Math.floor(seconds * sampleRate))
   for (const [midi, start] of notes) {
@@ -30,7 +31,7 @@ function listen(samples, kernels, blockSize = 1024) {
   const listener = createListener({
     sampleRate: expected.sampleRate, tensors, calibration, kernels,
     onNote: (note) => notes.push(note),
-    onRow: ({ presence, silent }) => rows.push({ presence: Float32Array.from(presence), silent }),
+    onRow: ({ presence, onset, silent }) => rows.push({ presence: Float32Array.from(presence), onset: Float32Array.from(onset), silent }),
   })
   for (let at = 0; at < samples.length; at += blockSize) listener.push(samples.subarray(at, at + blockSize))
   return { rows, notes }
@@ -51,10 +52,11 @@ describe.each([
   it('answers what the original network answers, row for row', () => {
     const heard = listen(samples, kernels), bias = biasTable(calibration)
     expected.rows.forEach((row, i) => {
-      const { presence, silent } = heard.rows[row]
+      const { presence, onset, silent } = heard.rows[row]
       expect(silent).toBe(expected.silent[i])
       let worst = 0
       expected.presence[i].forEach((logit, k) => { worst = Math.max(worst, Math.abs(presence[k] - logit)) })
+      expected.onset[i].forEach((logit, p) => { worst = Math.max(worst, Math.abs(onset[p] - logit)) })
       expect(worst, `row ${row}`).toBeLessThan(2e-3)
       // …and draws the original's conclusions from it, key by key and head by head.
       const active = [...presence.keys()].filter((k) => !silent && presence[k] + bias[k] >= 0)
@@ -62,14 +64,18 @@ describe.each([
     })
   })
 
-  it('announces each key once, when it is struck, whatever the size of the blocks it is fed', () => {
+  it('announces each key when it is struck, the one struck again included, whatever the size of the blocks it is fed', () => {
     const heard = listen(samples, kernels)
-    for (const [midi, start] of expected.notes) {
-      const found = heard.notes.filter((note) => note.midi === midi)
-      expect(found, `key ${midi}`).toHaveLength(1)
-      expect(Math.abs(found[0].heardAtMs - start * 1000), `key ${midi}`).toBeLessThanOrEqual(3 * ROW_MS)
-      expect(found[0].knownAtMs - found[0].heardAtMs).toBe(DELAYS[HEAD] * ROW_MS)
-    }
+    // The original's answers, read by a listener written apart from the port's.
+    expect(heard.notes).toEqual(expected.starts.map(([midi, heardAt, knownAt]) => ({ midi, heardAtMs: heardAt * ROW_MS, knownAtMs: knownAt * ROW_MS })))
+    // Every key played is in there, and the one struck again while it rang is known a row later than the others.
+    expected.notes.forEach(([midi, start], i) => {
+      const found = heard.notes.filter((note) => note.midi === midi && Math.abs(note.heardAtMs - start * 1000) <= 3 * ROW_MS)
+      expect(found, `key ${midi} at ${start} s`).toHaveLength(1)
+      const again = expected.notes.findIndex(([other]) => other === midi) < i
+      expect(found[0].knownAtMs - found[0].heardAtMs).toBe((DELAYS[HEAD] + (again ? 1 : 0)) * ROW_MS)
+    })
+    expect(heard.notes).toHaveLength(expected.notes.length)
     expect(listen(samples, kernels, 333).notes).toEqual(heard.notes)
   })
 })
