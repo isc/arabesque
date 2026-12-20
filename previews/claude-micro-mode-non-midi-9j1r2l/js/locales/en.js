@@ -652,6 +652,7 @@ export default {
     // A developer's page (dev/mic-capture.html), reached from here because
     // the iOS app has no address bar.
     micCapture: 'Mic-mode capture',
+    micKeys: 'Chords through the mic (trial)',
   },
   notFound: {
     heading: 'Page not found',

@@ -8,7 +8,7 @@
 // (chords, two hands) needs a different approach entirely (e.g. an Onsets
 // and Frames-style transcription model) — see ROADMAP.
 
-import { PitchDetector } from '../vendor/pitchy.4.1.0.bundle.min.js?v=37e6f1861b32'
+import { PitchDetector } from '../vendor/pitchy.4.1.0.bundle.min.js?v=d49c9cce3aa7'
 
 // The analysis window and how often it is read. 4096 samples ≈ 93 ms at
 // 44.1 kHz: what the lowest piano strings need to be told apart.

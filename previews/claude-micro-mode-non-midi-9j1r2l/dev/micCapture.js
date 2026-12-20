@@ -9,35 +9,14 @@
 // reached from the previews section of the ⚙️ menu (headerMenu.js), which is
 // also how it is reached inside the iOS app, where there is no address bar.
 
-import { MIC_CONSTRAINTS, start as startListening, stop as stopListening } from '../js/micInput.js'
+import { start as startListening, stop as stopListening } from '../js/micInput.js'
 import { computeRms } from '../js/pitchDetection.js'
 import { isNoteOn, noteName } from '../js/midi.js'
 import { encodeCaptureWav } from './captureWav.js'
-
-const $ = (id) => document.getElementById(id)
-const show = (id, text) => ($(id).textContent = text)
+import { $, show, inApp, listenToKeyboards, checkMicrophone, openMicrophone } from './devPage.js'
 
 let take = null // the capture in progress
 let unsent = null // the last take, while its upload has not gone through
-
-// The iOS app's web view has nowhere to put a download (ViewController.swift
-// says why): there a take can only be sent, so the page has to be signed in.
-const app = window.__arabesqueApp
-const inApp = Boolean(app)
-
-// The keyboard is listened to from the start, so the page can say which one
-// it found before anything is recorded.
-async function listenToKeyboards() {
-  if (!navigator.requestMIDIAccess) return show('midi', 'Web MIDI indisponible dans ce navigateur')
-  const access = await navigator.requestMIDIAccess()
-  const attach = () => {
-    const inputs = [...access.inputs.values()]
-    for (const input of inputs) input.onmidimessage = onMidi
-    show('midi', inputs.length ? inputs.map((i) => i.name).join(', ') : 'aucun clavier MIDI connecté')
-  }
-  access.onstatechange = attach
-  attach()
-}
 
 function onMidi(event) {
   if (isNoteOn(event.data)) show('lastMidi', noteName(event.data[1]))
@@ -45,20 +24,11 @@ function onMidi(event) {
 }
 
 async function startTake() {
-  const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
-  const context = new AudioContext()
-  await context.audioWorklet.addModule('captureWorklet.js')
-  const recorder = new AudioWorkletNode(context, 'capture')
-  // A node nothing pulls from is never run: route it to a silent output.
-  const mute = context.createGain()
-  mute.gain.value = 0
-  context.createMediaStreamSource(stream).connect(recorder).connect(mute).connect(context.destination)
-  context.resume()
-
-  const [track] = stream.getAudioTracks()
+  const microphone = await openMicrophone()
+  const { stream, context, recorder, track } = microphone
   take = {
     t0: performance.now(),
-    stream,
+    microphone,
     context,
     blocks: [],
     frames: 0,
@@ -87,7 +57,6 @@ async function startTake() {
     isPageSounding: () => false,
   })
 
-  show('device', `${track.label} — ${context.sampleRate} Hz`)
   $('toggle').textContent = '■ Arrêter'
   take.clock = setInterval(() => {
     const notes = (events) => events.filter((e) => isNoteOn(e.data)).length
@@ -98,11 +67,10 @@ async function startTake() {
 
 async function stopTake() {
   if (!take) return
-  const { context, stream, blocks, frames } = take
+  const { context, blocks, frames } = take
   clearInterval(take.clock)
   stopListening()
-  stream.getTracks().forEach((track) => track.stop())
-  await context.close()
+  await take.microphone.close()
 
   const samples = new Float32Array(frames)
   let at = 0
@@ -174,18 +142,8 @@ async function showDestination() {
   $('toggle').disabled = true
 }
 
-// WebKit leaves navigator.mediaDevices out altogether in an app whose build
-// does not declare the microphone, so the page names the version it runs in.
-function checkMicrophone() {
-  if (navigator.mediaDevices?.getUserMedia) return
-  show('device', inApp
-    ? `indisponible dans Arabesque ${app.version} (${app.build}) : il faut la version 1.5 (19), par TestFlight`
-    : 'indisponible dans ce navigateur')
-  $('toggle').disabled = true
-}
-
 $('toggle').addEventListener('click', () => (take ? stopTake() : startTake()).catch((e) => show('result', e.message)))
 $('retry').addEventListener('click', () => unsent && deliver(unsent))
-listenToKeyboards().catch((e) => show('midi', e.message))
+listenToKeyboards(onMidi)
 checkMicrophone()
 showDestination()

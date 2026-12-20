@@ -1,4 +1,4 @@
-import { fileNumbering } from './fingeringKeys.js?v=37e6f1861b32'
+import { fileNumbering } from './fingeringKeys.js?v=d49c9cce3aa7'
 
 function getElementInt(parent, tagName, defaultValue) {
   const el = parent.querySelector(tagName)

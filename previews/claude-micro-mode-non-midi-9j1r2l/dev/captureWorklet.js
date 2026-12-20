@@ -1,11 +1,14 @@
-// Hands the microphone's raw samples to the capture page, mixed down to mono
-// as an AnalyserNode mixes them for mic mode, a block at a time.
+// Hands the microphone's raw samples to a developer's page, mixed down to mono
+// as an AnalyserNode mixes them for mic mode, a block at a time. A page that
+// answers what it hears asks for shorter blocks (processorOptions.block): a
+// block is that much sound it has not heard yet.
 const BLOCK = 4096
 
 class CaptureProcessor extends AudioWorkletProcessor {
-  constructor() {
+  constructor({ processorOptions } = {}) {
     super()
-    this.block = new Float32Array(BLOCK)
+    this.size = processorOptions?.block ?? BLOCK
+    this.block = new Float32Array(this.size)
     this.filled = 0
   }
 
@@ -15,9 +18,9 @@ class CaptureProcessor extends AudioWorkletProcessor {
       let sum = 0
       for (const channel of channels) sum += channel[i]
       this.block[this.filled++] = sum / channels.length
-      if (this.filled === BLOCK) {
+      if (this.filled === this.size) {
         this.port.postMessage(this.block, [this.block.buffer])
-        this.block = new Float32Array(BLOCK)
+        this.block = new Float32Array(this.size)
         this.filled = 0
       }
     }
