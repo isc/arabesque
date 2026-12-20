@@ -151,10 +151,11 @@ export function withHands(text, hands, words = 'hands') {
   return hands === TWO_HANDS ? text : `${text} · ${t(`${words}.${hands}`)}`
 }
 
-// Captions a group of runs (see hands' playthroughGroups): "… · mode strict · MD",
-// each qualifier only when it isn't the default.
-export function withRunKind(text, { hands, strict }) {
-  return withHands(strict ? `${text} · ${t('score.strictRuns')}` : text, hands)
+// Captions a group of runs (see hands' playthroughGroups): "… · mode strict ·
+// par cœur · MD", each qualifier only when it isn't the default.
+export function withRunKind(text, { hands, strict, byHeart }) {
+  const kind = [text, strict && t('score.strictRuns'), byHeart && t('score.byHeart')].filter(Boolean).join(' · ')
+  return withHands(kind, hands)
 }
 
 // A passage's line under `key`, from its first and last bar (indices in, bar

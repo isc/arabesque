@@ -147,6 +147,52 @@ class ByHeartTest < CapybaraTestBase
     wait_for_records('noteLogs', where: "record.e.startsWith('hy') && record.e.includes('k')")
   end
 
+  # A run by heart is ranked among the runs by heart alone: a run read off the
+  # score, faster, is no measure of one from memory. Beside each, its peeks,
+  # and in the history its chart of its own.
+  def test_a_run_by_heart_is_ranked_among_the_runs_by_heart
+    open_two_measures
+    seed_store('sessions', [run_by_heart(2, peeked: [0, 1]), session_record('read', 'free', noon_days_ago(1), 4_000)])
+    click_on 'Par cœur'
+    play_notes(%w[C4 D4])
+
+    within('dialog[open]') do
+      assert_selector '.pt-playthrough-table tr', count: 2
+      assert_selector 'tr.is-current', text: 'sans faute, sans coup d’œil'
+      assert_selector 'tr:not(.is-current)', text: 'sans faute, 2 coups d’œil'
+      assert_selector '[data-testid=result-records] li', text: 'Record de coups d’œil'
+      within('.pt-result-charts .playthrough-chart') do
+        assert_text 'Coups d’œil'
+        assert_selector 'rect.chart-bar--peeks', count: 1
+      end
+      click_on 'Close'
+    end
+
+    open_history 'Progrès'
+    assert_selector '#scoreHistoryModal h3', exact_text: 'Évolution du temps de jeu · par cœur'
+    assert_selector '#scoreHistoryModal .playthrough-chart', count: 1
+  end
+
+  # To the click too, a run by heart says so, and is ranked among the runs by
+  # heart at its tempo: the one read off the score before it is not there.
+  # chord.xml is one bar, a C major triad.
+  def test_a_run_to_the_click_by_heart_says_so_and_is_ranked_apart
+    visit '/score.html?url=/test-fixtures/chord.xml'
+    wait_for_score_render(1)
+    start_strict_mode
+    strict_run { play_chord(%w[C4 E4 G4]) }
+    click_on 'Fermer'
+    wait_for_records('sessions', where: 'record.completedAt')
+
+    click_on 'Par cœur'
+    strict_run(expected: { visible: :all }) { play_chord(%w[C4 E4]) }
+    within('dialog.pt-result-dialog') do
+      assert_selector 'header', text: 'Joué en mode strict · par cœur'
+      assert_selector '.pt-playthrough-table tr', count: 1
+      assert_selector 'tr.is-current', text: '67 %'
+    end
+  end
+
   # The history's memory map, read off the sessions (memory.js): a bar fills
   # with each day it was played from memory, a bar shown again that day stays
   # where it was. Bar 1 is known, bar 2 a day short, and one of the three

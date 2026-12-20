@@ -21,8 +21,12 @@ const run = (day, durationMs, extra = {}) => ({
   hands: 'both',
   strict: null,
   wrongNotes: 0,
+  byHeart: null,
   ...extra,
 })
+
+// A free run of twenty bars played by heart, the bars in `peeked` shown again.
+const heartRun = (day, durationMs, peeked = []) => run(day, durationMs, { byHeart: { bars: 20, peeked } })
 
 describe('rankingOf', () => {
   it('ranks the runs comparable with the last one, fastest first, the last one flagged', () => {
@@ -31,6 +35,14 @@ describe('rankingOf', () => {
 
     expect(ranking.map((pt) => pt.durationMs)).toEqual([60_000, 70_000, 90_000])
     expect(ranking.filter((pt) => pt.isCurrent)).toEqual([{ ...last, isCurrent: true }])
+  })
+
+  // From memory a run is slower, and only says whether its peeks went down
+  // against other runs from memory.
+  it('ranks a run by heart among the runs by heart alone, and one read off the score without them', () => {
+    const runs = [heartRun(4, 90_000, [3]), run(3, 60_000), heartRun(2, 80_000, [1, 5]), run(1, 70_000)]
+    expect(rankingOf(runs).map((pt) => pt.durationMs)).toEqual([80_000, 90_000])
+    expect(rankingOf(runs.slice(1)).map((pt) => pt.durationMs)).toEqual([60_000, 70_000])
   })
 })
 
@@ -72,6 +84,12 @@ describe('runRecords', () => {
       ['time', '50s', '55s'],
       ['holes', '2 holes', '3 holes'],
     ])
+  })
+
+  it('says a run by heart took fewer peeks than the runs by heart before it', () => {
+    const records = runRecords([heartRun(3, 85_000, [4]), run(2, 50_000), heartRun(1, 80_000, [2, 9])])
+    expect(records.map(({ key, value, before }) => [key, value, before])).toEqual([['peeks', '1 peek', '2 peeks']])
+    expect(records[0].title).toBe('Peek record')
   })
 
   it('has nothing to say of a first run, nor of a run that beat nothing', () => {
@@ -164,6 +182,11 @@ describe('the evolution charts', () => {
     expect(charts.every((c) => c.draw(600).startsWith('<svg'))).toBe(true)
   })
 
+  it('charts the runs by heart apart, captioned so', () => {
+    const charts = playthroughCharts([heartRun(4, 90_000), heartRun(3, 80_000), run(2, 50_000), run(1, 60_000)])
+    expect(charts.map((c) => c.title)).toEqual(['Play-time trend', 'Play-time trend · by heart'])
+  })
+
   describe('of free runs, in the history and at the end of a piece', () => {
     const bars = (svg, key) => [...svg.matchAll(new RegExp(`chart-bar--${key}"[^>]* height="([^"]*)"`, 'g'))].map((m) => Number(m[1]))
 
@@ -191,6 +214,13 @@ describe('the evolution charts', () => {
       const svg = resultCharts([run(3, 50_000, { wrongNotes: 2, holes: 0 }), run(2, 55_000, { wrongNotes: 7, holes: 0 }), run(1, 60_000, { wrongNotes: 3, holes: 0 })])[0].draw(600)
       expect(scales(svg)).toEqual(['7', '1'])
       expect(bars(svg, 'wrong-notes')).toEqual([12, 28, 8])
+    })
+
+    it('draws the peeks of runs by heart under their times, and none under runs read off the score', () => {
+      const svg = resultCharts([heartRun(3, 80_000, [1, 4]), heartRun(2, 85_000), heartRun(1, 90_000, [1, 2, 3, 4])])[0].draw(600)
+      expect(svg).toContain('Peeks')
+      expect(bars(svg, 'peeks')).toEqual([28, 14])
+      expect(resultCharts([run(2, 50_000), run(1, 60_000)])[0].draw(600)).not.toContain('Peeks')
     })
 
     it('draws no bars under strict runs', () => {
@@ -249,6 +279,14 @@ describe('the words for a run', () => {
     const day = withRunLines({ date: '2026-09-01', fullPlaythroughs: [run(1, 60_000), run(1, 50_000, { hands: 'right' })] })
     expect(day.runLines).toHaveLength(2)
     expect(day.date).toBe('2026-09-01')
+  })
+
+  // The line's caption says the runs were by heart: each run says its peeks.
+  it('lists the runs by heart of a day on a line of their own, with their peeks', () => {
+    const day = withRunLines({ date: '2026-09-01', fullPlaythroughs: [heartRun(1, 80_000, [2, 5]), run(1, 50_000)] })
+    expect(day.runLines.map((line) => line.key)).toEqual(['free-both', 'free-heart-both'])
+    expect(day.runLines[1].text).toMatch(/ · by heart$/)
+    expect(day.runLines[1].runs[0].label).toBe('1m 20s (no wrong note, 2 peeks)')
   })
 })
 
