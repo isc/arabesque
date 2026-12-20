@@ -7,7 +7,8 @@
 // is a port of its inference (frontend.py, models.py, weights.py) with no
 // dependency, so that a page can try it where the app has to run — the web
 // view of an iPad. test/js/jitMpe.test.js holds it to the original's numbers.
-// Its onset heads, which only served the training, are left out.
+// Of its onset heads, which served the training, one is kept: it says when a
+// key is struck again while it still sounds, which presence cannot.
 //
 // A row is 20 ms of sound. For each row the network gives every key five
 // answers, each about a row a little further back (0, 20, 40, 80, 160 ms): the
@@ -20,6 +21,8 @@ export const LOWEST_MIDI = 21
 export const ROW_MS = 20
 export const DELAYS = [0, 1, 2, 4, 8] // rows back each presence head looks
 const HEADS = DELAYS.length
+// The onset heads look 1, 2 and 4 rows back; the one kept looks as far as HEAD.
+const ONSET_HEADS = 3, ONSET_HEAD = 2, ONSET_DELAY = 4
 
 const BANDS = 300 // three to a semitone, from MIDI 20⅔
 const GAIN = 1e4
@@ -211,7 +214,8 @@ function innermostFirst(weights, inner) {
 }
 
 // One row at a time: step(features) gives the presence logits [88 * 5] of the
-// original's forward() over the same rows. Everything the two costly loops
+// original's forward() over the same rows, and the logits [88] of one of its
+// onset heads. Everything the two costly loops
 // touch lives in one array the kernels hand out (jitKernels.js), named here
 // by its place in it.
 function createModel(tensors, kernels) {
@@ -251,10 +255,15 @@ function createModel(tensors, kernels) {
   const presenceWeight = place(HEADS * WIDTH, t('presence.weight'))
   const presenceBias = place(NOTES * HEADS, Float32Array.from(t('presence_bias'), (b, i) => b + t('presence.bias')[i % HEADS]))
   const presence = place(NOTES * HEADS)
+  // One onset head of the three: a weight vector and a bias per key.
+  const kept = (name) => t(name).filter((_, i) => i % ONSET_HEADS === ONSET_HEAD)
+  const onsetWeight = place(NOTES * WIDTH, kept('onset_weight')), onsetBias = place(NOTES, kept('onset_bias'))
+  const onset = place(NOTES)
 
   const { M, axpy, affine } = kernels(size)
   for (const [at, values] of fills) M.set(values, at)
   fills.length = 0
+  const answers = { presence: M.subarray(presence, presence + NOTES * HEADS), onset: M.subarray(onset, onset + NOTES) }
   let row = 0
 
   // y[f] += a * x[f + shift] wherever both exist, over a row of bands.
@@ -346,9 +355,10 @@ function createModel(tensors, kernels) {
         M[at + d] = (1 - keep) * fresh + keep * M[at + d]
       }
       affine(presence + p * HEADS, presenceWeight, presenceBias + p * HEADS, at, HEADS, WIDTH)
+      affine(onset + p, onsetWeight + p * WIDTH, onsetBias + p, at, 1, WIDTH)
     }
     row++
-    return M.subarray(presence, presence + NOTES * HEADS)
+    return answers
   } }
 }
 
@@ -361,27 +371,43 @@ function createModel(tensors, kernels) {
 // A key starts where head HEAD first finds it sounding after GAP rows of
 // not. Head 3 says so 80 ms after the row: the price of answers as sure as
 // the ones the takes were scored with.
+//
+// It also starts where the onset head peaks while the key is sounding: a key
+// struck again under the pedal, or before the network let go of it, never
+// stopped sounding. A peak shows one row late, the next being lower, so such
+// a start is known 100 ms after it; and one key does not start twice within
+// APART rows, whichever way it was heard.
 export const HEAD = 3
 const GAP = 2
+const APART = 5
 
 export function createListener({ sampleRate, tensors, calibration, kernels, onNote, onRow }) {
   const frontend = createFrontend(sampleRate), model = createModel(tensors, kernels), bias = biasTable(calibration)
   const history = new Float32Array(frontend.historyLength), features = new Float32Array(WINDOWS.length * BANDS)
   const sounding = new Uint8Array(NOTES), quiet = new Uint8Array(NOTES).fill(GAP)
+  // The onset head's answers of the two rows before, and the row each key last started in.
+  const before = new Float64Array(NOTES), twoBefore = new Float64Array(NOTES), started = new Int32Array(NOTES).fill(-1e9)
   let pending = 0, rows = 0
 
   function row() {
     const silent = frontend.isSilent(history)
-    const presence = model.step(frontend.features(history, features))
+    const { presence, onset } = model.step(frontend.features(history, features))
     rows++
     for (let p = 0; p < NOTES; p++) {
       const on = !silent && presence[p * HEADS + HEAD] + bias[p * HEADS + HEAD] >= 0
-      // The answer is about the row DELAYS[HEAD] back: its end is when the key was heard.
-      if (on && quiet[p] >= GAP) onNote?.({ midi: LOWEST_MIDI + p, heardAtMs: (rows - DELAYS[HEAD]) * ROW_MS, knownAtMs: rows * ROW_MS })
+      const struckAgain = rows > 2 && before[p] >= 0 && before[p] >= twoBefore[p] && before[p] > onset[p] && (on || sounding[p])
+      // Each answer is about a row further back: that row's end is when the key was heard.
+      const heard = on && quiet[p] >= GAP ? rows - DELAYS[HEAD] : struckAgain ? rows - 1 - ONSET_DELAY : null
+      if (heard !== null && heard - started[p] > APART) {
+        started[p] = heard
+        onNote?.({ midi: LOWEST_MIDI + p, heardAtMs: heard * ROW_MS, knownAtMs: rows * ROW_MS })
+      }
+      twoBefore[p] = before[p]
+      before[p] = onset[p]
       quiet[p] = on ? 0 : Math.min(GAP, quiet[p] + 1)
       sounding[p] = on ? 1 : 0
     }
-    onRow?.({ rows, silent, presence, sounding })
+    onRow?.({ rows, silent, presence, onset, sounding })
   }
 
   return {
