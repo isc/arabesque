@@ -24,6 +24,8 @@ const CHUNK_SECONDS = 60
 export const DAILY_SECONDS = 15 * 60
 export const KEEP = 1 / 3
 export const LOG_KEY = 'arabesque:sessionCaptureLog'
+// How long an open microphone may give nothing before it is given up on.
+const SILENCE_MS = 5000
 
 const hidden = () => document.visibilityState === 'hidden'
 
@@ -117,6 +119,7 @@ export function createSessionCapture({ source, score, destination = () => player
   // it was called off.
   let stops = 0
   let refusals = 0
+  let silence = null
 
   // The microphone opens on the first key of a stretch of playing, and that
   // key is lost: opening it with the page would leave it open on a score
@@ -146,7 +149,17 @@ export function createSessionCapture({ source, score, destination = () => player
           deliver(send, captureFileName(recordedAt), wav, chunk.frames / about.sampleRate)
         },
       })
-      recorder.port.onmessage = ({ data }) => chunker?.push(data)
+      recorder.port.onmessage = ({ data }) => {
+        clearTimeout(silence)
+        chunker?.push(data)
+      }
+      // A microphone that opens and gives nothing — an audio context WebKit
+      // left suspended, opened as this one is outside a tap — would stay
+      // open for nothing, no chunk ever closing to notice.
+      silence = setTimeout(() => {
+        end()
+        writeLog({ error: 'no sound from the microphone' })
+      }, SILENCE_MS)
       track.onended = stop
     } catch (error) {
       end()
@@ -158,6 +171,7 @@ export function createSessionCapture({ source, score, destination = () => player
 
   function stop() {
     stops++
+    clearTimeout(silence)
     chunker = null
     microphone?.close().catch(() => {})
     microphone = null

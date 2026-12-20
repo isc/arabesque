@@ -212,6 +212,25 @@ describe('the session recorded', () => {
     expect(sent).toHaveLength(1)
   })
 
+  it('gives up on a microphone that opens and gives no sound, and says so to the capture page', async () => {
+    vi.useFakeTimers()
+    try {
+      const capture = recorder()
+      capture.midi(noteOn(60))
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(microphone).toMatchObject({ opened: 1, closed: 0 })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(microphone).toMatchObject({ opened: 1, closed: 1 })
+      expect(readLog().error).toBe('no sound from the microphone')
+
+      capture.midi(noteOn(62))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(microphone.opened).toBe(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('leaves the microphone shut when nobody is signed in, and says so to the capture page', async () => {
     const capture = recorder({ signedIn: false })
     capture.midi(noteOn(60))
