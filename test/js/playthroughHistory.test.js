@@ -26,7 +26,7 @@ const run = (day, durationMs, extra = {}) => ({
 })
 
 // A free run of twenty bars played by heart, the bars in `peeked` shown again.
-const heartRun = (day, durationMs, peeked = [], extra = {}) => run(day, durationMs, { byHeart: { bars: 20, peeked }, ...extra })
+const heartRun = (day, durationMs, peeked = []) => run(day, durationMs, { byHeart: { bars: 20, peeked } })
 
 describe('rankingOf', () => {
   it('ranks the runs comparable with the last one, fastest first, the last one flagged', () => {

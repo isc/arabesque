@@ -150,17 +150,19 @@ const RUN_KINDS = {
   },
 }
 
-// By heart, a run of either kind is also measured by its peeks, the bars it
-// had to be shown again: fewer than before is a piece better known.
-const PEEKS_STRIP = { key: 'peeks', name: 'score.wherePeek', value: peeksOf, draw: countBars }
-const PEEKS_RECORD = { key: 'peeks', title: 'score.recordPeeks', value: peeksOf, lower: true, format: peeksText }
-const BY_HEART_KINDS = Object.fromEntries(Object.entries(RUN_KINDS).map(([name, kind]) =>
-  [name, { ...kind, records: [...kind.records, PEEKS_RECORD], strips: [...kind.strips, PEEKS_STRIP] }]))
+// By heart, a free run is also measured by its peeks, the bars it had to be
+// shown again: fewer than before is a piece better known. A run to the click
+// has none to count, the click waiting for nobody (musicxml.js).
+const FREE_BY_HEART = {
+  ...RUN_KINDS.free,
+  records: [...RUN_KINDS.free.records, { key: 'peeks', title: 'score.recordPeeks', value: peeksOf, lower: true, format: peeksText }],
+  strips: [...FAULT_STRIPS, { key: 'peeks', name: 'score.wherePeek', value: peeksOf, draw: countBars }],
+}
 
 // The kind of a run, or of a group of them (hands' playthroughGroups).
-function runKind({ strict, byHeart }) {
-  const kinds = byHeart ? BY_HEART_KINDS : RUN_KINDS
-  return strict ? kinds.strict : kinds.free
+function runKind({ strict, byHeart } = {}) {
+  if (strict) return RUN_KINDS.strict
+  return byHeart ? FREE_BY_HEART : RUN_KINDS.free
 }
 
 // A strict run's line, from its verdict: the tempo trainer's result lists them.
@@ -187,7 +189,7 @@ export function rankingOf(allPlaythroughs) {
   const ranked = latest?.strict ? atTempo(comparable, latest) : comparable
   return ranked
     .map((pt) => ({ ...pt, isCurrent: pt === latest }))
-    .sort(runKind(latest ?? {}).rank)
+    .sort(runKind(latest).rank)
 }
 
 // What the ranking is headed with: the tempo of a strict one, all at one.
@@ -217,7 +219,7 @@ export function runFigure(pt) {
 }
 export const runFaults = (pt) => runKind(pt).faults(pt)
 
-// What the most recent run beat, axis by axis (RUN_KINDS' records): its figure
+// What the most recent run beat, axis by axis (runKind's records): its figure
 // and the best before it among the runs it is measured against, `before` null
 // for a first. Nothing on an axis the run is the first to be measured on, but
 // for a first worth saying: the first clean run to the click.
