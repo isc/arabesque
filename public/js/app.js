@@ -5,7 +5,7 @@ import { fingeringPad } from './fingeringPad.js'
 import { initNoteCircles } from './noteCircles.js'
 import { initPracticeTracker } from './practiceTracker.js'
 import { TWO_HANDS, handsKey } from './hands.js'
-import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js'
+import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText, SESSION_CAPTURE_KEY } from './utils.js'
 import { initStorage } from './storage.js'
 import { initNoteLog, keepScoreNoteLogs } from './noteLog.js'
 import { initFragmentSuggestions } from './fragmentSuggestions.js'
@@ -89,6 +89,9 @@ export function midiApp() {
   const strictPlaythrough = initStrictPlaythrough()
   // The on-screen keyboard; built in init(), where the page's state it reads is.
   let keyHint = null
+  // The recording of the session, on a device that asked for it
+  // (recordSessionIfAsked).
+  let sessionCapture = null
   // The browser drops this on its own whenever the page is hidden; kept so the
   // page can tell whether it still holds one (see requestWakeLock).
   let wakeLock = null
@@ -198,6 +201,7 @@ export function midiApp() {
     ...resultModal({ onOpen: () => keyHint.restart() }),
     bluetoothConnected: false,
     midiDeviceName: null,
+    micActive: false,
     osmdInstance: null,
     // Which beat of the count-in bar is sounding (0 = not counting), and how
     // many the bar holds — the engine works that out from the time signature.
@@ -428,6 +432,7 @@ export function midiApp() {
         })
 
       this.wireKeyboard()
+      this.recordSessionIfAsked()
       this.wireScoreEngine()
 
       // Nothing is awaited in front of the load: the spinner the head script
@@ -492,6 +497,21 @@ export function midiApp() {
         // to connect, and only pressing that button again refreshed it.
         onConnectionChange: () => this.syncMidiState(),
       })
+    },
+
+    // A device set to it on the capture page (dev/mic-capture.html) records
+    // what its keyboard and its microphone make of the session, for mic mode
+    // to learn from. Loaded there and nowhere else.
+    async recordSessionIfAsked() {
+      try {
+        const source = localStorage.getItem(SESSION_CAPTURE_KEY)
+        if (!source) return
+        const { createSessionCapture } = await import('./sessionCapture.js')
+        sessionCapture = createSessionCapture({ source, score: () => this.scoreUrl })
+        midi.setCallbacks({ onKeyboardMessage: sessionCapture.midi })
+      } catch (error) {
+        console.warn('Session capture unavailable', error)
+      }
     },
 
     // What the score engine reports as the player goes: runs, measures, wrong
@@ -633,6 +653,13 @@ export function midiApp() {
       // has nothing left to say, and its retry button would be asking for a
       // connection that already happened.
       if (this.bluetoothConnected) this.showMidiHelpModal = false
+      // A keyboard switched on while the mic listens would have every note
+      // counted twice: once from its keys, once from its speakers.
+      if (this.bluetoothConnected && this.micActive) this.stopMic()
+      // And without a keyboard there is nothing to record the microphone
+      // against, which mic mode, offered only then, has to find free: iOS may
+      // mute one capture when a page asks for two.
+      if (!this.bluetoothConnected) sessionCapture?.stop()
     },
 
     async connectMIDI() {
@@ -644,6 +671,28 @@ export function midiApp() {
       if (result?.status !== 'no_devices') return
       if (nativePairingAvailable()) openNativePairing()
       else this.showMidiHelpModal = true
+    },
+
+    // Mic mode (non-MIDI): detected notes are turned into synthetic MIDI
+    // messages and fed through parseMidiMessage, as a keyboard's would be.
+    // Loaded on demand — pitch detection is dead weight on every page that
+    // has a keyboard.
+    async toggleMic() {
+      if (this.micActive) return this.stopMic()
+      const mic = await import('./micInput.js')
+      this.micActive = await mic.start({
+        onMessage: midi.parseMidiMessage,
+        onEnded: () => (this.micActive = false),
+        // No MIDI output is the only case mic mode is offered in, so ▶ Écouter
+        // plays through the speakers, into the microphone.
+        isPageSounding: () => this.isPlaying,
+      })
+    },
+
+    async stopMic() {
+      const mic = await import('./micInput.js')
+      mic.stop()
+      this.micActive = false
     },
 
     closeNoMidiModal() {

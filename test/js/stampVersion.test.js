@@ -24,6 +24,7 @@ describe('withVersionedUrls', () => {
     ["export { a } from './a.js'", "export { a } from './a.js?v=abc'"],
     ["import './a.js'", "import './a.js?v=abc'"],
     ["await import('./a.js')", "await import('./a.js?v=abc')"],
+    ["addModule(new URL('./a.js', import.meta.url))", "addModule(new URL('./a.js?v=abc', import.meta.url))"],
     ["import { a } from './js/a.js'", "import { a } from './js/a.js?v=abc'"],
     ['<script type="module" src="js/a.js"></script>', '<script type="module" src="js/a.js?v=abc"></script>'],
     ['<link rel="modulepreload" href="js/a.js" />', '<link rel="modulepreload" href="js/a.js?v=abc" />'],

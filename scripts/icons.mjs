@@ -41,6 +41,7 @@ export const ICONS = {
   memory: { lucide: 'eye-off' },
   message: { lucide: 'message-circle' },
   metronome: {},
+  mic: {},
   moon: {},
   offline: { lucide: 'wifi-off' },
   pause: { fill: true },

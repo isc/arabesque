@@ -11,6 +11,12 @@ export function isTestEnv() {
   return document.cookie.includes('test-env')
 }
 
+// How the piano sounds on a device set to record its sessions for mic mode
+// (dev/mic-capture.html sets it, sessionCapture.js records), absent
+// everywhere else. Here because the score page reads it to know whether to
+// load the recorder at all.
+export const SESSION_CAPTURE_KEY = 'arabesque:sessionCapture'
+
 // Runs `fn` once the browser has nothing better to do. The one policy for
 // "wanted, but not at the cost of what the page is doing right now", such as a
 // warm-up import. Resolved per call rather than once at module load: this module is imported by the node

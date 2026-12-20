@@ -43,7 +43,9 @@ export const VERSION_SCRIPT = `<script type="module" src="${VERSION_MODULE}"></s
 // home screen and the splash — never a page, so the worker is never asked for
 // them. Cached, they would be 16KB of the shell re-downloaded on every deploy
 // and served to nobody. Same argument as img/ above, one step further.
-const SHELL_SKIP = new Set(['video', 'scores', 'img', 'icons'])
+// dev/ holds developers' tools (the mic-mode capture page), linked from
+// nowhere: no player's device has any use for them offline.
+const SHELL_SKIP = new Set(['video', 'scores', 'img', 'icons', 'dev'])
 const SHELL_EXTENSIONS = /\.(html|css|js|json|svg|jpg|png|webmanifest)$/
 
 // The URL the iOS wrapper opens (ios/project.yml) and the one a bookmark keeps:
@@ -97,7 +99,10 @@ export const versionLine = (version) => `export const APP_VERSION = '${version}'
 // to it. version.js alone keeps its bare name, being how a stale document finds
 // out: under the document's own stamp, it would agree with it for as long as the
 // memory cache held them both (see version.js).
-const MODULE_REF = /(\b(?:from|import)\s*\(?\s*['"]\.{1,2}\/[^'"?]+\.js)(?:\?v=[^'"]*)?(?=['"])/g
+// A worklet is a module too, named in `new URL(…, import.meta.url)`
+// (microphone.js): it runs once, in a scope of its own, but an older deploy's
+// copy would be just as wrong there.
+const MODULE_REF = /(\b(?:from|import|new URL)\s*\(?\s*['"]\.{1,2}\/[^'"?]+\.js)(?:\?v=[^'"]*)?(?=['"])/g
 const TAG_REF = /((?:src|href)="(?:js\/[^"?]+\.js|styles\.css))(?:\?v=[^"]*)?(?=")/g
 
 export function withVersionedUrls(text, version) {
