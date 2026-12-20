@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectPitch, freqToMidi, computeRms, createNoteTracker } from '../../public/js/pitchDetection.js'
+import { detectPitch, readFrame, freqToMidi, computeRms, createNoteTracker } from '../../public/js/pitchDetection.js'
 
 const SAMPLE_RATE = 44100
 const BUFFER_SIZE = 4096
@@ -101,6 +101,23 @@ describe('computeRms', () => {
   })
 })
 
+describe('readFrame', () => {
+  it('reads a new note while the one before is still in the window', () => {
+    const samples = pianoLike(261.63) // C4
+    samples.set(pianoLike(311.13, { length: BUFFER_SIZE / 2 }), BUFFER_SIZE / 2) // then D#4
+    expect(readFrame(samples, SAMPLE_RATE).midi).toBe(63)
+  })
+
+  it('reads the bass, which needs the whole window', () => {
+    expect(readFrame(pianoLike(32.7), SAMPLE_RATE).midi).toBe(24) // C1
+  })
+
+  it('reads both sides of the split between the two windows', () => {
+    expect(readFrame(pianoLike(155.56), SAMPLE_RATE).midi).toBe(51) // D#3
+    expect(readFrame(pianoLike(164.81), SAMPLE_RATE).midi).toBe(52) // E3
+  })
+})
+
 describe('createNoteTracker', () => {
   const QUIET_ROOM = 0.001
   const LOUD = 0.1
@@ -198,6 +215,31 @@ describe('createNoteTracker', () => {
     tracker.push({ midi: 60, rms: 0.05 })
     tracker.push({ midi: 60, rms: 0.05 })
     expect(events).toEqual([['on', 60]])
+  })
+
+  // A minute of legato leaves no silence for the floor to come back down on:
+  // it used to climb to the notes and swallow them.
+  it('still hears the notes after a minute without a rest', () => {
+    const { tracker, events } = trackerWithLog()
+    const notes = 300
+    for (let i = 0; i < notes; i++) {
+      for (let frame = 0; frame < 10; frame++) tracker.push({ midi: 60 + (i % 2), rms: 0.01 })
+    }
+    expect(events.filter(([kind]) => kind === 'on')).toHaveLength(notes)
+  })
+
+  it('takes a hum that starts while listening for a note once, then for the room', () => {
+    const { tracker, events } = trackerWithLog()
+    for (let frame = 0; frame < 1000; frame++) tracker.push({ midi: 43, rms: 0.01 })
+    expect(events).toEqual([['on', 43], ['off', 43]])
+    for (let frame = 0; frame < 3; frame++) tracker.push({ midi: 60, rms: 0.05 })
+    expect(events.at(-1)).toEqual(['on', 60])
+  })
+
+  it('holds a long note as it fades', () => {
+    const { tracker, events } = trackerWithLog()
+    for (let frame = 0; frame < 400; frame++) tracker.push({ midi: 36, rms: 0.1 * 0.995 ** frame })
+    expect(events).toEqual([['on', 36]])
   })
 
   it('flush releases the active note', () => {
