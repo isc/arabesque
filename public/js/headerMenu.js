@@ -245,6 +245,9 @@ const TRIGGER_HTML = `
     <hr x-show="previewsShown" />
     <div class="pt-popover__section" x-show="previewsShown">
       <h4 x-text="$t('previews.heading')">Préversions</h4>
+      <!-- First of the section: below the list of previews it fell past the bottom
+           of the menu on an iPad held sideways, where nothing says it scrolls. -->
+      <a href="dev/mic-capture.html" class="pt-menu-item" data-icon="mic" x-text="$t('previews.micCapture')">Prise pour le mode micro</a>
       <button type="button" class="pt-menu-item" x-show="previewSlug" @click="leavePreview()" x-text="$t('previews.production')">↩︎ Version publiée</button>
       <template x-for="preview in previewList ?? []" :key="preview.slug">
         <button type="button" class="pt-menu-item pt-preview-item" :aria-current="String(preview.slug === previewSlug)" @click="openPreview(preview.slug)">
@@ -253,7 +256,6 @@ const TRIGGER_HTML = `
         </button>
       </template>
       <small class="pt-hint" x-show="previewList?.length === 0" x-text="$t('previews.none')"></small>
-      <a href="dev/mic-capture.html" class="pt-menu-item" data-icon="mic" x-text="$t('previews.micCapture')">Prise pour le mode micro</a>
       <small class="pt-hint" x-show="previewList === null" x-text="$t('previews.unavailable')"></small>
     </div>
   </div>
