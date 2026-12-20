@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Arabesque · Accords au micro</title>
+    <link rel="stylesheet" href="../styles.css" />
+    <script type="module" src="micKeys.js"></script>
+  </head>
+  <body>
+    <main class="container pt-stack">
+      <p><a href="../library.html">← Bibliothèque</a></p>
+      <h1>Accords au micro</h1>
+      <p class="pt-hint">
+        Essai d'un réseau qui entend plusieurs touches à la fois (JIT-MPE). La page mesure ce qu'il
+        coûte à cet appareil et, si le piano envoie aussi son MIDI, compare ce qu'il entend aux
+        touches vraiment jouées. Rien n'est enregistré ni envoyé.
+      </p>
+      <article class="pt-card">
+        <p>Clavier MIDI : <strong id="midi">…</strong></p>
+        <p>Micro : <strong id="device">—</strong></p>
+        <p>
+          <label>Calcul
+            <select id="engine">
+              <option value="simd">WebAssembly SIMD</option>
+              <option value="js">JavaScript</option>
+            </select>
+          </label>
+        </p>
+        <p>À pleine vitesse : <strong id="speed">—</strong></p>
+        <p>Coût d'une trame de 20 ms, au fil du micro : <strong id="cost">—</strong></p>
+        <p>Retard sur le son : <strong id="late">—</strong></p>
+        <p>Touches entendues : <strong id="sounding">—</strong></p>
+        <p>Dernière note MIDI : <strong id="lastMidi">—</strong> · entendue par le micro : <strong id="lastHeard">—</strong></p>
+        <p>Face au MIDI : <strong id="tally">—</strong></p>
+        <button id="toggle" class="pt-chip pt-action-button is-primary">● Écouter</button>
+        <p id="result" class="pt-hint"></p>
+      </article>
+      <article class="pt-card">
+        <p class="pt-hint">Pour un essai parlant, une minute :</p>
+        <ol class="pt-hint">
+          <li>des notes isolées, du grave à l'aigu ;</li>
+          <li>des accords, des deux mains ;</li>
+          <li>un passage rapide, puis une même touche répétée.</li>
+        </ol>
+        <p class="pt-hint">
+          L'appareil suit tant que le retard ne grandit pas. La marge se lit à pleine vitesse, pas
+          au fil du micro : entre deux trames le processeur se repose et ralentit. Relevez les trois
+          lignes avec les deux calculs (en changer recharge la page). « Face au MIDI » compte une
+          touche pour reconnue quand le micro l'annonce dans les 600 ms.
+        </p>
+      </article>
+    </main>
+  </body>
+</html>

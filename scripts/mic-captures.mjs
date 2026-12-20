@@ -19,16 +19,23 @@
 // against real takes, before anyone plays a note. The notch micInput.js puts
 // ahead of them, for the metronome's click, is not replayed: the capture page
 // plays no click.
+//
+// It then replays the take through the network the chords trial runs
+// (public/dev/mic-keys.html, jitMpe.js), scored the same way: several keys at
+// once is what that one is for.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { readFrame, readPitch, createNoteTracker, FFT_SIZE, FRAME_MS } from '../public/js/pitchDetection.js'
 import { isNoteOn, noteName } from '../public/js/midi.js'
 import { SUPABASE_URL } from '../public/js/supabaseConfig.js'
 import { decodeCaptureWav } from '../public/dev/captureWav.js'
+import { createListener, parseSafetensors } from '../public/dev/jitMpe.js'
+import { scalarKernels, simdKernels } from '../public/dev/jitKernels.js'
 import { api, die, query, quote } from './lib/supabase.mjs'
 
 const BUCKET = 'mic-captures'
 const OUT_DIR = join(import.meta.dirname, '..', 'tmp', 'mic-captures')
+const NETWORK_DIR = join(import.meta.dirname, '..', 'public', 'dev', 'jit-mpe')
 // A detection counts for a MIDI note if it starts within this window of it.
 const MATCH_FROM_MS = -50
 const MATCH_TO_MS = 500
@@ -67,9 +74,28 @@ async function get(name) {
   replay(path)
 }
 
-function replay(path) {
+// A file's bytes as the ArrayBuffer the browser would have fetched.
+function readBuffer(path) {
   const file = readFileSync(path)
-  const { sampleRate, samples, capture } = decodeCaptureWav(file.buffer.slice(file.byteOffset, file.byteOffset + file.length))
+  return file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
+}
+
+// What the chords network hears in the take, each key at the moment the page
+// would know of it.
+function hearChords(samples, sampleRate, offset) {
+  const heard = []
+  createListener({
+    sampleRate,
+    tensors: parseSafetensors(readBuffer(join(NETWORK_DIR, 'S-s1.safetensors'))),
+    calibration: JSON.parse(readFileSync(join(NETWORK_DIR, 'S-s1.calibration.json'), 'utf8')),
+    kernels: simdKernels ?? scalarKernels,
+    onNote: ({ midi, knownAtMs }) => heard.push({ t: knownAtMs + offset, note: midi }),
+  }).push(samples)
+  return heard
+}
+
+function replay(path) {
+  const { sampleRate, samples, capture } = decodeCaptureWav(readBuffer(path))
   if (!capture) die(`${path} carries no capture chunk: not a take from the capture page.`)
   const hop = Math.round((sampleRate * FRAME_MS) / 1000)
   const msOfFrame = (end) => (end / sampleRate) * 1000
@@ -101,20 +127,25 @@ function replay(path) {
   console.log(`${capture.userAgent}\n`)
   report('Replay', played, heard, frames, rawPitch)
   report('Live (what the page heard while recording)', played, live, null)
+  report('Replay through the chords network (JIT-MPE)', played, hearChords(samples, sampleRate, offset), null)
 }
 
 // Each MIDI note against the detections: found (and how late), found as
 // another note, or missed; and detections that match nothing played.
 function report(title, played, detected, frames, rawPitch) {
   const used = new Set()
-  const rows = played.map(({ t, note }) => {
-    const near = detected.filter((d) => d.t - t >= MATCH_FROM_MS && d.t - t <= MATCH_TO_MS && !used.has(d))
-    const hit = near.find((d) => d.note === note)
-    if (hit) {
-      used.add(hit)
-      return { t, note, verdict: 'hit', latency: hit.t - t }
-    }
-    const other = near[0]
+  const near = (t) => detected.filter((d) => d.t - t >= MATCH_FROM_MS && d.t - t <= MATCH_TO_MS && !used.has(d))
+  // Every key its own note first: in a chord, the detection of one key is
+  // not another key's wrong note.
+  const hitOf = new Map()
+  for (const key of played) {
+    const hit = near(key.t).find((d) => d.note === key.note)
+    if (hit) hitOf.set(key, hit) && used.add(hit)
+  }
+  const rows = played.map((key) => {
+    const { t, note } = key
+    if (hitOf.has(key)) return { t, note, verdict: 'hit', latency: hitOf.get(key).t - t }
+    const other = near(t)[0]
     if (other) used.add(other)
     return { t, note, verdict: other ? `heard ${noteName(other.note)}` : 'missed' }
   })

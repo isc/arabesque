@@ -375,6 +375,15 @@ node scripts/mic-captures.mjs replay <wav>  # score a take on disk
 The replay runs the page's own `readFrame` and `createNoteTracker`, so a
 change to detection can be measured on every take before anyone plays again.
 
+Chords are a trial beside it, not in the app yet: `public/dev/mic-keys.html`
+(next link in the same menu) runs JIT-MPE, a small network that hears several
+keys at once, on the live microphone — `public/dev/jitMpe.js` is a port of its
+inference with no dependency, held to the original's answers by
+`test/js/jitMpe.test.js`, and `public/dev/jit-mpe/` holds its released weights
+(MIT). The page says what a row of sound costs the device it runs on and
+counts what it heard against the piano's MIDI; nothing there is recorded, and
+`replay` scores every take through that network too, after mic mode.
+
 ## Supabase auth config
 
 `supabase/auth.md` is the canonical record of how the sign-in email is sent and
