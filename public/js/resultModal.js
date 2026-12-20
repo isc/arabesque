@@ -145,8 +145,9 @@ export function resultModal({ onOpen }) {
       }
     },
 
+    // A run to the click by heart says both: it is ranked among its like.
     runTitleKey() {
-      if (this.strictResult) return 'score.resultTitleStrict'
+      if (this.strictResult) return this.resultByHeart ? 'score.resultTitleStrictByHeart' : 'score.resultTitleStrict'
       return this.resultByHeart ? 'score.resultTitleByHeart' : 'score.resultTitleScore'
     },
 
