@@ -22,7 +22,8 @@ let unsent = null // the last take, while its upload has not gone through
 
 // The iOS app's web view has nowhere to put a download (ViewController.swift
 // says why): there a take can only be sent, so the page has to be signed in.
-const inApp = Boolean(window.__arabesqueApp)
+const app = window.__arabesqueApp
+const inApp = Boolean(app)
 
 // The keyboard is listened to from the start, so the page can say which one
 // it found before anything is recorded.
@@ -75,8 +76,9 @@ async function startTake() {
     show('level', `${(20 * Math.log10(computeRms(data) || 1e-9)).toFixed(0)} dBFS`)
   }
 
-  // Mic mode itself, listening alongside: what it concluded live.
+  // Mic mode itself, listening to the same stream: what it concluded live.
   await startListening({
+    stream,
     onMessage: (data) => {
       take.heard.push({ t: performance.now() - take.t0, data: [...data] })
       if (isNoteOn(data)) show('lastHeard', noteName(data[1]))
@@ -172,7 +174,18 @@ async function showDestination() {
   $('toggle').disabled = true
 }
 
+// WebKit leaves navigator.mediaDevices out altogether in an app whose build
+// does not declare the microphone, so the page names the version it runs in.
+function checkMicrophone() {
+  if (navigator.mediaDevices?.getUserMedia) return
+  show('device', inApp
+    ? `indisponible dans Arabesque ${app.version} (${app.build}) : il faut la version 1.5 (19), par TestFlight`
+    : 'indisponible dans ce navigateur')
+  $('toggle').disabled = true
+}
+
 $('toggle').addEventListener('click', () => (take ? stopTake() : startTake()).catch((e) => show('result', e.message)))
 $('retry').addEventListener('click', () => unsent && deliver(unsent))
 listenToKeyboards().catch((e) => show('midi', e.message))
+checkMicrophone()
 showDestination()

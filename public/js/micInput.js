@@ -33,7 +33,10 @@ let tracker = null
 // revoked, taken by a phone call), so the page can stop saying it listens.
 // isPageSounding: the page's own sound is coming out of the speakers — the
 // sampler playing the score — and whatever the microphone hears is that.
-export async function start({ onMessage, onEnded, isPageSounding }) {
+// stream: a microphone already open, to listen to in place of opening it —
+// the capture page's, since iOS may mute a page's first capture when it asks
+// for a second. stop() closes it all the same.
+export async function start({ onMessage, onEnded, isPageSounding, stream = null }) {
   if (mediaStream) return true
 
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -42,7 +45,7 @@ export async function start({ onMessage, onEnded, isPageSounding }) {
   }
 
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
+    mediaStream = stream ?? (await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS))
   } catch (e) {
     // A refusal is the player's answer; anything else (no microphone, one
     // held by another app) is worth hearing about.
