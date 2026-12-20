@@ -381,8 +381,11 @@ keys at once, on the live microphone — `public/dev/jitMpe.js` is a port of its
 inference with no dependency, held to the original's answers by
 `test/js/jitMpe.test.js`, and `public/dev/jit-mpe/` holds its released weights
 (MIT). The page says what a row of sound costs the device it runs on and
-counts what it heard against the piano's MIDI; nothing there is recorded, and
-`replay` scores every take through that network too, after mic mode.
+counts what it heard against the piano's MIDI, to watch; nothing there is
+recorded. The figures come from takes: the capture page runs the network while
+it records, so a take carries what it heard live and what each block cost the
+device that made it, and `replay` prints both after scoring the take through
+that network itself — nobody reads figures off a screen.
 
 ## Supabase auth config
 

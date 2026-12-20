@@ -1,5 +1,7 @@
 // Mic-mode capture: records, on one clock, the microphone's raw signal, the
-// notes a MIDI keyboard says were played, and what mic mode heard live.
+// notes a MIDI keyboard says were played, and what mic mode heard live — and
+// what the chords network on trial (jitMpe.js) heard beside it, with what
+// hearing it cost this device: nobody has to read figures off a screen.
 //
 // The keyboard is the ground truth. A piano that sends MIDI while it sounds
 // — a hybrid through its strings or its speakers, a digital one through its
@@ -13,6 +15,7 @@ import { start as startListening, stop as stopListening } from '../js/micInput.j
 import { computeRms } from '../js/pitchDetection.js'
 import { isNoteOn, noteName } from '../js/midi.js'
 import { encodeCaptureWav } from './captureWav.js'
+import { ENGINES, loadNetwork, fullSpeedCost, timedListener } from './chordsNetwork.js'
 import { $, show, inApp, listenToKeyboards, checkMicrophone, openMicrophone } from './devPage.js'
 
 let take = null // the capture in progress
@@ -24,25 +27,47 @@ function onMidi(event) {
 }
 
 async function startTake() {
-  const microphone = await openMicrophone()
+  // The chords network listens to the take as it is made. Its weights are
+  // fetched before the microphone opens, and a take is worth making without
+  // them. Blocks as short as the chords page asks for: the network answers
+  // what it hears, and a block is that much sound it has not heard yet.
+  const network = await loadNetwork().catch(() => null)
+  const microphone = await openMicrophone({ block: 1024 })
   const { stream, context, recorder, track } = microphone
+  const [engine] = ENGINES
+  const options = network && { sampleRate: context.sampleRate, ...network, kernels: engine.kernels }
   take = {
     t0: performance.now(),
     microphone,
     context,
     blocks: [],
     frames: 0,
-    arrivals: [], // [ms since t0, frames recorded once this block landed]
+    // [ms since t0, frames recorded once this block landed], then, the chords
+    // network listening, [ms it took over the block, rows of sound it completed]
+    arrivals: [],
     midi: [],
     heard: [],
+    // The keys the network announced, on the take's clock.
+    chords: options && { engine: engine.name, heard: [] },
+    options,
     settings: { ...track.getSettings(), label: track.label, baseLatency: context.baseLatency },
     source: $('source').value,
     note: $('note').value.trim(),
   }
+  const hear = options && timedListener({
+    ...options,
+    onNote: ({ midi }) => take.chords.heard.push({ t: performance.now() - take.t0, note: midi }),
+  })
   recorder.port.onmessage = ({ data }) => {
+    if (!take) return
     take.blocks.push(data)
     take.frames += data.length
-    take.arrivals.push([performance.now() - take.t0, take.frames])
+    const arrival = [performance.now() - take.t0, take.frames]
+    if (hear) {
+      const { cost, rows } = hear(data)
+      arrival.push(cost, rows)
+    }
+    take.arrivals.push(arrival)
     show('level', `${(20 * Math.log10(computeRms(data) || 1e-9)).toFixed(0)} dBFS`)
   }
 
@@ -61,7 +86,8 @@ async function startTake() {
   take.clock = setInterval(() => {
     const notes = (events) => events.filter((e) => isNoteOn(e.data)).length
     show('elapsed', `${Math.round((performance.now() - take.t0) / 1000)} s`)
-    show('counts', `${notes(take.midi)} notes MIDI, ${notes(take.heard)} entendues par le micro`)
+    const byChords = take.chords ? `${take.chords.heard.length} par le réseau d’accords` : 'réseau d’accords indisponible'
+    show('counts', `${notes(take.midi)} notes MIDI, ${notes(take.heard)} entendues par le micro, ${byChords}`)
   }, 250)
 }
 
@@ -71,6 +97,8 @@ async function stopTake() {
   clearInterval(take.clock)
   stopListening()
   await take.microphone.close()
+  // Measured once the microphone is closed, where it disturbs nothing.
+  if (take.chords) take.chords.fullSpeedMs = fullSpeedCost(take.options)
 
   const samples = new Float32Array(frames)
   let at = 0
@@ -86,6 +114,7 @@ async function stopTake() {
     arrivals: take.arrivals,
     midi: take.midi,
     heard: take.heard,
+    chords: take.chords,
     source: take.source,
     note: take.note,
   })

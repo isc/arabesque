@@ -22,14 +22,16 @@
 //
 // It then replays the take through the network the chords trial runs
 // (public/dev/mic-keys.html, jitMpe.js), scored the same way: several keys at
-// once is what that one is for.
+// once is what that one is for. The capture page runs that network while it
+// records, so a take also says what it heard live, on the device that made
+// the take, and what hearing it cost that device.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { readFrame, readPitch, createNoteTracker, FFT_SIZE, FRAME_MS } from '../public/js/pitchDetection.js'
 import { isNoteOn, noteName } from '../public/js/midi.js'
 import { SUPABASE_URL } from '../public/js/supabaseConfig.js'
 import { decodeCaptureWav } from '../public/dev/captureWav.js'
-import { createListener, parseSafetensors } from '../public/dev/jitMpe.js'
+import { createListener, parseSafetensors, ROW_MS } from '../public/dev/jitMpe.js'
 import { scalarKernels, simdKernels } from '../public/dev/jitKernels.js'
 import { api, die, query, quote } from './lib/supabase.mjs'
 
@@ -40,7 +42,8 @@ const NETWORK_DIR = join(import.meta.dirname, '..', 'public', 'dev', 'jit-mpe')
 const MATCH_FROM_MS = -50
 const MATCH_TO_MS = 500
 
-const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]
+const quantile = (values, q) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))]
+const median = (values) => quantile(values, 0.5)
 const db = (rms) => `${(20 * Math.log10(rms || 1e-9)).toFixed(0)} dB`
 
 async function list() {
@@ -128,6 +131,35 @@ function replay(path) {
   report('Replay', played, heard, frames, rawPitch)
   report('Live (what the page heard while recording)', played, live, null)
   report('Replay through the chords network (JIT-MPE)', played, hearChords(samples, sampleRate, offset), null)
+  if (!capture.chords) return
+  report('Live through the chords network (what it heard while recording)', played, capture.chords.heard, null)
+  deviceCost(capture, msOfFrame)
+}
+
+// What the chords network cost the device that made the take: the time each
+// row of sound took it, and how far behind the sound the page ran — the clock
+// once a block was dealt with against the sound that block ends on, less the
+// least that gap ever was (the two clocks' offset). A device that keeps up
+// stays put; one that does not falls further behind as the take goes on.
+function deviceCost({ chords, arrivals }, msOfFrame) {
+  const blocks = arrivals.filter(([, , cost]) => cost !== undefined)
+  const rows = blocks.reduce((sum, [, , , n]) => sum + n, 0)
+  const spent = blocks.reduce((sum, [, , cost]) => sum + cost, 0)
+  const perRow = blocks.flatMap(([, , cost, n]) => Array(n).fill(cost / n))
+  const gaps = blocks.map(([ms, frames, cost]) => ms + cost - msOfFrame(frames))
+  const least = Math.min(...gaps)
+  const behind = gaps.map((gap) => gap - least)
+  const tail = behind.filter((_, i) => blocks[i][0] > blocks.at(-1)[0] - 10_000)
+  console.log(`== What the chords network cost the device (${chords.engine})`)
+  console.log(`A ${ROW_MS} ms row of sound: ${chords.fullSpeedMs.toFixed(1)} ms at full speed`)
+  console.log(
+    `While recording: ${(spent / rows).toFixed(1)} ms on average (${Math.round((100 * spent) / (rows * ROW_MS))} % of real time), ` +
+      `95 % under ${quantile(perRow, 0.95).toFixed(1)} ms, worst ${Math.max(...perRow).toFixed(1)} ms`,
+  )
+  console.log(
+    `Behind the sound: median ${median(behind).toFixed(0)} ms, 95 % under ${quantile(behind, 0.95).toFixed(0)} ms, ` +
+      `worst ${Math.max(...behind).toFixed(0)} ms; over the last ten seconds, median ${median(tail).toFixed(0)} ms\n`,
+  )
 }
 
 // Each MIDI note against the detections: found (and how late), found as
