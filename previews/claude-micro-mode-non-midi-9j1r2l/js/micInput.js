@@ -5,12 +5,12 @@
 // callback — the path a keyboard's own messages take — so validation,
 // training and strict mode all work unchanged.
 
-import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js?v=1e2349b26501'
-import { NOTE_ON, NOTE_OFF } from './midi.js?v=1e2349b26501'
-import { CLICK_FREQUENCIES } from './metronomeClick.js?v=1e2349b26501'
-import { recordError } from './errorLog.js?v=1e2349b26501'
-import { MIC_CONSTRAINTS } from './microphone.js?v=1e2349b26501'
-import { t } from './i18n.js?v=1e2349b26501'
+import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js?v=c03894e335d1'
+import { NOTE_ON, NOTE_OFF } from './midi.js?v=c03894e335d1'
+import { CLICK_FREQUENCIES } from './metronomeClick.js?v=c03894e335d1'
+import { recordError } from './errorLog.js?v=c03894e335d1'
+import { MIC_CONSTRAINTS } from './microphone.js?v=c03894e335d1'
+import { t } from './i18n.js?v=c03894e335d1'
 
 // The microphone hears loudness, not how fast a key went down: every note
 // gets the middle velocity, which is what the note log records for it.

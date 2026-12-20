@@ -13,17 +13,19 @@
 // never one in which no key was played, and no more than DAILY_SECONDS a
 // day; past that the microphone is left alone.
 
-import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=1e2349b26501'
-import { openMicrophone } from './microphone.js?v=1e2349b26501'
-import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=1e2349b26501'
-import { signedInOnThisDevice } from './supabaseConfig.js?v=1e2349b26501'
-import { localDayKey } from './days.js?v=1e2349b26501'
-import { onBackground } from './utils.js?v=1e2349b26501'
+import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=c03894e335d1'
+import { openMicrophone } from './microphone.js?v=c03894e335d1'
+import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=c03894e335d1'
+import { signedInOnThisDevice } from './supabaseConfig.js?v=c03894e335d1'
+import { localDayKey } from './days.js?v=c03894e335d1'
+import { onBackground } from './utils.js?v=c03894e335d1'
 
 const CHUNK_SECONDS = 60
 export const DAILY_SECONDS = 15 * 60
 export const KEEP = 1 / 3
 export const LOG_KEY = 'arabesque:sessionCaptureLog'
+// How long an open microphone may give nothing before it is given up on.
+const SILENCE_MS = 5000
 
 const hidden = () => document.visibilityState === 'hidden'
 
@@ -93,7 +95,7 @@ export function chunkWav({ blocks, arrivals, midi, held, pedal }, about) {
 // supabase-js being loaded to ask.
 export async function playerFolder(folder = '') {
   if (!signedInOnThisDevice()) return null
-  const { supabase } = await import('./supabaseClient.js?v=1e2349b26501')
+  const { supabase } = await import('./supabaseClient.js?v=c03894e335d1')
   const session = supabase && (await supabase.auth.getSession()).data.session
   if (!session) return null
   return async (name, blob) => {
@@ -117,6 +119,7 @@ export function createSessionCapture({ source, score, destination = () => player
   // it was called off.
   let stops = 0
   let refusals = 0
+  let silence = null
 
   // The microphone opens on the first key of a stretch of playing, and that
   // key is lost: opening it with the page would leave it open on a score
@@ -146,7 +149,17 @@ export function createSessionCapture({ source, score, destination = () => player
           deliver(send, captureFileName(recordedAt), wav, chunk.frames / about.sampleRate)
         },
       })
-      recorder.port.onmessage = ({ data }) => chunker?.push(data)
+      recorder.port.onmessage = ({ data }) => {
+        clearTimeout(silence)
+        chunker?.push(data)
+      }
+      // A microphone that opens and gives nothing — an audio context WebKit
+      // left suspended, opened as this one is outside a tap — would stay
+      // open for nothing, no chunk ever closing to notice.
+      silence = setTimeout(() => {
+        end()
+        writeLog({ error: 'no sound from the microphone' })
+      }, SILENCE_MS)
       track.onended = stop
     } catch (error) {
       end()
@@ -158,6 +171,7 @@ export function createSessionCapture({ source, score, destination = () => player
 
   function stop() {
     stops++
+    clearTimeout(silence)
     chunker = null
     microphone?.close().catch(() => {})
     microphone = null
