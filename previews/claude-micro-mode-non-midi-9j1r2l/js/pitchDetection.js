@@ -8,7 +8,7 @@
 // (chords, two hands) needs a different approach entirely (e.g. an Onsets
 // and Frames-style transcription model) — see ROADMAP.
 
-import { PitchDetector } from '../vendor/pitchy.4.1.0.bundle.min.js?v=02e5400ec67c'
+import { PitchDetector } from '../vendor/pitchy.4.1.0.bundle.min.js?v=b30bc9a74580'
 
 // The analysis window and how often it is read. 4096 samples ≈ 93 ms at
 // 44.1 kHz — long enough to resolve the lowest piano strings, short enough

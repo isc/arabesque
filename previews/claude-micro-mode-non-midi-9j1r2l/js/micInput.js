@@ -5,11 +5,11 @@
 // callback — the path a keyboard's own messages take — so validation,
 // training and strict mode all work unchanged.
 
-import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js?v=02e5400ec67c'
-import { NOTE_ON, NOTE_OFF } from './midi.js?v=02e5400ec67c'
-import { CLICK_FREQUENCIES } from './metronomeClick.js?v=02e5400ec67c'
-import { recordError } from './errorLog.js?v=02e5400ec67c'
-import { t } from './i18n.js?v=02e5400ec67c'
+import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js?v=b30bc9a74580'
+import { NOTE_ON, NOTE_OFF } from './midi.js?v=b30bc9a74580'
+import { CLICK_FREQUENCIES } from './metronomeClick.js?v=b30bc9a74580'
+import { recordError } from './errorLog.js?v=b30bc9a74580'
+import { t } from './i18n.js?v=b30bc9a74580'
 
 // The microphone hears loudness, not how fast a key went down: every note
 // gets the middle velocity, which is what the note log records for it.
@@ -33,7 +33,10 @@ let tracker = null
 // revoked, taken by a phone call), so the page can stop saying it listens.
 // isPageSounding: the page's own sound is coming out of the speakers — the
 // sampler playing the score — and whatever the microphone hears is that.
-export async function start({ onMessage, onEnded, isPageSounding }) {
+// stream: a microphone already open, to listen to in place of opening it —
+// the capture page's, since iOS may mute a page's first capture when it asks
+// for a second. stop() closes it all the same.
+export async function start({ onMessage, onEnded, isPageSounding, stream = null }) {
   if (mediaStream) return true
 
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -42,7 +45,7 @@ export async function start({ onMessage, onEnded, isPageSounding }) {
   }
 
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
+    mediaStream = stream ?? (await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS))
   } catch (e) {
     // A refusal is the player's answer; anything else (no microphone, one
     // held by another app) is worth hearing about.
