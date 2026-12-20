@@ -15,15 +15,15 @@
 // Page-specific seam (kept out of here): feedbackContext() — extra,
 // non-identifying context merged into a report (practice stats on the library,
 // current score on the score page).
-import { CHANGELOG } from './changelog.js?v=4640262a5254'
-import { startOfLocalDay } from './days.js?v=4640262a5254'
-import { feedbackEnabled, buildBaseContext, submitFeedback, defaultFeedbackEmail } from './feedback.js?v=4640262a5254'
-import { getLang, locale } from './i18n.js?v=4640262a5254'
-import { INSTALL_AVAILABLE_EVENT, installAvailable, promptInstall } from './installPrompt.js?v=4640262a5254'
-import { nativePairingAvailable, openNativePairing } from './midi.js?v=4640262a5254'
-import { keyHintAllowed, storeKeyHintAllowed } from './keyHintSetting.js?v=4640262a5254'
-import { recordError } from './errorLog.js?v=4640262a5254'
-import { openPreviews, previewSlug, previewUrl, previewsWanted, productionUrl } from './previews.js?v=4640262a5254'
+import { CHANGELOG } from './changelog.js?v=e7ea66d21517'
+import { startOfLocalDay } from './days.js?v=e7ea66d21517'
+import { feedbackEnabled, buildBaseContext, submitFeedback, defaultFeedbackEmail } from './feedback.js?v=e7ea66d21517'
+import { getLang, locale } from './i18n.js?v=e7ea66d21517'
+import { INSTALL_AVAILABLE_EVENT, installAvailable, promptInstall } from './installPrompt.js?v=e7ea66d21517'
+import { nativePairingAvailable, openNativePairing } from './midi.js?v=e7ea66d21517'
+import { keyHintAllowed, storeKeyHintAllowed } from './keyHintSetting.js?v=e7ea66d21517'
+import { recordError } from './errorLog.js?v=e7ea66d21517'
+import { openPreviews, previewSlug, previewUrl, previewsWanted, productionUrl } from './previews.js?v=e7ea66d21517'
 
 const CHANGELOG_SEEN_KEY = 'arabesque:changelog-seen'
 const CHANGELOG_DATE_FORMATTER = new Intl.DateTimeFormat(locale(), {
@@ -163,7 +163,7 @@ export function headerMenu() {
       // visit ever opens the form. Nothing waits on the result — null,
       // from a capture that failed or a browser that could not make one, simply
       // means the form offers no picture and the report goes as words alone.
-      const { captureViewport } = await import('./screenshot.js?v=4640262a5254')
+      const { captureViewport } = await import('./screenshot.js?v=e7ea66d21517')
       this.feedbackShot = await captureViewport()
     },
 

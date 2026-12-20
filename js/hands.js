@@ -44,18 +44,26 @@ export function playthroughHands(attempts) {
 }
 
 // Runs of the score split by how they were played: free runs first, then runs
-// to the metronome, each by the hands that played them, in that order. A
-// right-hand run and a two-hand run of the same piece are not the same feat
-// and their times don't compare; a strict run isn't timed by the player at
-// all, and is measured by its hit rate. So nothing ever lists or plots two
-// groups together. `key` identifies a group where a template needs one.
+// to the metronome; within each, those read off the score before those played
+// by heart; then by the hands that played them, in that order. A right-hand
+// run and a two-hand run of the same piece are not the same feat and their
+// times don't compare; a strict run isn't timed by the player at all, and is
+// measured by its hit rate; a run from memory is slower than one read, and
+// only says whether the peeks went down against other runs from memory. So
+// nothing ever lists or plots two groups together. `key` identifies a group
+// where a template needs one. A run is by heart when all of it was
+// (playthroughByHeart in practiceTime.js).
 export function playthroughGroups(playthroughs) {
   return [false, true].flatMap((strict) =>
-    [TWO_HANDS, 'right', 'left', 'mixed'].map((hands) => ({
-      key: `${strict ? 'strict' : 'free'}-${hands}`,
-      hands,
-      strict,
-      playthroughs: playthroughs.filter((pt) => pt.hands === hands && Boolean(pt.strict) === strict),
-    })),
+    [false, true].flatMap((byHeart) =>
+      [TWO_HANDS, 'right', 'left', 'mixed'].map((hands) => ({
+        key: `${strict ? 'strict' : 'free'}${byHeart ? '-heart' : ''}-${hands}`,
+        hands,
+        strict,
+        byHeart,
+        playthroughs: playthroughs.filter((pt) =>
+          pt.hands === hands && Boolean(pt.strict) === strict && Boolean(pt.byHeart) === byHeart),
+      })),
+    ),
   ).filter((group) => group.playthroughs.length > 0)
 }

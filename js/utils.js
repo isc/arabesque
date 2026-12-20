@@ -1,7 +1,7 @@
-import { t, tn, locale } from './i18n.js?v=4640262a5254'
-import { startOfLocalDay, daysBetween } from './days.js?v=4640262a5254'
-import { TWO_HANDS } from './hands.js?v=4640262a5254'
-import { partsOf } from './catalog.js?v=4640262a5254'
+import { t, tn, locale } from './i18n.js?v=e7ea66d21517'
+import { startOfLocalDay, daysBetween } from './days.js?v=e7ea66d21517'
+import { TWO_HANDS } from './hands.js?v=e7ea66d21517'
+import { partsOf } from './catalog.js?v=e7ea66d21517'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so the verbose-date formatter needn't rebuild per call.
@@ -151,10 +151,11 @@ export function withHands(text, hands, words = 'hands') {
   return hands === TWO_HANDS ? text : `${text} · ${t(`${words}.${hands}`)}`
 }
 
-// Captions a group of runs (see hands' playthroughGroups): "… · mode strict · MD",
-// each qualifier only when it isn't the default.
-export function withRunKind(text, { hands, strict }) {
-  return withHands(strict ? `${text} · ${t('score.strictRuns')}` : text, hands)
+// Captions a group of runs (see hands' playthroughGroups): "… · mode strict ·
+// par cœur · MD", each qualifier only when it isn't the default.
+export function withRunKind(text, { hands, strict, byHeart }) {
+  const kind = [text, strict && t('score.strictRuns'), byHeart && t('score.byHeart')].filter(Boolean).join(' · ')
+  return withHands(kind, hands)
 }
 
 // A passage's line under `key`, from its first and last bar (indices in, bar
