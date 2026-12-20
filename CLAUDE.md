@@ -370,10 +370,25 @@ it.
 node scripts/mic-captures.mjs list          # takes in the bucket
 node scripts/mic-captures.mjs get           # fetch the latest and score it
 node scripts/mic-captures.mjs replay <wav>  # score a take on disk
+node scripts/mic-captures.mjs harvest       # bring the recorded sessions home, out of the bucket
 ```
 
 The replay runs the page's own `readFrame` and `createNoteTracker`, so a
 change to detection can be measured on every take before anyone plays again.
+
+Takes are short and made on purpose; what the chords network is to be trained
+on is hours of ordinary playing. A device ticked for it on the capture page
+records the sessions played on its keyboard from the score page
+(`public/js/sessionCapture.js`): microphone and MIDI, a minute at a time, each
+a take in every way, into a `sessions/` folder of the player's. The project is
+on Supabase's free plan — 1 GB of storage and a few GB of traffic a month, for
+sign-in and sync too — and a minute is 5 MB, so one minute in three is sent,
+fifteen a day at most, and the bucket refuses uploads once it holds 500 MB
+(`supabase/mic-captures.sql`). `harvest` empties it of them into
+`~/.local/share/arabesque/mic-captures/`, where `get` puts takes as well: run
+it before working on the network, and within the week, or the recorder stops
+at the bucket's limit. The recordings are of somebody's home: they stay
+there, never in a checkout.
 
 Chords are a trial beside it, not in the app yet: `public/dev/mic-keys.html`
 (next link in the same menu) runs JIT-MPE, a small network that hears several

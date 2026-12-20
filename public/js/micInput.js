@@ -9,18 +9,12 @@ import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetecti
 import { NOTE_ON, NOTE_OFF } from './midi.js'
 import { CLICK_FREQUENCIES } from './metronomeClick.js'
 import { recordError } from './errorLog.js'
+import { MIC_CONSTRAINTS } from './microphone.js'
 import { t } from './i18n.js'
 
 // The microphone hears loudness, not how fast a key went down: every note
 // gets the middle velocity, which is what the note log records for it.
 const VELOCITY = 64
-
-// Voice-call processing (echo cancellation & co) eats piano partials — ask
-// for the raw signal. Shared with the capture page (dev/micCapture.js), which
-// must record what this hears.
-export const MIC_CONSTRAINTS = {
-  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-}
 
 let audioContext = null
 let mediaStream = null

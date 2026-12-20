@@ -14,7 +14,9 @@
 import { start as startListening, stop as stopListening } from '../js/micInput.js'
 import { computeRms } from '../js/pitchDetection.js'
 import { isNoteOn, noteName } from '../js/midi.js'
-import { encodeCaptureWav } from './captureWav.js'
+import { captureWav, captureFileName, pcm16 } from '../js/captureWav.js'
+import { readLog, playerFolder, DAILY_SECONDS } from '../js/sessionCapture.js'
+import { SESSION_CAPTURE_KEY } from '../js/utils.js'
 import { ENGINES, loadNetwork, fullSpeedCost, timedListener } from './chordsNetwork.js'
 import { $, show, inApp, listenToKeyboards, checkMicrophone, openMicrophone } from './devPage.js'
 
@@ -33,7 +35,7 @@ async function startTake() {
   // what it hears, and a block is that much sound it has not heard yet.
   const network = await loadNetwork().catch(() => null)
   const microphone = await openMicrophone({ block: 1024 })
-  const { stream, context, recorder, track } = microphone
+  const { stream, context, recorder } = microphone
   const [engine] = ENGINES
   const options = network && { sampleRate: context.sampleRate, ...network, kernels: engine.kernels }
   take = {
@@ -50,7 +52,6 @@ async function startTake() {
     // The keys the network announced, on the take's clock.
     chords: options && { engine: engine.name, heard: [] },
     options,
-    settings: { ...track.getSettings(), label: track.label, baseLatency: context.baseLatency },
     source: $('source').value,
     note: $('note').value.trim(),
   }
@@ -93,24 +94,16 @@ async function startTake() {
 
 async function stopTake() {
   if (!take) return
-  const { context, blocks, frames } = take
+  const { context, blocks } = take
   clearInterval(take.clock)
   stopListening()
   await take.microphone.close()
   // Measured once the microphone is closed, where it disturbs nothing.
   if (take.chords) take.chords.fullSpeedMs = fullSpeedCost(take.options)
 
-  const samples = new Float32Array(frames)
-  let at = 0
-  for (const block of blocks) {
-    samples.set(block, at)
-    at += block.length
-  }
-  const wav = encodeCaptureWav(samples, context.sampleRate, {
+  const wav = captureWav(blocks.map(pcm16), context.sampleRate, {
     recordedAt: new Date().toISOString(),
-    userAgent: navigator.userAgent,
-    sampleRate: context.sampleRate,
-    settings: take.settings,
+    ...take.microphone.about,
     arrivals: take.arrivals,
     midi: take.midi,
     heard: take.heard,
@@ -120,28 +113,23 @@ async function stopTake() {
   })
   take = null
   $('toggle').textContent = '● Enregistrer'
-  await deliver(new Blob([wav], { type: 'audio/wav' }))
+  await deliver(wav)
 }
 
 // Into the private bucket when signed in (supabase/mic-captures.sql), where
 // the developer fetches it; to the Downloads folder otherwise, except in the
 // iOS app, which keeps it for another try.
 async function deliver(blob) {
-  const name = `${new Date().toISOString().replace(/[:.]/g, '-')}.wav`
+  const name = captureFileName(new Date())
   let why = 'pas connecté (page Données)'
   try {
-    const supabase = await client()
-    const { session } = (await supabase.auth.getSession()).data
-    if (session) {
+    const send = await playerFolder()
+    if (send) {
       show('result', 'Envoi…')
-      const path = `${session.user.id}/${name}`
-      const { error } = await supabase.storage.from('mic-captures').upload(path, blob, { contentType: 'audio/wav' })
-      if (!error) {
-        unsent = null
-        $('retry').hidden = true
-        return show('result', `Envoyé : ${name} (${(blob.size / 1e6).toFixed(1)} Mo)`)
-      }
-      why = error.message
+      await send(name, blob)
+      unsent = null
+      $('retry').hidden = true
+      return show('result', `Envoyé : ${name} (${(blob.size / 1e6).toFixed(1)} Mo)`)
     }
   } catch (error) {
     why = error.message
@@ -171,8 +159,31 @@ async function showDestination() {
   $('toggle').disabled = true
 }
 
+// The sessions this device records from the score page (js/sessionCapture.js):
+// asked for here, by keeping how the piano sounds where that page reads it,
+// and what was sent today said here, that page showing none of it.
+function showSessions() {
+  const source = localStorage.getItem(SESSION_CAPTURE_KEY)
+  $('sessions').checked = Boolean(source)
+  if (!source) return show('sessionsState', '')
+  $('source').value = source
+  const { seconds, sentAt, error } = readLog()
+  const sent = `Aujourd’hui : ${Math.round(seconds / 60)} min envoyées sur ${DAILY_SECONDS / 60}`
+  const last = sentAt ? `, la dernière à ${new Date(sentAt).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}` : ''
+  show('sessionsState', sent + last + (error ? ` — dernier envoi refusé : ${error}` : ''))
+}
+
+function askForSessions() {
+  if ($('sessions').checked) localStorage.setItem(SESSION_CAPTURE_KEY, $('source').value)
+  else localStorage.removeItem(SESSION_CAPTURE_KEY)
+  showSessions()
+}
+
+$('sessions').addEventListener('change', askForSessions)
+$('source').addEventListener('change', () => $('sessions').checked && askForSessions())
 $('toggle').addEventListener('click', () => (take ? stopTake() : startTake()).catch((e) => show('result', e.message)))
 $('retry').addEventListener('click', () => unsent && deliver(unsent))
 listenToKeyboards(onMidi)
 checkMicrophone()
 showDestination()
+showSessions()

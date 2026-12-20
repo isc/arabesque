@@ -39,6 +39,17 @@
         <button id="retry" class="pt-chip pt-action-button" hidden>Réessayer l’envoi</button>
       </article>
       <article class="pt-card">
+        <p><label><input id="sessions" type="checkbox" /> Enregistrer aussi mes séances de travail</label></p>
+        <p class="pt-hint">
+          Sur cet appareil, tant que la case est cochée : quand vous travaillez un morceau, clavier
+          MIDI connecté, la page partition enregistre le micro et le MIDI minute par minute, en
+          garde une sur trois au hasard, quinze minutes par jour au plus, et les envoie dans votre
+          espace privé. Il faut être connecté (page Données). Le son du piano est celui choisi plus
+          haut.
+        </p>
+        <p id="sessionsState" class="pt-hint"></p>
+      </article>
+      <article class="pt-card">
         <p class="pt-hint">Une bonne prise, une à deux minutes :</p>
         <ol class="pt-hint">
           <li>quelques secondes sans jouer (le bruit de la pièce) ;</li>

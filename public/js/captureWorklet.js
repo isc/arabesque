@@ -1,7 +1,7 @@
-// Hands the microphone's raw samples to a developer's page, mixed down to mono
-// as an AnalyserNode mixes them for mic mode, a block at a time. A page that
-// answers what it hears asks for shorter blocks (processorOptions.block): a
-// block is that much sound it has not heard yet.
+// Hands the microphone's raw samples to the page (microphone.js), mixed down
+// to mono as an AnalyserNode mixes them for mic mode, a block at a time. A
+// page that answers what it hears asks for shorter blocks
+// (processorOptions.block): a block is that much sound it has not heard yet.
 const BLOCK = 4096
 
 class CaptureProcessor extends AudioWorkletProcessor {

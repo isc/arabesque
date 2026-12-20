@@ -9,10 +9,21 @@
 //   node scripts/mic-captures.mjs list               # the latest takes in the bucket
 //   node scripts/mic-captures.mjs get [name]         # download one (default: the latest), then replay it
 //   node scripts/mic-captures.mjs replay <file.wav>  # score a take already on disk
+//   node scripts/mic-captures.mjs harvest [dir]      # bring the recorded sessions home, and empty the bucket of them
 //
-// Takes land in tmp/mic-captures/. The bucket is private (supabase/mic-captures.sql):
-// downloading uses the project's service key, fetched through the Management
-// API with the token in ~/.supabase/access-token and never written anywhere.
+// Everything lands in HOME_DIR, outside any checkout: the recordings are of
+// somebody's home, and nobody's to commit. The bucket is private
+// (supabase/mic-captures.sql): downloading uses the project's service key,
+// fetched through the Management API with the token in
+// ~/.supabase/access-token and never written anywhere.
+//
+// A device set to it also records the sessions played on it, a minute at a
+// time (public/js/sessionCapture.js), into a sessions/ folder of its player's.
+// Those are what the chords network is to be trained on, and far more sound
+// than the project's storage can keep: `harvest` fetches everything the
+// bucket holds and, once a minute is on disk whole, deletes it from the
+// bucket. Takes are fetched too and left where they are. A minute of a
+// session is a take in every other way: `replay` scores it the same.
 //
 // The replay runs the very frame reading and note tracker the page runs
 // (readFrame, createNoteTracker), so a change to either can be judged here,
@@ -25,18 +36,18 @@
 // once is what that one is for. The capture page runs that network while it
 // records, so a take also says what it heard live, on the device that made
 // the take, and what hearing it cost that device.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, dirname, join } from 'node:path'
 import { readFrame, readPitch, createNoteTracker, FFT_SIZE, FRAME_MS } from '../public/js/pitchDetection.js'
 import { isNoteOn, noteName } from '../public/js/midi.js'
 import { SUPABASE_URL } from '../public/js/supabaseConfig.js'
-import { decodeCaptureWav } from '../public/dev/captureWav.js'
+import { decodeCaptureWav, BUCKET, SESSIONS } from '../public/js/captureWav.js'
 import { createListener, parseSafetensors, ROW_MS } from '../public/dev/jitMpe.js'
 import { scalarKernels, simdKernels } from '../public/dev/jitKernels.js'
 import { api, die, query, quote } from './lib/supabase.mjs'
 
-const BUCKET = 'mic-captures'
-const OUT_DIR = join(import.meta.dirname, '..', 'tmp', 'mic-captures')
+const HOME_DIR = join(homedir(), '.local', 'share', 'arabesque', 'mic-captures')
 const NETWORK_DIR = join(import.meta.dirname, '..', 'public', 'dev', 'jit-mpe')
 // A detection counts for a MIDI note if it starts within this window of it.
 const MATCH_FROM_MS = -50
@@ -45,36 +56,84 @@ const MATCH_TO_MS = 500
 const quantile = (values, q) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))]
 const median = (values) => quantile(values, 0.5)
 const db = (rms) => `${(20 * Math.log10(rms || 1e-9)).toFixed(0)} dB`
+const mb = (bytes, digits = 0) => `${(bytes / 1e6).toFixed(digits)} MB`
+
+// Everything the bucket holds, oldest first: the takes, and the minutes of
+// sessions, which are the files in a sessions/ folder of a player's.
+const objects = () =>
+  query(
+    `select name, created_at, (metadata->>'size')::bigint as size,
+            coalesce((storage.foldername(name))[2] = ${quote(SESSIONS)}, false) as session
+     from storage.objects where bucket_id = ${quote(BUCKET)} order by created_at`,
+  )
 
 async function list() {
-  const rows = await query(
-    `select name, created_at, (metadata->>'size')::bigint as size from storage.objects
-     where bucket_id = ${quote(BUCKET)} order by created_at desc limit 20`,
-  )
-  if (!rows.length) return console.log('No takes yet.')
-  for (const row of rows) console.log(`${row.created_at.slice(0, 16)}  ${(row.size / 1e6).toFixed(1)} MB  ${row.name}`)
+  const all = await objects()
+  const takes = all.filter((row) => !row.session)
+  const minutes = all.filter((row) => row.session)
+  if (!takes.length) console.log('No takes yet.')
+  for (const row of takes.slice(-20).reverse()) console.log(`${row.created_at.slice(0, 16)}  ${mb(row.size, 1)}  ${row.name}`)
+  if (minutes.length) console.log(`\n${minutes.length} minute(s) of session waiting for harvest (${mb(sizeOf(minutes))})`)
 }
 
 async function get(name) {
-  if (!name) {
-    const [latest] = await query(
-      `select name from storage.objects where bucket_id = ${quote(BUCKET)} order by created_at desc limit 1`,
-    )
-    if (!latest) die('No takes yet.')
-    name = latest.name
-  }
+  const all = await objects()
+  const row = name ? all.find((each) => each.name === name) : all.findLast((each) => !each.session)
+  if (!row) die(name ? `No ${name} in the bucket.` : 'No takes yet.')
+  const path = await fetched(await storage(), row)
+  console.log(`Saved ${path}\n`)
+  replay(path)
+}
+
+// The bucket, as the service key reaches it: any path under the Storage API.
+async function storage() {
   const keys = await api('/api-keys?reveal=true')
   const serviceKey = keys.find((key) => key.name === 'service_role')?.api_key
   if (!serviceKey) die('No service_role key returned by the Management API.')
-  const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${name}`, {
-    headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey },
-  })
-  if (!res.ok) die(`Storage ${res.status}: ${await res.text()}`)
-  mkdirSync(OUT_DIR, { recursive: true })
-  const path = join(OUT_DIR, basename(name))
+  return async (path, init = {}) => {
+    const res = await fetch(`${SUPABASE_URL}/storage/v1/object/${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${serviceKey}`, apikey: serviceKey, ...init.headers },
+    })
+    if (!res.ok) die(`Storage ${res.status}: ${await res.text()}`)
+    return res
+  }
+}
+
+const sizeOf = (rows) => rows.reduce((bytes, row) => bytes + Number(row.size), 0)
+
+// Where an object of the bucket is kept on disk, fetched first unless it is
+// there already, whole. A recording of somebody's home: the directory is its
+// reader's alone.
+async function fetched(bucket, { name, size, session }, dir = HOME_DIR) {
+  const path = join(dir, session ? SESSIONS : '', basename(name))
+  const onDisk = () => statSync(path, { throwIfNoEntry: false })?.size
+  if (onDisk() === Number(size)) return path
+  const res = await bucket(`${BUCKET}/${name}`)
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
   writeFileSync(path, Buffer.from(await res.arrayBuffer()))
-  console.log(`Saved ${path}\n`)
-  replay(path)
+  if (onDisk() !== Number(size)) die(`${name} came down as ${onDisk()} bytes of ${size}: nothing was deleted.`)
+  return path
+}
+
+async function harvest(dir) {
+  const all = await objects()
+  const bucket = await storage()
+  for (const row of all) await fetched(bucket, row, dir)
+  // Everything is on disk whole, or the loop died: the sessions' minutes can
+  // leave the bucket.
+  const minutes = all.filter((row) => row.session)
+  for (let at = 0; at < minutes.length; at += 100) {
+    await bucket(BUCKET, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefixes: minutes.slice(at, at + 100).map((row) => row.name) }),
+    })
+  }
+  console.log(`${minutes.length} minute(s) of session taken out of the bucket (${mb(sizeOf(minutes))}); ${all.length - minutes.length} take(s) left in it`)
+  const sessions = join(dir ?? HOME_DIR, SESSIONS)
+  const kept = existsSync(sessions) ? readdirSync(sessions).filter((file) => file.endsWith('.wav')).length : 0
+  console.log(`Sessions on disk: ${kept} minute(s), ${(kept / 60).toFixed(1)} h of sound, in ${sessions}`)
 }
 
 // A file's bytes as the ArrayBuffer the browser would have fetched.
@@ -121,7 +180,6 @@ function replay(path) {
   const rawPitch = ({ window }) => readPitch(window, sampleRate)
 
   const played = capture.midi.filter((e) => isNoteOn(e.data)).map((e) => ({ t: e.t, note: e.data[1] }))
-  const live = capture.heard.filter((e) => isNoteOn(e.data)).map((e) => ({ t: e.t, note: e.data[1] }))
 
   console.log(`${capture.recordedAt}  ${(samples.length / sampleRate).toFixed(0)} s at ${sampleRate} Hz`)
   const sounding = { strings: 'the strings', 'strings-muted': 'the strings, muted', speakers: 'the speakers' }[capture.source]
@@ -129,7 +187,11 @@ function replay(path) {
   console.log(`Microphone: ${capture.settings.label} ${JSON.stringify(capture.settings)}`)
   console.log(`${capture.userAgent}\n`)
   report('Replay', played, heard, frames, rawPitch)
-  report('Live (what the page heard while recording)', played, live, null)
+  // A session's minute has none: mic mode does not listen while a keyboard plays.
+  if (capture.heard) {
+    const live = capture.heard.filter((e) => isNoteOn(e.data)).map((e) => ({ t: e.t, note: e.data[1] }))
+    report('Live (what the page heard while recording)', played, live, null)
+  }
   report('Replay through the chords network (JIT-MPE)', played, hearChords(samples, sampleRate, offset), null)
   if (!capture.chords) return
   report('Live through the chords network (what it heard while recording)', played, capture.chords.heard, null)
@@ -213,6 +275,7 @@ function why({ t }, frames, rawPitch) {
 
 const [command, argument] = process.argv.slice(2)
 if (command === 'list') await list()
+else if (command === 'harvest') await harvest(argument)
 else if (command === 'get') await get(argument)
 else if (command === 'replay' && argument) replay(argument)
-else die('Usage: node scripts/mic-captures.mjs list | get [name] | replay <file.wav>')
+else die('Usage: node scripts/mic-captures.mjs list | get [name] | replay <file.wav> | harvest [dir]')

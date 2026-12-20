@@ -99,7 +99,10 @@ export const versionLine = (version) => `export const APP_VERSION = '${version}'
 // to it. version.js alone keeps its bare name, being how a stale document finds
 // out: under the document's own stamp, it would agree with it for as long as the
 // memory cache held them both (see version.js).
-const MODULE_REF = /(\b(?:from|import)\s*\(?\s*['"]\.{1,2}\/[^'"?]+\.js)(?:\?v=[^'"]*)?(?=['"])/g
+// A worklet is a module too, named in `new URL(…, import.meta.url)`
+// (microphone.js): it runs once, in a scope of its own, but an older deploy's
+// copy would be just as wrong there.
+const MODULE_REF = /(\b(?:from|import|new URL)\s*\(?\s*['"]\.{1,2}\/[^'"?]+\.js)(?:\?v=[^'"]*)?(?=['"])/g
 const TAG_REF = /((?:src|href)="(?:js\/[^"?]+\.js|styles\.css))(?:\?v=[^"]*)?(?=")/g
 
 export function withVersionedUrls(text, version) {
