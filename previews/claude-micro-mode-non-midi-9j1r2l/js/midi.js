@@ -1,7 +1,7 @@
-import { isTestEnv, onForeground } from './utils.js?v=c03894e335d1'
-import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=c03894e335d1'
-import { t } from './i18n.js?v=c03894e335d1'
-import { recordError } from './errorLog.js?v=c03894e335d1'
+import { isTestEnv, onForeground } from './utils.js?v=0f0f40ff3170'
+import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=0f0f40ff3170'
+import { t } from './i18n.js?v=0f0f40ff3170'
+import { recordError } from './errorLog.js?v=0f0f40ff3170'
 
 export const NOTE_ON = 144
 export const NOTE_OFF = 128
