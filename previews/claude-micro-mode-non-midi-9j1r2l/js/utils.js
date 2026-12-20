@@ -1,7 +1,7 @@
-import { t, tn, locale } from './i18n.js?v=cd12f0995075'
-import { startOfLocalDay, daysBetween } from './days.js?v=cd12f0995075'
-import { TWO_HANDS } from './hands.js?v=cd12f0995075'
-import { partsOf } from './catalog.js?v=cd12f0995075'
+import { t, tn, locale } from './i18n.js?v=1e2349b26501'
+import { startOfLocalDay, daysBetween } from './days.js?v=1e2349b26501'
+import { TWO_HANDS } from './hands.js?v=1e2349b26501'
+import { partsOf } from './catalog.js?v=1e2349b26501'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so the verbose-date formatter needn't rebuild per call.
@@ -10,6 +10,12 @@ const VERBOSE_DATE_FORMATTER = new Intl.DateTimeFormat(locale(), { weekday: 'lon
 export function isTestEnv() {
   return document.cookie.includes('test-env')
 }
+
+// How the piano sounds on a device set to record its sessions for mic mode
+// (dev/mic-capture.html sets it, sessionCapture.js records), absent
+// everywhere else. Here because the score page reads it to know whether to
+// load the recorder at all.
+export const SESSION_CAPTURE_KEY = 'arabesque:sessionCapture'
 
 // Runs `fn` once the browser has nothing better to do. The one policy for
 // "wanted, but not at the cost of what the page is doing right now", such as a

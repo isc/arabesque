@@ -2,7 +2,7 @@
 // truth, the microphone's raw samples, and the page's few lines of status —
 // written to the elements such a page has: #midi, #device and #toggle.
 
-import { MIC_CONSTRAINTS } from '../js/micInput.js'
+import { openMicrophone as openRawMicrophone } from '../js/microphone.js'
 
 export const $ = (id) => document.getElementById(id)
 export const show = (id, text) => ($(id).textContent = text)
@@ -40,25 +40,10 @@ export function checkMicrophone() {
   $('toggle').disabled = true
 }
 
-// The microphone as mic mode hears it, its samples arriving on
-// recorder.port in mono blocks of `block` samples (captureWorklet.js).
-export async function openMicrophone({ block } = {}) {
-  const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
-  const context = new AudioContext()
-  await context.audioWorklet.addModule('captureWorklet.js')
-  const recorder = new AudioWorkletNode(context, 'capture', { processorOptions: { block } })
-  // A node nothing pulls from is never run: route it to a silent output.
-  const mute = context.createGain()
-  mute.gain.value = 0
-  context.createMediaStreamSource(stream).connect(recorder).connect(mute).connect(context.destination)
-  context.resume()
-  const track = stream.getAudioTracks()[0]
-  show('device', `${track.label} — ${context.sampleRate} Hz`)
-  return {
-    stream, context, recorder, track,
-    close() {
-      stream.getTracks().forEach((each) => each.stop())
-      return context.close()
-    },
-  }
+// The microphone's raw samples (js/microphone.js), the page saying which
+// microphone it got.
+export async function openMicrophone(options) {
+  const microphone = await openRawMicrophone(options)
+  show('device', `${microphone.track.label} — ${microphone.context.sampleRate} Hz`)
+  return microphone
 }

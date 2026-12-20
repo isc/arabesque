@@ -6,15 +6,15 @@
 // menu, and signing in by email (see supabaseClient.js). Signing in is what
 // turns cloud sync on; this page is where that becomes true for the device,
 // every profile on it included.
-import { initStorage } from './storage.js?v=cd12f0995075'
-import { initPracticeTracker } from './practiceTracker.js?v=cd12f0995075'
-import { localDayKey } from './days.js?v=cd12f0995075'
-import { lastSyncAt, importBackup as importBackupFile } from './sync.js?v=cd12f0995075'
-import { initAutoSync, requestSync } from './autoSync.js?v=cd12f0995075'
-import { deleteCurrentUser } from './account.js?v=cd12f0995075'
-import { t, locale } from './i18n.js?v=cd12f0995075'
-import { recordError } from './errorLog.js?v=cd12f0995075'
-import { headerMenu } from './headerMenu.js?v=cd12f0995075'
+import { initStorage } from './storage.js?v=1e2349b26501'
+import { initPracticeTracker } from './practiceTracker.js?v=1e2349b26501'
+import { localDayKey } from './days.js?v=1e2349b26501'
+import { lastSyncAt, importBackup as importBackupFile } from './sync.js?v=1e2349b26501'
+import { initAutoSync, requestSync } from './autoSync.js?v=1e2349b26501'
+import { deleteCurrentUser } from './account.js?v=1e2349b26501'
+import { t, locale } from './i18n.js?v=1e2349b26501'
+import { recordError } from './errorLog.js?v=1e2349b26501'
+import { headerMenu } from './headerMenu.js?v=1e2349b26501'
 import {
   AVATARS,
   MAIN_PROFILE_ID,
@@ -26,7 +26,7 @@ import {
   updateProfile,
   removeProfile,
   switchProfile,
-} from './profiles.js?v=cd12f0995075'
+} from './profiles.js?v=1e2349b26501'
 
 // The file name of a backup carries the profile it came from — except the
 // main profile's, which keeps the name it always had.
@@ -136,7 +136,7 @@ export function dataApp() {
     async init() {
       // Fetched from its CDN while the practice data opens, which it does not
       // need. Caught at once, or a failure would also be logged as unhandled.
-      const client = import('./supabaseClient.js?v=cd12f0995075').catch((err) => {
+      const client = import('./supabaseClient.js?v=1e2349b26501').catch((err) => {
         recordError(err, 'Supabase client could not be loaded')
         return null
       })

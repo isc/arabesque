@@ -5,22 +5,16 @@
 // callback — the path a keyboard's own messages take — so validation,
 // training and strict mode all work unchanged.
 
-import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js?v=cd12f0995075'
-import { NOTE_ON, NOTE_OFF } from './midi.js?v=cd12f0995075'
-import { CLICK_FREQUENCIES } from './metronomeClick.js?v=cd12f0995075'
-import { recordError } from './errorLog.js?v=cd12f0995075'
-import { t } from './i18n.js?v=cd12f0995075'
+import { readFrame, createNoteTracker, FFT_SIZE, FRAME_MS } from './pitchDetection.js?v=1e2349b26501'
+import { NOTE_ON, NOTE_OFF } from './midi.js?v=1e2349b26501'
+import { CLICK_FREQUENCIES } from './metronomeClick.js?v=1e2349b26501'
+import { recordError } from './errorLog.js?v=1e2349b26501'
+import { MIC_CONSTRAINTS } from './microphone.js?v=1e2349b26501'
+import { t } from './i18n.js?v=1e2349b26501'
 
 // The microphone hears loudness, not how fast a key went down: every note
 // gets the middle velocity, which is what the note log records for it.
 const VELOCITY = 64
-
-// Voice-call processing (echo cancellation & co) eats piano partials — ask
-// for the raw signal. Shared with the capture page (dev/micCapture.js), which
-// must record what this hears.
-export const MIC_CONSTRAINTS = {
-  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-}
 
 let audioContext = null
 let mediaStream = null

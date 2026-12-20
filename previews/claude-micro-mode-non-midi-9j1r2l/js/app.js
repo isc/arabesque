@@ -1,36 +1,36 @@
-import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=cd12f0995075'
-import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=cd12f0995075'
-import { initFingeringEditor } from './fingeringEditor.js?v=cd12f0995075'
-import { fingeringPad } from './fingeringPad.js?v=cd12f0995075'
-import { initNoteCircles } from './noteCircles.js?v=cd12f0995075'
-import { initPracticeTracker } from './practiceTracker.js?v=cd12f0995075'
-import { TWO_HANDS, handsKey } from './hands.js?v=cd12f0995075'
-import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText } from './utils.js?v=cd12f0995075'
-import { initStorage } from './storage.js?v=cd12f0995075'
-import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=cd12f0995075'
-import { initFragmentSuggestions } from './fragmentSuggestions.js?v=cd12f0995075'
-import { loadMxlAsXml } from './mxlLoader.js?v=cd12f0995075'
-import { injectFingerings } from './fingeringInjector.js?v=cd12f0995075'
-import { migrateFingeringRecord } from './fingeringKeys.js?v=cd12f0995075'
-import { initPlayback, getBPM } from './playback.js?v=cd12f0995075'
-import { initStrictPlaythrough } from './strictPlaythrough.js?v=cd12f0995075'
-import { initKeyboardHint, C8 } from './keyboardHint.js?v=cd12f0995075'
-import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, TARGET, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=cd12f0995075'
-import { attemptVerdict } from './attemptVerdict.js?v=cd12f0995075'
-import { BPM_DEFAULT } from './bpmStepper.js?v=cd12f0995075'
-import { bpmField } from './bpmField.js?v=cd12f0995075'
-import { resultModal } from './resultModal.js?v=cd12f0995075'
-import { headerMenu } from './headerMenu.js?v=cd12f0995075'
-import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=cd12f0995075'
-import { scopedKey } from './profiles.js?v=cd12f0995075'
-import { t, tn } from './i18n.js?v=cd12f0995075'
-import { recordError } from './errorLog.js?v=cd12f0995075'
-import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=cd12f0995075'
-import { loadAbout } from './about.js?v=cd12f0995075'
-import { toggleBarExcerpt } from './scoreExcerpt.js?v=cd12f0995075'
-import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=cd12f0995075'
-import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=cd12f0995075'
-import { firstPassIndexOf, runSize } from './noteExtraction.js?v=cd12f0995075'
+import { initMidi, nativePairingAvailable, openNativePairing } from './midi.js?v=1e2349b26501'
+import { initMusicXML, repeatIndicatorClass } from './musicxml.js?v=1e2349b26501'
+import { initFingeringEditor } from './fingeringEditor.js?v=1e2349b26501'
+import { fingeringPad } from './fingeringPad.js?v=1e2349b26501'
+import { initNoteCircles } from './noteCircles.js?v=1e2349b26501'
+import { initPracticeTracker } from './practiceTracker.js?v=1e2349b26501'
+import { TWO_HANDS, handsKey } from './hands.js?v=1e2349b26501'
+import { formatDuration, formatDate, statusLabel, scorePageUrl, onForeground, onBackground, onIdle, nextPaint, withHands, passage, pickPassageMeasure, passageText, SESSION_CAPTURE_KEY } from './utils.js?v=1e2349b26501'
+import { initStorage } from './storage.js?v=1e2349b26501'
+import { initNoteLog, keepScoreNoteLogs } from './noteLog.js?v=1e2349b26501'
+import { initFragmentSuggestions } from './fragmentSuggestions.js?v=1e2349b26501'
+import { loadMxlAsXml } from './mxlLoader.js?v=1e2349b26501'
+import { injectFingerings } from './fingeringInjector.js?v=1e2349b26501'
+import { migrateFingeringRecord } from './fingeringKeys.js?v=1e2349b26501'
+import { initPlayback, getBPM } from './playback.js?v=1e2349b26501'
+import { initStrictPlaythrough } from './strictPlaythrough.js?v=1e2349b26501'
+import { initKeyboardHint, C8 } from './keyboardHint.js?v=1e2349b26501'
+import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, TARGET, STREAK, RANDOM_RATIOS } from './tempoTrainer.js?v=1e2349b26501'
+import { attemptVerdict } from './attemptVerdict.js?v=1e2349b26501'
+import { BPM_DEFAULT } from './bpmStepper.js?v=1e2349b26501'
+import { bpmField } from './bpmField.js?v=1e2349b26501'
+import { resultModal } from './resultModal.js?v=1e2349b26501'
+import { headerMenu } from './headerMenu.js?v=1e2349b26501'
+import { fetchNoteLogs, initAutoSync, triggerSync } from './autoSync.js?v=1e2349b26501'
+import { scopedKey } from './profiles.js?v=1e2349b26501'
+import { t, tn } from './i18n.js?v=1e2349b26501'
+import { recordError } from './errorLog.js?v=1e2349b26501'
+import { loadCatalog, fileUrl, isCollection } from './catalog.js?v=1e2349b26501'
+import { loadAbout } from './about.js?v=1e2349b26501'
+import { toggleBarExcerpt } from './scoreExcerpt.js?v=1e2349b26501'
+import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js?v=1e2349b26501'
+import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js?v=1e2349b26501'
+import { firstPassIndexOf, runSize } from './noteExtraction.js?v=1e2349b26501'
 
 // What the strict and training bands say once a passage's first bar is picked
 // and its last is awaited: to click that bar, while a click would reach the
@@ -89,6 +89,9 @@ export function midiApp() {
   const strictPlaythrough = initStrictPlaythrough()
   // The on-screen keyboard; built in init(), where the page's state it reads is.
   let keyHint = null
+  // The recording of the session, on a device that asked for it
+  // (recordSessionIfAsked).
+  let sessionCapture = null
   // The browser drops this on its own whenever the page is hidden; kept so the
   // page can tell whether it still holds one (see requestWakeLock).
   let wakeLock = null
@@ -429,6 +432,7 @@ export function midiApp() {
         })
 
       this.wireKeyboard()
+      this.recordSessionIfAsked()
       this.wireScoreEngine()
 
       // Nothing is awaited in front of the load: the spinner the head script
@@ -493,6 +497,21 @@ export function midiApp() {
         // to connect, and only pressing that button again refreshed it.
         onConnectionChange: () => this.syncMidiState(),
       })
+    },
+
+    // A device set to it on the capture page (dev/mic-capture.html) records
+    // what its keyboard and its microphone make of the session, for mic mode
+    // to learn from. Loaded there and nowhere else.
+    async recordSessionIfAsked() {
+      try {
+        const source = localStorage.getItem(SESSION_CAPTURE_KEY)
+        if (!source) return
+        const { createSessionCapture } = await import('./sessionCapture.js?v=1e2349b26501')
+        sessionCapture = createSessionCapture({ source, score: () => this.scoreUrl })
+        midi.setCallbacks({ onKeyboardMessage: sessionCapture.midi })
+      } catch (error) {
+        console.warn('Session capture unavailable', error)
+      }
     },
 
     // What the score engine reports as the player goes: runs, measures, wrong
@@ -637,6 +656,10 @@ export function midiApp() {
       // A keyboard switched on while the mic listens would have every note
       // counted twice: once from its keys, once from its speakers.
       if (this.bluetoothConnected && this.micActive) this.stopMic()
+      // And without a keyboard there is nothing to record the microphone
+      // against, which mic mode, offered only then, has to find free: iOS may
+      // mute one capture when a page asks for two.
+      if (!this.bluetoothConnected) sessionCapture?.stop()
     },
 
     async connectMIDI() {
@@ -656,7 +679,7 @@ export function midiApp() {
     // has a keyboard.
     async toggleMic() {
       if (this.micActive) return this.stopMic()
-      const mic = await import('./micInput.js?v=cd12f0995075')
+      const mic = await import('./micInput.js?v=1e2349b26501')
       this.micActive = await mic.start({
         onMessage: midi.parseMidiMessage,
         onEnded: () => (this.micActive = false),
@@ -667,7 +690,7 @@ export function midiApp() {
     },
 
     async stopMic() {
-      const mic = await import('./micInput.js?v=cd12f0995075')
+      const mic = await import('./micInput.js?v=1e2349b26501')
       mic.stop()
       this.micActive = false
     },
