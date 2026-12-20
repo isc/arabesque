@@ -508,6 +508,7 @@ export default {
     linuxBody: 'Connect your MIDI keyboard over USB or set up the Bluetooth MIDI connection via BlueZ. Then come back to this page and click “Connect MIDI keyboard”.',
     midiHelpRetry: 'Retry the connection',
     resultTitleStrict: 'Played in strict mode',
+    resultTitleStrictByHeart: 'Played in strict mode · by heart',
     resultTitleTrainer: 'Loop finished',
     trainerNoRun: 'No run played to the end.',
     trainerRunsOne: '{n} run',

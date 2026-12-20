@@ -4,11 +4,11 @@
 // component spreads (app.js), as it does headerMenu(). It reads nothing of the
 // component's: each end hands over what the modal reports, through the show…
 // method made for it.
-import { t, tn } from './i18n.js?v=58d2cc108fff'
-import { TWO_HANDS } from './hands.js?v=58d2cc108fff'
-import { withHands, passageText } from './utils.js?v=58d2cc108fff'
-import { CLEAN_RATE, STREAK } from './tempoTrainer.js?v=58d2cc108fff'
-import { crotchetsPerMinute } from './noteLogAnalysis.js?v=58d2cc108fff'
+import { t, tn } from './i18n.js?v=fa43269c6013'
+import { TWO_HANDS } from './hands.js?v=fa43269c6013'
+import { withHands, passageText } from './utils.js?v=fa43269c6013'
+import { CLEAN_RATE, STREAK } from './tempoTrainer.js?v=fa43269c6013'
+import { crotchetsPerMinute } from './noteLogAnalysis.js?v=fa43269c6013'
 import {
   strictAccuracy,
   strictRunLabel,
@@ -20,7 +20,7 @@ import {
   runRecords,
   faultChips,
   resultCharts,
-} from './playthroughHistory.js?v=58d2cc108fff'
+} from './playthroughHistory.js?v=fa43269c6013'
 
 // `onOpen` runs as the modal opens.
 export function resultModal({ onOpen }) {
@@ -145,8 +145,9 @@ export function resultModal({ onOpen }) {
       }
     },
 
+    // A run to the click by heart says both: it is ranked among its like.
     runTitleKey() {
-      if (this.strictResult) return 'score.resultTitleStrict'
+      if (this.strictResult) return this.resultByHeart ? 'score.resultTitleStrictByHeart' : 'score.resultTitleStrict'
       return this.resultByHeart ? 'score.resultTitleByHeart' : 'score.resultTitleScore'
     },
 

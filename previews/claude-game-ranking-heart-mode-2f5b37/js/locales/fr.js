@@ -498,6 +498,7 @@ export default {
     linuxBody: 'Connectez votre clavier MIDI via USB ou configurez la connexion Bluetooth MIDI via BlueZ. Revenez ensuite sur cette page et cliquez sur « Connecter clavier MIDI ».',
     midiHelpRetry: 'Réessayer la connexion',
     resultTitleStrict: 'Joué en mode strict',
+    resultTitleStrictByHeart: 'Joué en mode strict · par cœur',
     resultTitleTrainer: 'Boucle terminée',
     trainerNoRun: 'Aucun passage joué jusqu\'au bout.',
     trainerRunsOne: '{n} passage',
