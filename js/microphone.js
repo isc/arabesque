@@ -14,7 +14,7 @@ export const MIC_CONSTRAINTS = {
 export async function openMicrophone({ block } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
   const context = new AudioContext()
-  await context.audioWorklet.addModule(new URL('./captureWorklet.js?v=5b945b3ebdad', import.meta.url))
+  await context.audioWorklet.addModule(new URL('./captureWorklet.js?v=98a312f35605', import.meta.url))
   const recorder = new AudioWorkletNode(context, 'capture', { processorOptions: { block } })
   // A node nothing pulls from is never run: route it to a silent output.
   const mute = context.createGain()

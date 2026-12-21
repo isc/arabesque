@@ -1,7 +1,7 @@
-import { t, tn, locale } from './i18n.js?v=5b945b3ebdad'
-import { startOfLocalDay, daysBetween } from './days.js?v=5b945b3ebdad'
-import { TWO_HANDS } from './hands.js?v=5b945b3ebdad'
-import { partsOf } from './catalog.js?v=5b945b3ebdad'
+import { t, tn, locale } from './i18n.js?v=98a312f35605'
+import { startOfLocalDay, daysBetween } from './days.js?v=98a312f35605'
+import { TWO_HANDS } from './hands.js?v=98a312f35605'
+import { partsOf } from './catalog.js?v=98a312f35605'
 
 // Built once: the active locale is fixed for the page lifetime (switching
 // language reloads), so the verbose-date formatter needn't rebuild per call.
@@ -11,7 +11,7 @@ export function isTestEnv() {
   return document.cookie.includes('test-env')
 }
 
-// How the piano sounds on a device set to record its sessions for mic mode
+// Set on a device that records its sessions for mic mode
 // (dev/mic-capture.html sets it, sessionCapture.js records), absent
 // everywhere else. Here because the score page reads it to know whether to
 // load the recorder at all.

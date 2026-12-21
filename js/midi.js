@@ -1,7 +1,7 @@
-import { isTestEnv, onForeground } from './utils.js?v=5b945b3ebdad'
-import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=5b945b3ebdad'
-import { t } from './i18n.js?v=5b945b3ebdad'
-import { recordError } from './errorLog.js?v=5b945b3ebdad'
+import { isTestEnv, onForeground } from './utils.js?v=98a312f35605'
+import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=98a312f35605'
+import { t } from './i18n.js?v=98a312f35605'
+import { recordError } from './errorLog.js?v=98a312f35605'
 
 export const NOTE_ON = 144
 export const NOTE_OFF = 128
@@ -281,6 +281,9 @@ function receive(event) {
   parseMidiMessage(event.data)
   callbacks.onKeyboardMessage?.(event)
 }
+
+// The pitch of a key, by its MIDI number, on a piano tuned to A 440.
+export const keyHz = (key) => 440 * 2 ** ((key - 69) / 12)
 
 // A key let go: Note Off, status 128-143 (0x80-0x8F), or the Note On with
 // velocity 0 that stands for it.
