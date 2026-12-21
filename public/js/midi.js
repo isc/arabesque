@@ -282,6 +282,9 @@ function receive(event) {
   callbacks.onKeyboardMessage?.(event)
 }
 
+// The pitch of a key, by its MIDI number, on a piano tuned to A 440.
+export const keyHz = (key) => 440 * 2 ** ((key - 69) / 12)
+
 // A key let go: Note Off, status 128-143 (0x80-0x8F), or the Note On with
 // velocity 0 that stands for it.
 export function isNoteOff([status, , velocity]) {

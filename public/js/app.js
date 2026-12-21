@@ -504,10 +504,9 @@ export function midiApp() {
     // to learn from. Loaded there and nowhere else.
     async recordSessionIfAsked() {
       try {
-        const source = localStorage.getItem(SESSION_CAPTURE_KEY)
-        if (!source) return
+        if (!localStorage.getItem(SESSION_CAPTURE_KEY)) return
         const { createSessionCapture } = await import('./sessionCapture.js')
-        sessionCapture = createSessionCapture({ source, score: () => this.scoreUrl })
+        sessionCapture = createSessionCapture({ score: () => this.scoreUrl })
         midi.setCallbacks({ onKeyboardMessage: sessionCapture.midi })
       } catch (error) {
         console.warn('Session capture unavailable', error)

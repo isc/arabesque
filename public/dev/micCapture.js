@@ -15,7 +15,7 @@ import { start as startListening, stop as stopListening } from '../js/micInput.j
 import { computeRms } from '../js/pitchDetection.js'
 import { isNoteOn, noteName } from '../js/midi.js'
 import { captureWav, captureFileName, pcm16 } from '../js/captureWav.js'
-import { readLog, playerFolder, DAILY_SECONDS } from '../js/sessionCapture.js'
+import { readLog, playerFolder, DAILY_SECONDS, STOPS } from '../js/sessionCapture.js'
 import { SESSION_CAPTURE_KEY } from '../js/utils.js'
 import { ENGINES, loadNetwork, fullSpeedCost, timedListener } from './chordsNetwork.js'
 import { $, show, inApp, listenToKeyboards, checkMicrophone, openMicrophone } from './devPage.js'
@@ -160,27 +160,32 @@ async function showDestination() {
 }
 
 // The sessions this device records from the score page (js/sessionCapture.js):
-// asked for here, by keeping how the piano sounds where that page reads it,
-// and what was sent today said here, that page showing none of it.
+// asked for here, by the flag that page reads (SESSION_CAPTURE_KEY), and
+// what was sent today said here, that page showing none of it.
 function showSessions() {
-  const source = localStorage.getItem(SESSION_CAPTURE_KEY)
-  $('sessions').checked = Boolean(source)
-  if (!source) return show('sessionsState', '')
-  $('source').value = source
+  const asked = Boolean(localStorage.getItem(SESSION_CAPTURE_KEY))
+  $('sessions').checked = asked
+  if (!asked) return show('sessionsState', '')
   const { seconds, sentAt, error } = readLog()
   const sent = `Aujourd’hui : ${Math.round(seconds / 60)} min envoyées sur ${DAILY_SECONDS / 60}`
   const last = sentAt ? `, la dernière à ${new Date(sentAt).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}` : ''
-  show('sessionsState', sent + last + (error ? ` — dernier envoi refusé : ${error}` : ''))
+  const why = STOPPED[error] ? `arrêté : ${STOPPED[error]}` : `dernier envoi refusé : ${error}`
+  show('sessionsState', sent + last + (error ? ` — ${why}` : ''))
 }
 
-function askForSessions() {
-  if ($('sessions').checked) localStorage.setItem(SESSION_CAPTURE_KEY, $('source').value)
+// What stopped the recording, in the player's words; anything else in the
+// log is the bucket's answer to a minute it refused.
+const STOPPED = {
+  [STOPS.signedOut]: 'il faut être connecté (page Données)',
+  [STOPS.unheard]: 'le micro n’entendait pas le piano (casque ?), rien n’a été envoyé',
+  [STOPS.silent]: 'le micro n’a rien donné',
+}
+
+$('sessions').addEventListener('change', () => {
+  if ($('sessions').checked) localStorage.setItem(SESSION_CAPTURE_KEY, '1')
   else localStorage.removeItem(SESSION_CAPTURE_KEY)
   showSessions()
-}
-
-$('sessions').addEventListener('change', askForSessions)
-$('source').addEventListener('change', () => $('sessions').checked && askForSessions())
+})
 $('toggle').addEventListener('click', () => (take ? stopTake() : startTake()).catch((e) => show('result', e.message)))
 $('retry').addEventListener('click', () => unsent && deliver(unsent))
 listenToKeyboards(onMidi)

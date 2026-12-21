@@ -17,6 +17,12 @@ export const SESSIONS = 'sessions'
 // A capture's file name: the moment it started, with nothing a path minds.
 export const captureFileName = (date) => `${date.toISOString().replace(/[:.]/g, '-')}.wav`
 
+// The time, on the clock a capture's MIDI is stamped on, of its first sample.
+// `arrivals` gives each block's arrival on that clock with the frames arrived
+// by then: a block arrives late, never early, so the earliest start any of
+// them implies is the one.
+export const soundStart = (arrivals, sampleRate) => Math.min(...arrivals.map(([ms, frames]) => ms - (frames / sampleRate) * 1000))
+
 // The microphone's samples as the file holds them. Done block by block as the
 // sound arrives: a minute of it in one go took WebKit a fifth of a second, in
 // a page somebody is playing on. An Int16Array is in the machine's byte order

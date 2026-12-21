@@ -11,11 +11,14 @@
 // a few GB of traffic a month for everything it does. So a minute in three
 // is sent, drawn at random for every part of a session to have its chance,
 // never one in which no key was played, and no more than DAILY_SECONDS a
-// day; past that the microphone is left alone.
+// day; past that the microphone is left alone. Nor is a minute sent in which
+// the microphone does not hear the keys played: a hybrid in its player's
+// headphones (keysHeard.js).
 
 import { isNoteOn, isNoteOff, pedalValue } from './midi.js'
 import { openMicrophone } from './microphone.js'
 import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js'
+import { keysHeard, pianoHeard } from './keysHeard.js'
 import { signedInOnThisDevice } from './supabaseConfig.js'
 import { localDayKey } from './days.js'
 import { onBackground } from './utils.js'
@@ -26,6 +29,13 @@ export const KEEP = 1 / 3
 export const LOG_KEY = 'arabesque:sessionCaptureLog'
 // How long an open microphone may give nothing before it is given up on.
 const SILENCE_MS = 5000
+// What stops the recording for a page without anything having been refused,
+// as the day's log says it for the capture page to put in its own words.
+export const STOPS = {
+  signedOut: 'not signed in',
+  silent: 'no sound from the microphone',
+  unheard: 'the microphone does not hear the piano',
+}
 
 const hidden = () => document.visibilityState === 'hidden'
 
@@ -84,7 +94,20 @@ export function createChunker({ sampleRate, seconds = CHUNK_SECONDS, now, keep, 
   }
 }
 
-// A chunk as the file a take is, for everything that reads a take to read it.
+// A chunk's sound in one piece, which is what listening to it takes.
+function soundOf({ blocks, frames }) {
+  const samples = new Int16Array(frames)
+  let at = 0
+  for (const block of blocks) {
+    samples.set(block, at)
+    at += block.length
+  }
+  return samples
+}
+
+// A chunk as the file a take is, for everything that reads a take to read
+// it. How the piano sounded is not in it: a player goes from strings to
+// speakers without saying so, and the sound is there to tell.
 export function chunkWav({ blocks, arrivals, midi, held, pedal }, about) {
   return captureWav(blocks, about.sampleRate, { kind: 'session', ...about, arrivals, midi, held, pedal })
 }
@@ -105,15 +128,15 @@ export async function playerFolder(folder = '') {
   }
 }
 
-// source: how the piano sounds, as the capture page was told. score: the
-// piece being worked on. Both are written into each minute. The rest is for
-// a test to put its own in place of.
-export function createSessionCapture({ source, score, destination = () => playerFolder(`${SESSIONS}/`), random = Math.random }) {
+// score: the piece being worked on, written into each minute. The rest is
+// for a test to put its own in place of.
+export function createSessionCapture({ score, destination = () => playerFolder(`${SESSIONS}/`), random = Math.random }) {
   let microphone = null
   let chunker = null
   let opening = false
   // Nothing more to record on this page: the day's share is sent, nobody is
-  // signed in, or the microphone or the bucket refused.
+  // signed in, the microphone or the bucket refused, or the piano is not in
+  // the room's sound.
   let over = false
   // How many times stop() was called, for an opening under way to see that
   // it was called off.
@@ -131,7 +154,7 @@ export function createSessionCapture({ source, score, destination = () => player
     try {
       if (readLog().seconds >= DAILY_SECONDS) return end()
       const send = await destination()
-      if (!send) throw new Error('not signed in')
+      if (!send) return end(STOPS.signedOut)
       microphone = await openMicrophone()
       if (stops !== asked) return stop()
       const { about, recorder, track } = microphone
@@ -144,8 +167,12 @@ export function createSessionCapture({ source, score, destination = () => player
           // microphone has no reason to stay open.
           if (!chunk.midi.some((event) => isNoteOn(event.data))) return stop()
           if (!chunk.kept) return
+          // Keys played and nothing of them in the sound: the piano is in
+          // its player's headphones, and will be for the rest of the page.
+          const heard = keysHeard({ ...chunk, samples: soundOf(chunk), sampleRate: about.sampleRate })
+          if (!pianoHeard(heard)) return end(STOPS.unheard)
           const recordedAt = new Date(performance.timeOrigin + chunk.t0)
-          const wav = chunkWav(chunk, { ...about, recordedAt: recordedAt.toISOString(), source, score: score() })
+          const wav = chunkWav(chunk, { ...about, recordedAt: recordedAt.toISOString(), score: score() })
           deliver(send, captureFileName(recordedAt), wav, chunk.frames / about.sampleRate)
         },
       })
@@ -156,14 +183,10 @@ export function createSessionCapture({ source, score, destination = () => player
       // A microphone that opens and gives nothing — an audio context WebKit
       // left suspended, opened as this one is outside a tap — would stay
       // open for nothing, no chunk ever closing to notice.
-      silence = setTimeout(() => {
-        end()
-        writeLog({ error: 'no sound from the microphone' })
-      }, SILENCE_MS)
+      silence = setTimeout(() => end(STOPS.silent), SILENCE_MS)
       track.onended = stop
     } catch (error) {
-      end()
-      writeLog({ error: error.message })
+      end(error.message)
     } finally {
       opening = false
     }
@@ -177,9 +200,11 @@ export function createSessionCapture({ source, score, destination = () => player
     microphone = null
   }
 
-  function end() {
+  // why: what the capture page is to say stopped it, when something did.
+  function end(why) {
     over = true
     stop()
+    if (why) writeLog({ error: why })
   }
 
   async function deliver(send, name, wav, seconds) {

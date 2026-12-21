@@ -390,6 +390,12 @@ it before working on the network, and within the week, or the recorder stops
 at the bucket's limit. The recordings are of somebody's home: they stay
 there, never in a checkout.
 
+A minute in which the microphone does not hear the keys played — a hybrid in
+its player's headphones — is not sent, and the recorder leaves the microphone
+alone for the rest of the page (`public/js/keysHeard.js`). No minute says how
+the piano sounded: the player alternates without saying so and is not asked.
+`replay` prints what the rule makes of any take.
+
 Chords are a trial beside it, not in the app yet: `public/dev/mic-keys.html`
 (next link in the same menu) runs JIT-MPE, a small network that hears several
 keys at once, on the live microphone — `public/dev/jitMpe.js` is a port of its
