@@ -2,9 +2,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { installLocalStorage, installDocument } from './support/browserGlobals.js'
 import { decodeCaptureWav } from '../../public/js/captureWav.js'
 
-// The microphone the recorder opens, at 100 samples a second: its blocks are
+// The microphone the recorder opens, at RATE samples a second: its blocks are
 // pushed by the test, and `opens` holds an opening back until the test lets
 // it through.
+const RATE = 8000
 const microphone = vi.hoisted(() => ({ opened: 0, closed: 0, port: null, opens: Promise.resolve() }))
 vi.mock('../../public/js/microphone.js', () => ({
   openMicrophone: async () => {
@@ -12,7 +13,7 @@ vi.mock('../../public/js/microphone.js', () => ({
     await microphone.opens
     microphone.port = {}
     return {
-      about: { sampleRate: 100, userAgent: 'a test', settings: { label: 'Fake microphone' } },
+      about: { sampleRate: RATE, userAgent: 'a test', settings: { label: 'Fake microphone' } },
       recorder: { port: microphone.port },
       track: {},
       close: async () => void microphone.closed++,
@@ -82,12 +83,12 @@ describe('a session cut into chunks', () => {
     chunker.midi(noteOn(60, 1200))
     for (let i = 0; i < 4; i++) block()
 
-    const wav = chunkWav(chunks[0], { sampleRate: 100, source: 'strings', score: 'scores/a.mxl' })
+    const wav = chunkWav(chunks[0], { sampleRate: 100, score: 'scores/a.mxl' })
     const { sampleRate, samples, capture } = decodeCaptureWav(await wav.arrayBuffer())
     expect(sampleRate).toBe(100)
     expect(samples).toHaveLength(200)
     expect(samples[0]).toBeCloseTo(0.25, 4)
-    expect(capture).toMatchObject({ kind: 'session', source: 'strings', score: 'scores/a.mxl', held: [], pedal: 0 })
+    expect(capture).toMatchObject({ kind: 'session', score: 'scores/a.mxl', held: [], pedal: 0 })
     expect(capture.midi).toEqual([{ t: 200, data: [144, 60, 80] }])
     expect(capture.arrivals).toHaveLength(4)
   })
@@ -108,13 +109,25 @@ describe('the session recorded', () => {
   // `random` draws which minutes are kept; `send` is what the bucket answers.
   const recorder = ({ signedIn = true, random = () => 0, send = async (name, blob) => void sent.push({ name, blob }) } = {}) =>
     createSessionCapture({
-      source: 'strings-muted',
       score: () => 'scores/BWV_847.mxl',
       random,
       destination: async () => (signedIn ? send : null),
     })
-  const minute = () => microphone.port.onmessage({ data: new Float32Array(6000) })
+  // A minute of the microphone's sound: silence, or with `sounding` a piano
+  // that only ever sounds A4, which is the key play() plays.
+  const A4 = 69
+  const minute = ({ sounding = false } = {}) =>
+    microphone.port.onmessage({
+      data: sounding ? Float32Array.from({ length: 60 * RATE }, (_, i) => 0.3 * Math.sin((2 * Math.PI * 440 * i) / RATE)) : new Float32Array(60 * RATE),
+    })
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+  // Keys enough for a minute to be judged by, stamped inside the minute of
+  // sound that minute() hands over next: it arrives whole, so it began a
+  // minute ago.
+  const play = (capture, keys = 12) => {
+    const began = performance.now() - 60_000
+    for (let i = 0; i < keys; i++) capture.midi(noteOn(A4, began + 1000 + 300 * i))
+  }
   // A minute with a key played in it, once the microphone is open.
   const playedMinute = async (capture) => {
     capture.midi(noteOn(62))
@@ -140,9 +153,36 @@ describe('the session recorded', () => {
     expect(sent).toHaveLength(1)
     expect(sent[0].name).toMatch(/^\d{4}-\d\d-\d\dT[\d-]+Z\.wav$/)
     const { capture: written } = decodeCaptureWav(await sent[0].blob.arrayBuffer())
-    expect(written).toMatchObject({ kind: 'session', source: 'strings-muted', score: 'scores/BWV_847.mxl', sampleRate: 100, userAgent: 'a test' })
+    expect(written).toMatchObject({ kind: 'session', score: 'scores/BWV_847.mxl', sampleRate: RATE, userAgent: 'a test' })
     expect(written.midi.map((event) => event.data)).toEqual([[144, 62, 80]])
     expect(readLog()).toMatchObject({ seconds: 60, error: null })
+  })
+
+  it('sends the minute whose keys the microphone hears', async () => {
+    const capture = recorder()
+    capture.midi(noteOn(A4))
+    await settled()
+    play(capture)
+    minute({ sounding: true })
+    await settled()
+    expect(sent).toHaveLength(1)
+    expect(readLog()).toMatchObject({ seconds: 60, error: null })
+  })
+
+  it('sends no minute in which the microphone hears none of the keys played, and leaves it alone for the page', async () => {
+    const capture = recorder()
+    capture.midi(noteOn(A4))
+    await settled()
+    play(capture)
+    minute()
+    await settled()
+    expect(sent).toHaveLength(0)
+    expect(microphone.closed).toBe(1)
+    expect(readLog()).toMatchObject({ seconds: 0, error: 'the microphone does not hear the piano' })
+
+    capture.midi(noteOn(A4))
+    await settled()
+    expect(microphone.opened).toBe(1)
   })
 
   it('sends one minute in three: none the draw left out', async () => {

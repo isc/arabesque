@@ -11,7 +11,7 @@ export function isTestEnv() {
   return document.cookie.includes('test-env')
 }
 
-// How the piano sounds on a device set to record its sessions for mic mode
+// Set on a device that records its sessions for mic mode
 // (dev/mic-capture.html sets it, sessionCapture.js records), absent
 // everywhere else. Here because the score page reads it to know whether to
 // load the recorder at all.

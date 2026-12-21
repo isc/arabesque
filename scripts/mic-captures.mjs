@@ -42,7 +42,8 @@ import { basename, dirname, join } from 'node:path'
 import { readFrame, readPitch, createNoteTracker, FFT_SIZE, FRAME_MS } from '../public/js/pitchDetection.js'
 import { isNoteOn, noteName } from '../public/js/midi.js'
 import { SUPABASE_URL } from '../public/js/supabaseConfig.js'
-import { decodeCaptureWav, BUCKET, SESSIONS } from '../public/js/captureWav.js'
+import { decodeCaptureWav, soundStart, BUCKET, SESSIONS } from '../public/js/captureWav.js'
+import { keysHeard, pianoHeard } from '../public/js/keysHeard.js'
 import { createListener, parseSafetensors, ROW_MS } from '../public/dev/jitMpe.js'
 import { scalarKernels, simdKernels } from '../public/dev/jitKernels.js'
 import { api, die, query, quote } from './lib/supabase.mjs'
@@ -162,9 +163,8 @@ function replay(path) {
   const hop = Math.round((sampleRate * FRAME_MS) / 1000)
   const msOfFrame = (end) => (end / sampleRate) * 1000
 
-  // Audio time to page time: a block arrives after its last sample was
-  // captured, never before, so the earliest-looking block is the best clock.
-  const offset = Math.min(...capture.arrivals.map(([ms, frames]) => ms - msOfFrame(frames)))
+  // Audio time to page time.
+  const offset = soundStart(capture.arrivals, sampleRate)
 
   // The replay, frame by frame, as the page reads it.
   const frames = []
@@ -185,7 +185,10 @@ function replay(path) {
   const sounding = { strings: 'the strings', 'strings-muted': 'the strings, muted', speakers: 'the speakers' }[capture.source]
   if (sounding) console.log(`Piano sounding through ${sounding}${capture.note ? ` — ${capture.note}` : ''}`)
   console.log(`Microphone: ${capture.settings.label} ${JSON.stringify(capture.settings)}`)
-  console.log(`${capture.userAgent}\n`)
+  console.log(capture.userAgent)
+  // What decides whether a session's minute is sent at all (keysHeard.js).
+  const keys = keysHeard({ samples, sampleRate, arrivals: capture.arrivals, midi: capture.midi })
+  console.log(`The microphone ${pianoHeard(keys) ? 'hears' : 'DOES NOT HEAR'} the piano: ${keys.heard} of the ${keys.keys} keys looked at\n`)
   report('Replay', played, heard, frames, rawPitch)
   // A session's minute has none: mic mode does not listen while a keyboard plays.
   if (capture.heard) {
