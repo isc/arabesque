@@ -111,6 +111,7 @@ export function initStrictPlaythrough() {
     repaintMarks,
     handleNoteOn,
     handleNoteOff,
+    isOwed,
     setActiveHands,
     get isPlaying() { return isRunning },
   }
@@ -464,13 +465,21 @@ const verdictOn = (event, verdict, now = null) => ({
   offsetMs: now === null ? null : Math.round(now - event.timeMs),
 })
 
+// Whether the run is waiting for this key, for mic mode to tell what it hears by.
+function isOwed(midiNumber) {
+  if (!isRunning) return false
+  return findMatchingEvent(pendingEvents, midiNumber, performance.now() - startedAtPerf, currentOffTempoWindowMs) !== null
+}
+
 // Note ON: says what the run made of the key (verdictOn), or null when it let
 // it through or is not running — a grace note, a key past the run's end, more
-// of an ornament that has answered for itself already.
-function handleNoteOn(midiNumber) {
+// of an ornament that has answered for itself already. `lateBy` is how long
+// ago the key was struck: through the microphone it is known some 80 ms after,
+// more than half of what the run allows it.
+function handleNoteOn(midiNumber, lateBy = 0) {
   if (!isRunning) return null
   keysDown.add(midiNumber)
-  const now = performance.now() - startedAtPerf
+  const now = performance.now() - startedAtPerf - lateBy
   const match = findMatchingEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs)
   if (!match) {
     // A grace note leaning on the beat: not a hit, not a fault.

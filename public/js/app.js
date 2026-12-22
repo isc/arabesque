@@ -459,7 +459,7 @@ export function midiApp() {
       const NAVIGATE_BACK_KEY = C8 // the highest piano key: the least jarring sound
 
       midi.setCallbacks({
-        onNotePlayed: (midiNote, velocity) => {
+        onNotePlayed: (midiNote, velocity, lateBy) => {
           if (midiNote === NAVIGATE_BACK_KEY) {
             // Go back rather than to the library so its filters (stored in
             // the URL) that led here are preserved. Fall back to the library
@@ -477,7 +477,7 @@ export function midiApp() {
           // else: the free engine used to, and a piece played through under the
           // strict tab opened the free results and filed a free session.
           if (this.keysToStrict) {
-            noteLog.strictKeyDown(midiNote, velocity, strictPlaythrough.handleNoteOn(midiNote))
+            noteLog.strictKeyDown(midiNote, velocity, strictPlaythrough.handleNoteOn(midiNote, lateBy))
             return
           }
           noteLog.keyDown(midiNote, velocity, musicxml.activateNote(midiNote))
@@ -674,13 +674,14 @@ export function midiApp() {
 
     // Mic mode (non-MIDI): detected notes are turned into synthetic MIDI
     // messages and fed through parseMidiMessage, as a keyboard's would be.
-    // Loaded on demand — pitch detection is dead weight on every page that
-    // has a keyboard.
+    // Loaded on demand — the listening is dead weight on every page that has
+    // a keyboard.
     async toggleMic() {
       if (this.micActive) return this.stopMic()
       const mic = await import('./micInput.js')
       this.micActive = await mic.start({
         onMessage: midi.parseMidiMessage,
+        isOwed: (midiNote) => (this.keysToStrict ? strictPlaythrough : musicxml).isOwed(midiNote),
         onEnded: () => (this.micActive = false),
         // No MIDI output is the only case mic mode is offered in, so ▶ Écouter
         // plays through the speakers, into the microphone.

@@ -1,50 +1,71 @@
 require_relative 'test_helper'
 
-# Mic mode: a pitch heard through the microphone plays the score as a key
-# press would. The microphone is an oscillator here, so what this exercises is
-# the wiring — getUserMedia, pitch detection, the note engine — and not the
-# quality of the detection, which test/js/pitchDetection.test.js covers.
+# Mic mode: keys heard through the microphone play the score as key presses
+# would. The microphone is a synthesised piano here, a few harmonics dying
+# away, so what this exercises is the wiring — getUserMedia, the worklet, the
+# network in its worker, the note engine — and not the quality of the
+# listening, which real takes are for (scripts/mic-captures.mjs).
 class MicModeTest < CapybaraTestBase
   def setup
     page.driver.set_cookie('test-env', 'true')
     visit '/score.html'
-    # getUserMedia answered by a sine wave the test tunes, silent until then.
+    # getUserMedia answered by a silent room the test strikes keys in.
     page.execute_script(<<~JS)
       navigator.mediaDevices.getUserMedia = async () => {
         const context = new AudioContext()
-        const tone = context.createOscillator()
-        const level = context.createGain()
-        level.gain.value = 0
-        const destination = context.createMediaStreamDestination()
-        tone.connect(level).connect(destination)
-        tone.start()
-        window.__sing = (hz) => { tone.frequency.value = hz; level.gain.value = 0.5 }
-        return destination.stream
+        const room = context.createMediaStreamDestination()
+        window.__strike = (keys) => {
+          const now = context.currentTime
+          for (const hz of keys) for (let h = 1; h <= 6; h++) {
+            const partial = context.createOscillator()
+            const level = context.createGain()
+            partial.frequency.value = hz * h
+            level.gain.setValueAtTime(0.05 / h, now)
+            level.gain.exponentialRampToValueAtTime(0.00001, now + 2)
+            partial.connect(level).connect(room)
+            partial.start(now)
+            partial.stop(now + 2)
+          }
+        }
+        return room.stream
       }
     JS
   end
 
-  def test_notes_sung_into_the_microphone_play_the_score
+  def test_keys_struck_near_the_microphone_play_the_score
     load_score('simple-score.xml', 4)
-    # The test environment connects the mock keyboard, which hides the mic
-    # button: take it away as a keyboard switched off would.
-    page.execute_script('Alpine.$data(document.documentElement).bluetoothConnected = false')
-    click_on 'Mode micro'
-    assert_button 'Micro actif'
-
-    sing('C4')
+    listen
+    strike('C4')
     assert_selector 'svg .vf-notehead.played-note', count: 1
-    sing('E4') # legato: the new pitch takes over, releasing the old one
+    strike('E4') # the key before still sounding
     assert_selector 'svg .vf-notehead.played-note', count: 2
 
     click_on 'Micro actif'
     assert_button 'Mode micro'
   end
 
+  def test_a_chord_is_heard_whole
+    load_score('chord.xml', 1)
+    listen
+    strike('C4', 'E4', 'G4')
+    assert_selector 'svg .vf-notehead.played-note', count: 3
+  end
+
   private
 
-  def sing(note)
-    _, midi_note, = parse_midi_notation("ON #{note}")
-    page.execute_script("window.__sing(#{440 * 2**((midi_note - 69) / 12.0)})")
+  def listen
+    # The test environment connects the mock keyboard, which hides the mic
+    # button: take it away as a keyboard switched off would.
+    page.execute_script('Alpine.$data(document.documentElement).bluetoothConnected = false')
+    click_on 'Mode micro'
+    assert_button 'Micro actif'
+  end
+
+  def strike(*notes)
+    pitches = notes.map do |note|
+      _, midi_note, = parse_midi_notation("ON #{note}")
+      440 * 2**((midi_note - 69) / 12.0)
+    end
+    page.execute_script("window.__strike(#{pitches})")
   end
 end

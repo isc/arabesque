@@ -3,7 +3,7 @@
 ;; page fills with the network's weights and working rows.
 ;;
 ;; Built into the bytes jitKernels.js carries with wabt's wat2wasm:
-;;   npx -p wabt wat2wasm public/dev/jitKernels.wat -o /dev/stdout | base64 -w0
+;;   npx -p wabt wat2wasm public/js/jitKernels.wat -o /dev/stdout | base64 -w0
 (module
   (memory (export "memory") 1)
 

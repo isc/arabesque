@@ -5,7 +5,7 @@
 //
 // Two caches, because they age differently. The shell is versioned by deploy
 // and dropped whole when a new one lands. Everything whose filename already
-// carries its version — the vendor bundles — and the scores go in a cache that
+// carries its version — the vendor bundles, mic mode's network — and the scores go in a cache that
 // outlives deploys: 1.8MB of OpenSheetMusicDisplay and Tone plus the pieces you
 // actually play, re-downloaded on every merge to main otherwise, on the metered
 // device this feature exists for.
@@ -70,7 +70,7 @@ const IS_PREVIEW = inPreview(self.location.pathname)
 // decision; what is precached at install is a separate one, in
 // scripts/stamp-version.mjs.
 const isScore = (pathname) => pathname.includes('/scores/')
-const lasting = (pathname) => isScore(pathname) || pathname.includes('/vendor/')
+const lasting = (pathname) => isScore(pathname) || pathname.includes('/vendor/') || pathname.includes('/models/')
 const cacheFor = (pathname) => (lasting(pathname) ? LASTING_CACHE : SHELL_CACHE)
 
 self.addEventListener('install', (event) => {

@@ -314,7 +314,7 @@ export default {
     connectMidi: 'Connect MIDI keyboard',
     micButton: 'Mic mode',
     micActive: 'Mic on',
-    micTitle: 'Mic mode (beta): note detection through the microphone, one note at a time — chords are not recognised',
+    micTitle: 'Mic mode (beta): your piano heard through the microphone, chords and both hands included',
     history: 'History',
     // The About window (about.js).
     about: 'About',
@@ -510,7 +510,7 @@ export default {
     windowsReturn: 'Once the bridge is set up, come back to this page and click “Connect MIDI keyboard”.',
     linuxBody: 'Connect your MIDI keyboard over USB or set up the Bluetooth MIDI connection via BlueZ. Then come back to this page and click “Connect MIDI keyboard”.',
     micHelpAlt:
-      'Acoustic piano or no MIDI? Try mic mode (beta): the app listens to your piano through the microphone and validates the notes you play, one note at a time (chords are not recognised yet).',
+      'Acoustic piano or no MIDI? Try mic mode (beta): the app listens to your piano through the microphone and recognises what you play, chords and both hands included.',
     midiHelpTryMic: 'Try mic mode (beta)',
     midiHelpRetry: 'Retry the connection',
     resultTitleStrict: 'Played in strict mode',
@@ -550,6 +550,7 @@ export default {
     musicXmlLoad: 'Error loading the MusicXML file',
     micUnsupported: 'Microphone access is not supported by this browser',
     micDenied: 'Could not access the microphone. Check your browser permissions.',
+    micNetwork: 'Mic mode could not load. Check your connection, then try again.',
   },
   landing: {
     pageTitle: 'Arabesque · Learn the piano with real-time feedback',
@@ -622,7 +623,7 @@ export default {
       'The feedback form sends your message and technical context meant to reproduce problems: app version, browser and system, screen size, language, any technical errors the app ran into in the past hour, and — depending on the page — the title of the open score or your practice totals. It also attaches a picture of the screen as you saw it, minus the feedback window: it is shown in the form before you send it, and a checkbox takes it back off. The email address is optional and is only used to reply. Feedback is never tied to an account.',
     neverTitle: 'What Arabesque does not do',
     neverBody:
-      'No advertising, no analytics, no third-party trackers, no advertising cookies, no profiling. Your data is not sold, rented or shared for commercial purposes. The microphone and camera are never used; the MIDI keyboard only tells the app which notes you play, and that stream never leaves your device.',
+      'No advertising, no analytics, no third-party trackers, no advertising cookies, no profiling. Your data is not sold, rented or shared for commercial purposes. The camera is never used. The microphone is used only if you turn mic mode on: the sound is analysed on your device, and neither recorded nor sent. The MIDI keyboard only tells the app which notes you play, and that stream never leaves your device.',
     hostingTitle: 'Hosting and processors',
     hostingBody:
       'The site is hosted on GitHub Pages, which logs requests as any web server does. Accounts and synced data live on Supabase, on servers located in Ireland (European Union). Feedback is stored there too, and notified by email through Resend. The sign-in library is loaded from the esm.sh CDN, which therefore sees your IP address for that request: on the Data page, and on the app’s other pages once you are signed in.',
@@ -652,7 +653,6 @@ export default {
     // A developer's page (dev/mic-capture.html), reached from here because
     // the iOS app has no address bar.
     micCapture: 'Mic-mode capture',
-    micKeys: 'Chords through the mic (trial)',
   },
   notFound: {
     heading: 'Page not found',

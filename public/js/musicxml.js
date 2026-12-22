@@ -328,6 +328,7 @@ export function initMusicXML() {
     renderMusicXML,
     activateNote,
     deactivateNote,
+    isOwed,
     setCallbacks,
     clearVerdictMarks,
     setByHeart,
@@ -1688,6 +1689,15 @@ function activateNote(midiNote) {
     cascadeHeldTieValidations()
   }
   return { noteData: pressed[0], measureIndex, wrong: false }
+}
+
+// Whether this key is one the measure under the cursor is waiting for, for mic
+// mode to tell what it hears by: a note of the chord owed, or with a trill
+// owed, either of its pitches and the notes that end it.
+function isOwed(midiNote) {
+  const [next] = pendingNotes().filter(awaitsKey)
+  if (next?.isTrillEnd && isTrillPitch(next, midiNote)) return true
+  return Boolean(owedGroup()?.notes.some((n) => awaitsKey(n) && n.midiNumber === midiNote))
 }
 
 // The note a wrong key was meant for, among those still awaited where it
