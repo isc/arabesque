@@ -385,8 +385,8 @@ export const HEAD = 3
 // before it is held against the player. README.md of the model has what each
 // lets through.
 const RULES = {
-  sure: { ease: -1, gap: 4, attack: 0, again: 1, rise: 3 },
-  likely: { ease: 2, gap: 2, attack: -2.5, again: -0.5, rise: 2 },
+  sure: { ease: -2, gap: 4, attack: 1, again: 2, rise: 3 },
+  likely: { ease: 1, gap: 2, attack: -3.5, again: -1.5, rise: 1 },
 }
 const ATTACK_ROWS = 6
 // One key is not struck twice within this many rows, whichever way it was heard.

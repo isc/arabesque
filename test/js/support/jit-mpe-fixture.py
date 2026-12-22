@@ -27,7 +27,7 @@ NOTES = [(60, 0.2), (64, 0.2), (67, 0.2), (72, 0.8), (64, 1.3)]
 ROWS = [8, 11, 14, 24, 38, 41, 44, 64, 67, 70, 94]        # rows kept: around the attacks, and while they ring
 HEAD, DELAY, ONSET_HEAD, ONSET_DELAY, APART = 3, 4, 2, 4, 5
 # RULES of jitMpe.js
-RULES = {'sure': dict(ease=-1, gap=4, attack=0, again=1, rise=3), 'likely': dict(ease=2, gap=2, attack=-2.5, again=-.5, rise=2)}
+RULES = {'sure': dict(ease=-2, gap=4, attack=1, again=2, rise=3), 'likely': dict(ease=1, gap=2, attack=-3.5, again=-1.5, rise=1)}
 
 
 def signal():

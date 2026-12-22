@@ -26,12 +26,15 @@ export const BLOCK = 1024
 // the key it comes from.
 const HARMONICS = [12, 19, 24, 28, 31, 34, 36]
 const HARMONIC_MS = 400
+// A string struck swells again as others are struck with it. The next chord
+// holding the same key, this soon it is more likely that.
+const SWELL_MS = 400
 
 // What the page makes of the strikes the listener hears, which depends on
 // what the score is waiting for (`due`): a key due `now` is taken as soon as
-// it is likely; one due `soon`, in a chord further on, once it is sure; and
-// any other, which will be a wrong note, once it is sure and is neither a
-// key's own sound swelling again nor another's harmonic. Told apart this
+// it is likely; one due `soon`, in a chord further on, once it is sure and
+// not just struck; and any other, which will be a wrong note, once it is sure
+// and is neither a key still sounding nor another's harmonic. Told apart this
 // way, the two mistakes stop trading against each other: over recordings
 // made by an iPad, more of the keys played are found and a tenth as many
 // nobody played (public/models/jit-mpe/README.md).
@@ -53,7 +56,9 @@ export function createKeyboard({ due, onMessage }) {
       // The strike already taken, now sure of itself.
       if (sinceStruck(midi, heardAtMs) <= SAME_STRIKE_MS) return
       const when = due(midi)
-      if (when !== 'now' && !(sure && (when === 'soon' || !isEcho(midi, heardAtMs)))) return
+      if (when !== 'now' && !sure) return
+      if (when === 'soon' && sinceStruck(midi, heardAtMs) <= SWELL_MS) return
+      if (when === null && isEcho(midi, heardAtMs)) return
       struckAt.set(midi, heardAtMs)
       // A key goes down again only once it has come up.
       release({ midi })

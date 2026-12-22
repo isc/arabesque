@@ -71,7 +71,8 @@ describe('a strike heard through the microphone', () => {
     heard.likely(55, 1040)
     expect(heard.messages).toHaveLength(1)
     heard.sure(55, 1040)
-    heard.sure(36, 1400)
+    heard.sure(36, 1300) // the string swelling, the fifth above it struck
+    heard.sure(36, 1500)
     expect(heard.messages.filter(([what]) => what === 'down').map(([, midi]) => midi)).toEqual([36, 55, 36])
   })
 
