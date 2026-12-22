@@ -3,10 +3,10 @@
 // for while a score is played on it.
 //
 // It is given the sound's sample rate once, then blocks of samples; it says
-// when it is ready, then sends back the keys as the listener hears them
-// (jitMpe.js) — and what each block cost, for the takes that measure it.
+// when it is ready, and what a row costs this device, then sends back the keys
+// as the listener hears them (jitMpe.js) — and, each block done, what it cost.
 
-import { NETWORK, parseSafetensors, createListener } from './jitMpe.js'
+import { NETWORK, parseSafetensors, createListener, rowCost } from './jitMpe.js'
 
 const MODEL = new URL('../models/jit-mpe/', import.meta.url)
 const fetched = async (name) => {
@@ -22,19 +22,19 @@ async function load(sampleRate) {
     fetched(`${NETWORK}.safetensors`).then((response) => response.arrayBuffer()),
     fetched(`${NETWORK}.calibration.json`).then((response) => response.json()),
   ])
+  const network = { sampleRate, tensors: parseSafetensors(weights), calibration }
   listener = createListener({
-    sampleRate,
-    tensors: parseSafetensors(weights),
-    calibration,
+    ...network,
     onNote: (strike) => postMessage({ strike }),
     onRelease: (release) => postMessage({ release }),
   })
+  return rowCost(network)
 }
 
 onmessage = ({ data }) => {
   if (!(data instanceof Float32Array)) {
     load(data.sampleRate).then(
-      () => postMessage({ ready: true }),
+      (rowMs) => postMessage({ rowMs }),
       (error) => postMessage({ failed: error.message }),
     )
     return

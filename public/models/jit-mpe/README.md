@@ -53,7 +53,7 @@ and 0.3 to 0.4.
 What that leaves, on the same iPad recordings:
 
 - A chord with a key unheard would hold the score back. Following the player
-  past it (`heardAhead` in `musicxml.js`), the score is left behind once in 270
+  past it (`hearNote` in `musicxml.js`), the score is left behind once in 270
   chords instead of once in 28. The exception is a dense rag at full speed, once
   in 18: one of its keys in seven goes unheard.
 - Of real mistakes, a key a tone or a semitone off, about half are told. A wrong

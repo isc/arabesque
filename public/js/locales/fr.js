@@ -542,6 +542,7 @@ export default {
     micUnsupported: "L'accès au microphone n'est pas supporté par ce navigateur",
     micDenied: "Impossible d'accéder au microphone. Vérifiez les permissions du navigateur.",
     micNetwork: "Le mode micro n'a pas pu se charger. Vérifiez votre connexion, puis réessayez.",
+    micTooSlow: "Cet appareil n'est pas assez rapide pour le mode micro.",
   },
   landing: {
     pageTitle: 'Arabesque · Apprenez le piano avec un retour en temps réel',

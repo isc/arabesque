@@ -92,6 +92,7 @@ export function midiApp() {
   // The recording of the session, on a device that asked for it
   // (recordSessionIfAsked).
   let sessionCapture = null
+  let micInput = null // mic mode's module, once it has been asked for
   // The browser drops this on its own whenever the page is hidden; kept so the
   // page can tell whether it still holds one (see requestWakeLock).
   let wakeLock = null
@@ -480,7 +481,7 @@ export function midiApp() {
             noteLog.strictKeyDown(midiNote, velocity, strictPlaythrough.handleNoteOn(midiNote, lateBy))
             return
           }
-          noteLog.keyDown(midiNote, velocity, musicxml.activateNote(midiNote, { byEar: this.micActive }))
+          noteLog.keyDown(midiNote, velocity, this.micActive ? musicxml.hearNote(midiNote) : musicxml.activateNote(midiNote))
           keyHint.keyDown(midiNote)
         },
         onNoteReleased: (midiNote) => {
@@ -654,7 +655,7 @@ export function midiApp() {
       if (this.bluetoothConnected) this.showMidiHelpModal = false
       // A keyboard switched on while the mic listens would have every note
       // counted twice: once from its keys, once from its speakers.
-      if (this.bluetoothConnected && this.micActive) this.stopMic()
+      if (this.bluetoothConnected) this.stopMic()
       // And without a keyboard there is nothing to record the microphone
       // against, which mic mode, offered only then, has to find free: iOS may
       // mute one capture when a page asks for two.
@@ -678,10 +679,10 @@ export function midiApp() {
     // a keyboard.
     async toggleMic() {
       if (this.micActive) return this.stopMic()
-      const mic = await import('./micInput.js')
-      this.micActive = await mic.start({
+      micInput ??= await import('./micInput.js')
+      this.micActive = await micInput.start({
         onMessage: midi.parseMidiMessage,
-        due: (midiNote) => (this.keysToStrict ? strictPlaythrough : musicxml).due(midiNote),
+        due: (midiNote, lateBy) => (this.keysToStrict ? strictPlaythrough : musicxml).due(midiNote, lateBy),
         onEnded: () => (this.micActive = false),
         // No MIDI output is the only case mic mode is offered in, so ▶ Écouter
         // plays through the speakers, into the microphone.
@@ -689,9 +690,9 @@ export function midiApp() {
       })
     },
 
-    async stopMic() {
-      const mic = await import('./micInput.js')
-      mic.stop()
+    // Even while it is still starting, the network on its way.
+    stopMic() {
+      micInput?.stop()
       this.micActive = false
     },
 
@@ -1085,6 +1086,7 @@ export function midiApp() {
           osmdInstance: musicxml.getOsmdInstance(),
           // No pick means from the top — and index 0 is also what tells the
           // engine the run covers the whole score, so the journal sees it.
+          knownLateBy: this.micActive ? micInput.KNOWN_LATE_BY_MS : 0,
           startMeasureIndex: start ?? 0,
           endMeasureIndex: end,
           staysPut: () => musicxml.passageStaysPut(start ?? 0, end),

@@ -437,16 +437,23 @@ function createKeyTracker({ ease, gap, attack, again, rise }) {
 // than SAME_STRIKE_MS apart. onRelease gets each key that no longer sounds,
 // and onRow every row's answers.
 export const SAME_STRIKE_MS = APART * ROW_MS
+// The longest between a key struck and its being known of: a key struck again.
+export const KNOWN_LATE_BY_MS = (1 + ONSET_DELAY) * ROW_MS
+// Rows of digital silence after which there is nothing left to hear, nor a key
+// to let go: the page's own playing, a microphone muted.
+const SETTLED = 50
 
 export function createListener({ sampleRate, tensors, calibration, onNote, onRelease, onRow }) {
   const frontend = createFrontend(sampleRate), model = createModel(tensors), bias = biasTable(calibration)
   const history = new Float32Array(frontend.historyLength), features = new Float32Array(WINDOWS.length * BANDS)
   const keys = Array.from({ length: NOTES }, () => ({ likely: createKeyTracker(RULES.likely), sure: createKeyTracker(RULES.sure) }))
   const recent = Array.from({ length: ATTACK_ROWS }, () => new Float32Array(NOTES).fill(-Infinity)) // the onset head's last rows
-  let pending = 0, rows = 0
+  let pending = 0, rows = 0, silentRows = 0
 
   function row() {
     const silent = frontend.isSilent(history)
+    silentRows = silent ? silentRows + 1 : 0
+    if (silentRows > SETTLED) return rows++
     const { presence, onset } = model.step(frontend.features(history, features))
     recent[rows % ATTACK_ROWS].set(onset)
     rows++
@@ -477,4 +484,17 @@ export function createListener({ sampleRate, tensors, calibration, onNote, onRel
       return rows - before
     },
   }
+}
+
+// What a row of sound costs this device, in ms, on a listener of its own and
+// with the engine warmed up. Timed as a whole: Safari's clock only counts
+// whole milliseconds.
+export function rowCost(options) {
+  const listener = createListener(options)
+  const hiss = Float32Array.from({ length: Math.round((options.sampleRate * ROW_MS) / 1000) }, (_, n) => 0.01 * Math.sin(n * 12.9898))
+  const run = (count) => { for (let i = 0; i < count; i++) listener.push(hiss) }
+  run(20)
+  const started = performance.now()
+  run(20)
+  return (performance.now() - started) / 20
 }

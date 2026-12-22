@@ -5,7 +5,7 @@
 // through the provided callback — the path a keyboard's own messages take —
 // so validation, training and strict mode all work unchanged.
 
-import { SAME_STRIKE_MS } from './jitMpe.js'
+import { KNOWN_LATE_BY_MS, ROW_MS, SAME_STRIKE_MS } from './jitMpe.js'
 import { kernels } from './jitKernels.js'
 import { NOTE_ON, NOTE_OFF } from './midi.js'
 import { CLICK_FREQUENCIES } from './metronomeClick.js'
@@ -20,6 +20,14 @@ const VELOCITY = 64
 
 // Samples to a block: some 20 ms of sound, what a row of the network's is.
 export const BLOCK = 1024
+// Blocks the listener may be behind before more are dropped: half a second. A
+// key heard later than that is no use to anybody, and a queue only grows.
+const MOST_BEHIND = 25
+// A row of sound that takes the device longer than this leaves it no margin
+// to keep up.
+const SLOWEST_ROW_MS = 0.75 * ROW_MS
+
+export { KNOWN_LATE_BY_MS }
 
 // A string sounds its harmonics too — the octave, the twelfth, two octaves…
 // in semitones — and one of them can pass for its own key struck, just after
@@ -54,7 +62,7 @@ export function createKeyboard({ due, onMessage }) {
       if (midi === C8) return
       // The strike already taken, now sure of itself.
       if (sinceStruck(midi, heardAtMs) <= SAME_STRIKE_MS) return
-      const when = due(midi)
+      const when = due(midi, knownAtMs - heardAtMs)
       if (when !== 'now' && !sure) return
       if (when === 'soon' && sinceStruck(midi, heardAtMs) <= SWELL_MS) return
       if (when === null && isEcho(midi, heardAtMs)) return
@@ -72,11 +80,15 @@ export function createKeyboard({ due, onMessage }) {
 
 let session = null // what is listening: { microphone, worker, keyboard }
 let starting = null // a start under way, the network being fetched
+// How many times stop() was called, for a start under way to see that it was
+// called off.
+let stops = 0
 
 // Resolves to whether the microphone is now listening.
 //
 // onMessage: gets each message, and how long ago what it says happened, in ms.
-// due: when the score is waiting for a key, 'now', 'soon' or, not at all, null.
+// due: when the score is waiting for a key struck so many ms ago, 'now',
+// 'soon' or, not at all, null.
 // onEnded: the microphone went away on its own (unplugged, permission
 // revoked, taken by a phone call), so the page can stop saying it listens.
 // isPageSounding: the page's own sound is coming out of the speakers — the
@@ -97,6 +109,7 @@ async function open({ onMessage, due, onEnded, isPageSounding, shared = null, on
     return false
   }
 
+  const asked = stops
   let microphone
   try {
     // The metronome comes back through the microphone near full scale, and to
@@ -111,33 +124,45 @@ async function open({ onMessage, due, onEnded, isPageSounding, shared = null, on
     return false
   }
 
+  // What it hears before the listener is ready goes nowhere, rather than wait
+  // to be heard all at once.
+  const { port } = microphone.recorder
+  port.start()
   const worker = new Worker(new URL('./micWorker.js', import.meta.url), { type: 'module' })
   try {
-    await new Promise((ready, failed) => {
-      worker.onmessage = ({ data }) => (data.ready ? ready() : failed(new Error(data.failed)))
+    const rowMs = await new Promise((ready, failed) => {
+      worker.onmessage = ({ data }) => (data.failed ? failed(new Error(data.failed)) : ready(data.rowMs))
       worker.onerror = (e) => failed(new Error(e.message))
       worker.postMessage({ sampleRate: microphone.context.sampleRate })
     })
+    if (stops !== asked) return giveUp()
+    if (rowMs > SLOWEST_ROW_MS) return giveUp('errors.micTooSlow')
   } catch (e) {
     recordError(e, 'micInput.load')
+    return giveUp('errors.micNetwork')
+  }
+  function giveUp(why) {
     worker.terminate()
     microphone.close()
-    alert(t('errors.micNetwork'))
+    if (why) alert(t(why))
     return false
   }
 
   const keyboard = createKeyboard({ due, onMessage })
+  let behind = 0
   worker.onmessage = ({ data }) => {
-    if (data.strike) keyboard.strike(data.strike)
-    else if (data.release) keyboard.release(data.release)
-    else onCost?.(data)
+    if (data.strike) return keyboard.strike(data.strike)
+    if (data.release) return keyboard.release(data.release)
+    behind--
+    onCost?.(data)
   }
-  const { port } = microphone.recorder
   port.addEventListener('message', ({ data }) => {
+    // A take counts its blocks (onCost) and has to have them all.
+    if (behind >= MOST_BEHIND && !onCost) return
+    behind++
     // Silence, to the listener, rather than nothing: the keys it holds are let go.
     worker.postMessage(isPageSounding() ? new Float32Array(data.length) : data)
   })
-  port.start()
   microphone.track.addEventListener('ended', () => {
     stop()
     onEnded()
@@ -148,6 +173,7 @@ async function open({ onMessage, due, onEnded, isPageSounding, shared = null, on
 }
 
 export function stop() {
+  stops++
   if (!session) return
   const { microphone, worker, keyboard } = session
   session = null

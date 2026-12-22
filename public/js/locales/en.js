@@ -551,6 +551,7 @@ export default {
     micUnsupported: 'Microphone access is not supported by this browser',
     micDenied: 'Could not access the microphone. Check your browser permissions.',
     micNetwork: 'Mic mode could not load. Check your connection, then try again.',
+    micTooSlow: 'This device is not fast enough for mic mode.',
   },
   landing: {
     pageTitle: 'Arabesque · Learn the piano with real-time feedback',

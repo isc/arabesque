@@ -15,7 +15,17 @@ const MIC_CONSTRAINTS = {
 export async function openMicrophone({ block, without = [] } = {}) {
   const stream = await navigator.mediaDevices.getUserMedia(MIC_CONSTRAINTS)
   const context = new AudioContext()
-  await context.audioWorklet.addModule(new URL('./captureWorklet.js', import.meta.url))
+  const close = () => {
+    stream.getTracks().forEach((each) => each.stop())
+    return context.close()
+  }
+  try {
+    await context.audioWorklet.addModule(new URL('./captureWorklet.js', import.meta.url))
+  } catch (error) {
+    // Nobody would be left holding the microphone to close it.
+    close()
+    throw error
+  }
   const recorder = new AudioWorkletNode(context, 'capture', { processorOptions: { block } })
   // A node nothing pulls from is never run: route it to a silent output.
   const mute = context.createGain()
@@ -33,9 +43,6 @@ export async function openMicrophone({ block, without = [] } = {}) {
       userAgent: navigator.userAgent,
       settings: { ...track.getSettings(), label: track.label, baseLatency: context.baseLatency },
     },
-    close() {
-      stream.getTracks().forEach((each) => each.stop())
-      return context.close()
-    },
+    close,
   }
 }

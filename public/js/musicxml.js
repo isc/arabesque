@@ -327,6 +327,7 @@ export function initMusicXML() {
     relayoutScore: () => renderScore({ reextract: false }),
     renderMusicXML,
     activateNote,
+    hearNote,
     deactivateNote,
     due,
     setCallbacks,
@@ -1646,8 +1647,7 @@ const awaitsKey = (noteData) => !noteData.played && !noteData.active
 // note. Says which, for the note log (noteLog.js): the note it took, or for a
 // wrong key the note owed, with the playback index of its bar — or null when
 // it took no part in the score, nothing being owed or a trill taking it.
-// `byEar`: the key was heard through a microphone, which misses some (heardAhead).
-function activateNote(midiNote, { byEar = false } = {}) {
+function activateNote(midiNote) {
   // Held whatever it turns out to be: a tie continuation further on is
   // validated by the key already down (isHeldByTie).
   heldMidiNotes.add(midiNote)
@@ -1673,7 +1673,6 @@ function activateNote(midiNote, { byEar = false } = {}) {
     // past the trill's end.
     const at = lastValidatedTimestamp(activeNotes, expectedNote.timestamp)
     if (isTrillStillSounding(activeNotes, midiNote, at)) return null
-    if (byEar && heardAhead(midiNote)) return pressAhead()
     const missed = nearestTo(chord.filter(awaitsKey), midiNote)
     handleWrongNote(measureData, missed, midiNote)
     return { noteData: missed, measureIndex, wrong: true }
@@ -1689,18 +1688,31 @@ function activateNote(midiNote, { byEar = false } = {}) {
     // same-pitch unisons in other voices). No fresh keypress can trigger that
     // group, so cascade those validations here instead of stalling.
     cascadeHeldTieValidations()
-    if (byEar) pressAhead()
   }
   return { noteData: pressed[0], measureIndex, wrong: false }
 }
 
-// What the microphone misses. A chord waits for all its keys, so one that was
-// played and not heard left the score behind the player, who had no reason to
-// stop, and everything after it read as wrong notes: followed so, recordings
-// made on an iPad were left behind once in 28 chords, and once in 270 this
-// way. By ear, then, a chord further on heard whole takes the score there, up
-// to CHORDS_AHEAD of them on. What was passed over counts as played, or the bar would never end,
-// and stays black: the sheet says it was not heard.
+// Note ON as a microphone gives it, which misses some. A chord waits for all
+// its keys, so one that was played and not heard left the score behind the
+// player, who had no reason to stop, and everything after it read as wrong
+// notes: followed so, recordings made on an iPad were left behind once in 28
+// chords, and once in 270 this way. A chord further on heard whole takes the
+// score there, up to CHORDS_AHEAD of them on. What was passed over counts as
+// played, or the bar would never end, and stays black: the sheet says it was
+// not heard.
+function hearNote(midiNote) {
+  const now = performance.now()
+  for (const [key, at] of ahead) if (now - at > ONE_CHORD_MS) ahead.delete(key)
+  const itsTurn = isOwed(midiNote) || isTrillGoingOn(midiNote) || !heardAhead(midiNote)
+  let outcome = itsTurn ? activateNote(midiNote) : null
+  // The keys heard ahead, played as the score comes to them.
+  for (let key; (key = [...ahead.keys()].find(isOwed)) !== undefined; ) {
+    ahead.delete(key)
+    outcome = activateNote(key)
+  }
+  return outcome
+}
+
 const CHORDS_AHEAD = 2
 // Keys are one chord's when they come within this of each other: the hands
 // are not quite together, nor the microphone as quick to hear every key.
@@ -1708,14 +1720,12 @@ const ONE_CHORD_MS = 400
 // The keys heard that belong to a chord further on, and when they were: Map<midi, ms>.
 const ahead = new Map()
 
-// Whether a key not owed belongs to a chord further on, the score having been
-// taken there if that chord is now whole.
+// Whether a key not owed belongs to a chord further on; that chord now whole,
+// the score is taken to it.
 function heardAhead(midiNote) {
-  const chords = chordsAhead()
-  if (!strikesOneOf(chords, midiNote)) return false
-  const now = performance.now()
-  for (const [key, at] of ahead) if (now - at > ONE_CHORD_MS) ahead.delete(key)
-  ahead.set(midiNote, now)
+  const chords = chordsAhead().filter((chord) => strikes(chord, midiNote))
+  if (chords.length === 0) return false
+  ahead.set(midiNote, performance.now())
   const reached = chords.find((chord) => chord.every((n) => ahead.has(n.midiNumber) || isHeldByTie(n, chord, heldMidiNotes)))
   if (reached) {
     let group
@@ -1724,15 +1734,13 @@ function heardAhead(midiNote) {
   return true
 }
 
-const strikesOneOf = (chords, midiNote) => chords.some((chord) => chord.some((n) => n.midiNumber === midiNote))
+const strikes = (chord, midiNote) => chord.some((n) => n.midiNumber === midiNote)
 
-// The keys heard ahead, played now that the score may have come to them. Says
-// what the last of them did, as activateNote does.
-function pressAhead() {
-  const keys = [...ahead.keys()]
-  if (!keys.some(isOwed)) return null
-  ahead.clear()
-  return keys.map((key) => activateNote(key, { byEar: true })).at(-1)
+// A trill going on is played on whatever is owed beside it (activateNote).
+function isTrillGoingOn(midiNote) {
+  const notes = measureUnderCursor()?.notes.filter(isNoteOwed) ?? []
+  const next = notes.find(awaitsKey)
+  return Boolean(next) && isTrillStillSounding(notes, midiNote, lastValidatedTimestamp(notes, next.timestamp))
 }
 
 // The chords after the one owed, as lists of notes: CHORDS_AHEAD of them and
@@ -1740,6 +1748,7 @@ function pressAhead() {
 // traversal runs on into it, the next — whose notes may still be marked as
 // played from the last time through, until the cursor enters it.
 function chordsAhead() {
+  if (!measureUnderCursor()) return []
   const next = nextPlayable(cursor.measureIndex + 1)
   const measures = [cursor.measureIndex, ...(runsOn(next) ? [next] : [])].map((i) => score.allNotes[i])
   const chords = measures.flatMap((measure) => [
@@ -1764,7 +1773,7 @@ function passOver(notes) {
 // by (micInput.js): 'now', 'soon' in a chord further on, or null.
 function due(midiNote) {
   if (isOwed(midiNote)) return 'now'
-  return measureUnderCursor() && strikesOneOf(chordsAhead(), midiNote) ? 'soon' : null
+  return chordsAhead().some((chord) => strikes(chord, midiNote)) ? 'soon' : null
 }
 
 // Whether this key is one the measure under the cursor is waiting for: a note
@@ -1989,6 +1998,7 @@ function cascadeHeldTieValidations() {
 // back, and the chord waits for it again.
 function deactivateNote(midiNote) {
   heldMidiNotes.delete(midiNote)
+  ahead.delete(midiNote)
 
   const measureData = measureUnderCursor()
   if (!measureData) return
