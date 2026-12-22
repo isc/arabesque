@@ -1697,9 +1697,9 @@ function activateNote(midiNote, { byEar = false } = {}) {
 // What the microphone misses. A chord waits for all its keys, so one that was
 // played and not heard left the score behind the player, who had no reason to
 // stop, and everything after it read as wrong notes: followed so, recordings
-// made on an iPad were left behind every twelve chords. By ear, then, a
-// chord further on heard whole takes the score there, up to CHORDS_AHEAD of
-// them on. What was passed over counts as played, or the bar would never end,
+// made on an iPad were left behind once in 28 chords, and once in 270 this
+// way. By ear, then, a chord further on heard whole takes the score there, up
+// to CHORDS_AHEAD of them on. What was passed over counts as played, or the bar would never end,
 // and stays black: the sheet says it was not heard.
 const CHORDS_AHEAD = 2
 // Keys are one chord's when they come within this of each other: the hands

@@ -11,9 +11,9 @@ New weights take new file names: the offline cache keeps these across deploys.
 
 ## What they were trained on
 
-20 hours of synthetic piano, whose notes are known exactly. Two thirds are the
-app's owner's own logged playing, transposed; the rest chords, scales, repeated
-keys and dense ragtime made up over the whole keyboard. Rooms, microphones,
+20 hours of synthetic piano, whose notes are known exactly. Two thirds are real
+playing, as the app's note log keeps it, transposed; the rest chords, scales,
+repeated keys and dense ragtime made up over the whole keyboard. Rooms, microphones,
 noise and voices were put on while training, the voices as nobody playing.
 
 | Played on | By | Licence |
@@ -36,7 +36,7 @@ non-commercial, which this repository's licence is not.
 On recordings no weights were trained on, and that no choice was made by: rooms
 2, 4, 6 and 8 of [IDMT-PIANO-MM](https://zenodo.org/records/7544248), four
 pianos and nine pieces heard by an iPad, 6885 keys; and three takes made at home
-on an iPad, one of them with pedal and children talking, 654 keys. *Before* is
+on an iPad, one of them with pedal and voices behind, 654 keys. *Before* is
 the released network announcing whatever it heard; *now* is mic mode following a
 score, which knows what it is waiting for.
 
@@ -55,7 +55,7 @@ What that leaves, on the same iPad recordings:
 - A chord with a key unheard would hold the score back. Following the player
   past it (`heardAhead` in `musicxml.js`), the score is left behind once in 270
   chords instead of once in 28. The exception is a dense rag at full speed, once
-  in 18: a quarter of its keys go unheard.
+  in 18: one of its keys in seven goes unheard.
 - Of real mistakes, a key a tone or a semitone off, about half are told. A wrong
   note is only said when the sound leaves no doubt.
 - A key the score asks for is taken when its neighbour is struck instead 0.7 %

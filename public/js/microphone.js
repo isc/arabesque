@@ -1,5 +1,5 @@
 // The microphone's raw signal, for whatever records it or reads it sample by
-// sample: the developers' pages (dev/devPage.js) and the recording of a
+// sample: the capture page (dev/micCapture.js) and the recording of a
 // session (sessionCapture.js), and mic mode itself (micInput.js).
 
 // Voice-call processing (echo cancellation & co) eats piano partials — ask
