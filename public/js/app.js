@@ -480,7 +480,7 @@ export function midiApp() {
             noteLog.strictKeyDown(midiNote, velocity, strictPlaythrough.handleNoteOn(midiNote, lateBy))
             return
           }
-          noteLog.keyDown(midiNote, velocity, musicxml.activateNote(midiNote))
+          noteLog.keyDown(midiNote, velocity, musicxml.activateNote(midiNote, { byEar: this.micActive }))
           keyHint.keyDown(midiNote)
         },
         onNoteReleased: (midiNote) => {
@@ -681,7 +681,7 @@ export function midiApp() {
       const mic = await import('./micInput.js')
       this.micActive = await mic.start({
         onMessage: midi.parseMidiMessage,
-        isOwed: (midiNote) => (this.keysToStrict ? strictPlaythrough : musicxml).isOwed(midiNote),
+        due: (midiNote) => (this.keysToStrict ? strictPlaythrough : musicxml).due(midiNote),
         onEnded: () => (this.micActive = false),
         // No MIDI output is the only case mic mode is offered in, so ▶ Écouter
         // plays through the speakers, into the microphone.

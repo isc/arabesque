@@ -51,6 +51,20 @@ class MicModeTest < CapybaraTestBase
     assert_selector 'svg .vf-notehead.played-note', count: 3
   end
 
+  # What a microphone misses, the player has played, and plays on from: the
+  # score goes with them, the key left as black as it was.
+  def test_a_key_not_heard_does_not_hold_the_score_back
+    load_score('simple-score.xml', 4)
+    listen
+    strike('C4')
+    assert_selector 'svg .vf-notehead.played-note', count: 1
+    strike('F4') # E4 being owed
+    assert_selector 'svg .vf-notehead.played-note', count: 2
+    strike('G4')
+    assert_text 'Partition terminée'
+    assert_selector 'svg .vf-notehead.played-note', count: 3
+  end
+
   private
 
   def listen

@@ -153,9 +153,9 @@ function listenTo(samples, sampleRate, offset, played) {
   const owed = (note) => [...waiting].find((key) => key.note === note && inTime(now, key))
   const keep = (into) => (data) => isNoteOn(data) && into.push({ t: now, note: data[1] })
   const keyboards = [
-    createKeyboard({ isOwed: () => false, onMessage: keep(alone) }),
+    createKeyboard({ due: () => null, onMessage: keep(alone) }),
     createKeyboard({
-      isOwed: owed,
+      due: (note) => (owed(note) ? 'now' : null),
       onMessage(data) {
         if (isNoteOn(data)) waiting.delete(owed(data[1]))
         keep(asked)(data)

@@ -15,7 +15,15 @@ import { isNoteOn, noteName } from '../js/midi.js'
 import { captureWav, captureFileName, pcm16 } from '../js/captureWav.js'
 import { readLog, playerFolder, DAILY_SECONDS, STOPS } from '../js/sessionCapture.js'
 import { SESSION_CAPTURE_KEY } from '../js/utils.js'
-import { $, show, inApp, listenToKeyboards, checkMicrophone, openMicrophone } from './devPage.js'
+import { openMicrophone } from '../js/microphone.js'
+
+const $ = (id) => document.getElementById(id)
+const show = (id, text) => ($(id).textContent = text)
+
+// The iOS app's web view: it cannot download (ViewController.swift says why),
+// and it only has a microphone from the build that declares one.
+const app = window.__arabesqueApp
+const inApp = Boolean(app)
 
 let take = null // the capture in progress
 let unsent = null // the last take, while its upload has not gone through
@@ -25,18 +33,47 @@ function onMidi(event) {
   take?.midi.push({ t: event.timeStamp - take.t0, data: [...event.data] })
 }
 
+// The keyboard is listened to from the start, so the page can say which one
+// it found before anything else happens.
+async function listenToKeyboards(onMidi) {
+  if (!navigator.requestMIDIAccess) return show('midi', 'Web MIDI indisponible dans ce navigateur')
+  try {
+    const access = await navigator.requestMIDIAccess()
+    const attach = () => {
+      const inputs = [...access.inputs.values()]
+      for (const input of inputs) input.onmidimessage = onMidi
+      show('midi', inputs.length ? inputs.map((i) => i.name).join(', ') : 'aucun clavier MIDI connecté')
+    }
+    access.onstatechange = attach
+    attach()
+  } catch (error) {
+    show('midi', error.message)
+  }
+}
+
+// WebKit leaves navigator.mediaDevices out altogether in an app whose build
+// does not declare the microphone, so the page names the version it runs in.
+function checkMicrophone() {
+  if (navigator.mediaDevices?.getUserMedia) return
+  show('device', inApp
+    ? `indisponible dans Arabesque ${app.version} (${app.build}) : il faut la version 1.5 (19), par TestFlight`
+    : 'indisponible dans ce navigateur')
+  $('toggle').disabled = true
+}
+
 const rms = (samples) => Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
 
 async function startTake() {
   const microphone = await openMicrophone({ block: BLOCK })
-  const { context, recorder } = microphone
+  const { context, recorder, track } = microphone
+  show('device', `${track.label} — ${context.sampleRate} Hz`)
   // Mic mode itself, listening to the same microphone: what it concluded
   // live. Its network is loaded before the take starts, which then has it
   // hear every block; a take is worth making without it.
   await startListening({
     shared: microphone,
     // Nothing is asked for here, so it says what it is sure of.
-    isOwed: () => false,
+    due: () => null,
     onMessage: (data) => {
       take?.heard.push({ t: performance.now() - take.t0, data: [...data] })
       if (isNoteOn(data)) show('lastHeard', noteName(data[1]))

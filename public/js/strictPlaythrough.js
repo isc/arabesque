@@ -111,7 +111,7 @@ export function initStrictPlaythrough() {
     repaintMarks,
     handleNoteOn,
     handleNoteOff,
-    isOwed,
+    due,
     setActiveHands,
     get isPlaying() { return isRunning },
   }
@@ -465,10 +465,12 @@ const verdictOn = (event, verdict, now = null) => ({
   offsetMs: now === null ? null : Math.round(now - event.timeMs),
 })
 
-// Whether the run is waiting for this key, for mic mode to tell what it hears by.
-function isOwed(midiNumber) {
-  if (!isRunning) return false
-  return findMatchingEvent(pendingEvents, midiNumber, performance.now() - startedAtPerf, currentOffTempoWindowMs) !== null
+// When the run is waiting for this key, for mic mode to tell what it hears by
+// (micInput.js): 'now', or null when it is not.
+function due(midiNumber) {
+  if (!isRunning) return null
+  const now = performance.now() - startedAtPerf
+  return findMatchingEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs) ? 'now' : null
 }
 
 // Note ON: says what the run made of the key (verdictOn), or null when it let

@@ -21,17 +21,21 @@ const VELOCITY = 64
 // Samples to a block: some 20 ms of sound, what a row of the network's is.
 export const BLOCK = 1024
 
-// A key nobody asked for, heard again this soon after it was struck, is its
-// own sound rather than a second strike.
-const ECHO_MS = 300
+// A string sounds its harmonics too — the octave, the twelfth, two octaves…
+// in semitones — and one of them can pass for its own key struck, just after
+// the key it comes from.
+const HARMONICS = [12, 19, 24, 28, 31, 34, 36]
+const HARMONIC_MS = 400
 
-// What the page makes of the strikes the listener hears. A key the score is
-// waiting for is taken as soon as it is likely; any other counts, and is a
-// wrong note, only once it is sure. Told apart this way the two mistakes stop
-// trading against each other: over takes made on an iPad, more of the keys
-// played are found and a tenth as many nobody played (the figures are in
-// public/models/jit-mpe/README.md).
-export function createKeyboard({ isOwed, onMessage }) {
+// What the page makes of the strikes the listener hears, which depends on
+// what the score is waiting for (`due`): a key due `now` is taken as soon as
+// it is likely; one due `soon`, in a chord further on, once it is sure; and
+// any other, which will be a wrong note, once it is sure and is neither a
+// key's own sound swelling again nor another's harmonic. Told apart this
+// way, the two mistakes stop trading against each other: over recordings
+// made by an iPad, more of the keys played are found and a tenth as many
+// nobody played (public/models/jit-mpe/README.md).
+export function createKeyboard({ due, onMessage }) {
   const struckAt = new Map() // when each key was last struck, on the listener's clock
   const down = new Set()
 
@@ -39,14 +43,17 @@ export function createKeyboard({ isOwed, onMessage }) {
     if (down.delete(midi)) onMessage([NOTE_OFF, midi, 0], 0)
   }
 
+  const sinceStruck = (midi, now) => now - (struckAt.get(midi) ?? -Infinity)
+  const isEcho = (midi, now) => down.has(midi) || HARMONICS.some((above) => sinceStruck(midi - above, now) <= HARMONIC_MS)
+
   return {
     strike({ midi, sure, heardAtMs, knownAtMs }) {
       // The app's own way back to the library: not on the strength of a sound.
       if (midi === C8) return
-      const since = heardAtMs - (struckAt.get(midi) ?? -Infinity)
       // The strike already taken, now sure of itself.
-      if (since <= SAME_STRIKE_MS) return
-      if (!isOwed(midi) && (!sure || since <= ECHO_MS)) return
+      if (sinceStruck(midi, heardAtMs) <= SAME_STRIKE_MS) return
+      const when = due(midi)
+      if (when !== 'now' && !(sure && (when === 'soon' || !isEcho(midi, heardAtMs)))) return
       struckAt.set(midi, heardAtMs)
       // A key goes down again only once it has come up.
       release({ midi })
@@ -67,7 +74,7 @@ let starting = null // a start under way, the network being fetched
 // Resolves to whether the microphone is now listening.
 //
 // onMessage: gets each message, and how long ago what it says happened, in ms.
-// isOwed: whether the score is waiting for a key.
+// due: when the score is waiting for a key, 'now', 'soon' or, not at all, null.
 // onEnded: the microphone went away on its own (unplugged, permission
 // revoked, taken by a phone call), so the page can stop saying it listens.
 // isPageSounding: the page's own sound is coming out of the speakers — the
@@ -82,7 +89,7 @@ export async function start(options) {
   return starting
 }
 
-async function open({ onMessage, isOwed, onEnded, isPageSounding, shared = null, onCost }) {
+async function open({ onMessage, due, onEnded, isPageSounding, shared = null, onCost }) {
   if (!navigator.mediaDevices?.getUserMedia || !simdKernels) {
     alert(t('errors.micUnsupported'))
     return false
@@ -119,7 +126,7 @@ async function open({ onMessage, isOwed, onEnded, isPageSounding, shared = null,
 
   microphone = { ...opened, shared: Boolean(shared) }
   worker = ear
-  keyboard = createKeyboard({ isOwed, onMessage })
+  keyboard = createKeyboard({ due, onMessage })
   worker.onmessage = ({ data }) => {
     if (data.strike) keyboard?.strike(data.strike)
     else if (data.release) keyboard?.release(data.release)
