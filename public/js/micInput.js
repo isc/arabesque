@@ -6,7 +6,7 @@
 // so validation, training and strict mode all work unchanged.
 
 import { SAME_STRIKE_MS } from './jitMpe.js'
-import { simdKernels } from './jitKernels.js'
+import { kernels } from './jitKernels.js'
 import { NOTE_ON, NOTE_OFF } from './midi.js'
 import { CLICK_FREQUENCIES } from './metronomeClick.js'
 import { recordError } from './errorLog.js'
@@ -35,9 +35,8 @@ const SWELL_MS = 400
 // it is likely; one due `soon`, in a chord further on, once it is sure and
 // not just struck; and any other, which will be a wrong note, once it is sure
 // and is neither a key still sounding nor another's harmonic. Told apart this
-// way, the two mistakes stop trading against each other: over recordings
-// made by an iPad, more of the keys played are found and a tenth as many
-// nobody played (public/models/jit-mpe/README.md).
+// way, the two mistakes stop trading against each other
+// (public/models/jit-mpe/README.md has the figures).
 export function createKeyboard({ due, onMessage }) {
   const struckAt = new Map() // when each key was last struck, on the listener's clock
   const down = new Set()
@@ -71,9 +70,7 @@ export function createKeyboard({ due, onMessage }) {
   }
 }
 
-let microphone = null
-let worker = null
-let keyboard = null
+let session = null // what is listening: { microphone, worker, keyboard }
 let starting = null // a start under way, the network being fetched
 
 // Resolves to whether the microphone is now listening.
@@ -89,22 +86,22 @@ let starting = null // a start under way, the network being fetched
 // capture when it asks for a second. Whoever opened it closes it.
 // onCost: what hearing each block took, in the order they came.
 export async function start(options) {
-  if (microphone) return true
+  if (session) return true
   starting ??= open(options).finally(() => (starting = null))
   return starting
 }
 
 async function open({ onMessage, due, onEnded, isPageSounding, shared = null, onCost }) {
-  if (!navigator.mediaDevices?.getUserMedia || !simdKernels) {
+  if (!navigator.mediaDevices?.getUserMedia || !kernels) {
     alert(t('errors.micUnsupported'))
     return false
   }
 
-  let opened
+  let microphone
   try {
     // The metronome comes back through the microphone near full scale, and to
     // the listener it is D7 or G7 struck on every beat.
-    opened = shared ?? (await openMicrophone({ block: BLOCK, without: CLICK_FREQUENCIES }))
+    microphone = shared ? { ...shared, close() {} } : await openMicrophone({ block: BLOCK, without: CLICK_FREQUENCIES })
   } catch (e) {
     // A refusal is the player's answer; anything else (no microphone, one
     // held by another app) is worth hearing about.
@@ -114,55 +111,49 @@ async function open({ onMessage, due, onEnded, isPageSounding, shared = null, on
     return false
   }
 
-  const ear = new Worker(new URL('./micWorker.js', import.meta.url), { type: 'module' })
+  const worker = new Worker(new URL('./micWorker.js', import.meta.url), { type: 'module' })
   try {
     await new Promise((ready, failed) => {
-      ear.onmessage = ({ data }) => (data.ready ? ready() : failed(new Error(data.failed)))
-      ear.onerror = (e) => failed(new Error(e.message))
-      ear.postMessage({ sampleRate: opened.context.sampleRate })
+      worker.onmessage = ({ data }) => (data.ready ? ready() : failed(new Error(data.failed)))
+      worker.onerror = (e) => failed(new Error(e.message))
+      worker.postMessage({ sampleRate: microphone.context.sampleRate })
     })
   } catch (e) {
     recordError(e, 'micInput.load')
-    ear.terminate()
-    if (!shared) opened.close()
+    worker.terminate()
+    microphone.close()
     alert(t('errors.micNetwork'))
     return false
   }
 
-  microphone = { ...opened, shared: Boolean(shared) }
-  worker = ear
-  keyboard = createKeyboard({ due, onMessage })
+  const keyboard = createKeyboard({ due, onMessage })
   worker.onmessage = ({ data }) => {
-    if (data.strike) keyboard?.strike(data.strike)
-    else if (data.release) keyboard?.release(data.release)
+    if (data.strike) keyboard.strike(data.strike)
+    else if (data.release) keyboard.release(data.release)
     else onCost?.(data)
   }
-  microphone.recorder.port.addEventListener('message', hear)
-  microphone.recorder.port.start()
-  microphone.track.addEventListener('ended', ended)
-
-  function hear({ data }) {
-    if (!worker) return
+  const { port } = microphone.recorder
+  port.addEventListener('message', ({ data }) => {
     // Silence, to the listener, rather than nothing: the keys it holds are let go.
     worker.postMessage(isPageSounding() ? new Float32Array(data.length) : data)
-  }
-  function ended() {
+  })
+  port.start()
+  microphone.track.addEventListener('ended', () => {
     stop()
     onEnded()
-  }
-
+  })
+  session = { microphone, worker, keyboard }
   console.log('Microphone listening (mic mode)')
   return true
 }
 
 export function stop() {
-  if (!microphone) return
-  const { shared, close } = microphone
-  microphone = null
+  if (!session) return
+  const { microphone, worker, keyboard } = session
+  session = null
+  worker.onmessage = null // what it had already said and nobody has read yet
   worker.terminate()
-  worker = null
   keyboard.releaseAll() // so validation doesn't hang on a held note
-  keyboard = null
-  if (!shared) close()
+  microphone.close()
   console.log('Microphone stopped')
 }

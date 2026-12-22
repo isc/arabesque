@@ -18,8 +18,14 @@
 // when its answer, plus the bias the authors calibrated for its register, is
 // not negative.
 
+import { kernels } from './jitKernels.js'
+
+// The files of public/models/jit-mpe/ it reads: `${NETWORK}.safetensors`, the
+// weights, and `${NETWORK}.calibration.json`.
+export const NETWORK = 'piano-1'
+
 export const NOTES = 88
-export const LOWEST_MIDI = 21
+const LOWEST_MIDI = 21
 export const ROW_MS = 20
 export const DELAYS = [0, 1, 2, 4, 8] // rows back each presence head looks
 const HEADS = DELAYS.length
@@ -220,7 +226,7 @@ function innermostFirst(weights, inner) {
 // onset heads. Everything the two costly loops
 // touch lives in one array the kernels hand out (jitKernels.js), named here
 // by its place in it.
-function createModel(tensors, kernels) {
+function createModel(tensors) {
   const t = (name) => tensors[name].data
   let size = 0
   const fills = []
@@ -368,7 +374,7 @@ function createModel(tensors, kernels) {
 
 // The head the listener goes by. Head 3 answers about a row 80 ms back: the
 // price of answers sure enough.
-export const HEAD = 3
+const HEAD = 3
 
 // A key is announced where it starts to sound after `gap` rows of not, if
 // the onset head reached `attack` in the ATTACK_ROWS rows up to there: a note
@@ -382,8 +388,7 @@ export const HEAD = 3
 // Twice over, for the two questions there are: `sure`, that a key was struck
 // with nothing else to go by, and `likely`, that the key asked for was. What
 // a score is waiting for needs little proof, and what it is not needs a lot
-// before it is held against the player. README.md of the model has what each
-// lets through.
+// before it is held against the player.
 const RULES = {
   sure: { ease: -2, gap: 4, attack: 1, again: 2, rise: 3 },
   likely: { ease: 1, gap: 2, attack: -3.5, again: -1.5, rise: 1 },
@@ -423,8 +428,8 @@ function createKeyTracker({ ease, gap, attack, again, rise }) {
   }
 }
 
-// Feed it the microphone's samples as they come, in blocks of any size.
-// `kernels` is how the arithmetic is done (jitKernels.js).
+// Feed it the microphone's samples as they come, in blocks of any size: push
+// answers how many rows of sound a block completed.
 //
 // onNote gets each key struck, { midi, sure, heardAtMs, knownAtMs }: once as
 // likely, and once as sure if it comes to that, on the same row or a later
@@ -433,8 +438,8 @@ function createKeyTracker({ ease, gap, attack, again, rise }) {
 // and onRow every row's answers.
 export const SAME_STRIKE_MS = APART * ROW_MS
 
-export function createListener({ sampleRate, tensors, calibration, kernels, onNote, onRelease, onRow }) {
-  const frontend = createFrontend(sampleRate), model = createModel(tensors, kernels), bias = biasTable(calibration)
+export function createListener({ sampleRate, tensors, calibration, onNote, onRelease, onRow }) {
+  const frontend = createFrontend(sampleRate), model = createModel(tensors), bias = biasTable(calibration)
   const history = new Float32Array(frontend.historyLength), features = new Float32Array(WINDOWS.length * BANDS)
   const keys = Array.from({ length: NOTES }, () => ({ likely: createKeyTracker(RULES.likely), sure: createKeyTracker(RULES.sure) }))
   const recent = Array.from({ length: ATTACK_ROWS }, () => new Float32Array(NOTES).fill(-Infinity)) // the onset head's last rows
@@ -454,12 +459,12 @@ export function createListener({ sampleRate, tensors, calibration, kernels, onNo
       announce(likely.row(rows, sounding, onset[p], attack), false)
       if (likely.quiet === LET_GO) onRelease?.({ midi })
     })
-    onRow?.({ rows, silent, presence, onset })
+    onRow?.({ silent, presence, onset })
   }
 
   return {
-    hop: frontend.hop,
     push(samples) {
+      const before = rows
       let at = 0
       while (at < samples.length) {
         const take = Math.min(frontend.hop - pending, samples.length - at)
@@ -469,6 +474,7 @@ export function createListener({ sampleRate, tensors, calibration, kernels, onNo
         at += take
         if (pending === frontend.hop) { pending = 0; row() }
       }
+      return rows - before
     },
   }
 }

@@ -35,7 +35,7 @@ function onMidi(event) {
 
 // The keyboard is listened to from the start, so the page can say which one
 // it found before anything else happens.
-async function listenToKeyboards(onMidi) {
+async function listenToKeyboards() {
   if (!navigator.requestMIDIAccess) return show('midi', 'Web MIDI indisponible dans ce navigateur')
   try {
     const access = await navigator.requestMIDIAccess()
@@ -75,7 +75,7 @@ async function startTake() {
     // Nothing is asked for here, so it says what it is sure of.
     due: () => null,
     onMessage: (data) => {
-      take?.heard.push({ t: performance.now() - take.t0, data: [...data] })
+      take?.heard.push({ t: performance.now() - take.t0, data })
       if (isNoteOn(data)) show('lastHeard', noteName(data[1]))
     },
     onEnded: stopTake,
@@ -85,7 +85,6 @@ async function startTake() {
   take = {
     t0: performance.now(),
     microphone,
-    context,
     blocks: [],
     frames: 0,
     // [ms since t0, frames recorded once this block landed], then, once mic
@@ -116,14 +115,14 @@ async function startTake() {
 
 async function stopTake() {
   if (!take) return
-  const { context, blocks } = take
+  const { microphone, blocks } = take
   clearInterval(take.clock)
   stopListening()
-  await take.microphone.close()
+  await microphone.close()
 
-  const wav = captureWav(blocks.map(pcm16), context.sampleRate, {
+  const wav = captureWav(blocks.map(pcm16), microphone.about.sampleRate, {
     recordedAt: new Date().toISOString(),
-    ...take.microphone.about,
+    ...microphone.about,
     arrivals: take.arrivals,
     midi: take.midi,
     heard: take.heard,
@@ -207,7 +206,7 @@ $('sessions').addEventListener('change', () => {
 })
 $('toggle').addEventListener('click', () => (take ? stopTake() : startTake()).catch((e) => show('result', e.message)))
 $('retry').addEventListener('click', () => unsent && deliver(unsent))
-listenToKeyboards(onMidi)
+listenToKeyboards()
 checkMicrophone()
 showDestination()
 showSessions()

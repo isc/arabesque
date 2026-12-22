@@ -1711,20 +1711,20 @@ const ahead = new Map()
 // Whether a key not owed belongs to a chord further on, the score having been
 // taken there if that chord is now whole.
 function heardAhead(midiNote) {
+  const chords = chordsAhead()
+  if (!strikesOneOf(chords, midiNote)) return false
   const now = performance.now()
   for (const [key, at] of ahead) if (now - at > ONE_CHORD_MS) ahead.delete(key)
   ahead.set(midiNote, now)
-  const chords = chordsAhead()
   const reached = chords.find((chord) => chord.every((n) => ahead.has(n.midiNumber) || isHeldByTie(n, chord, heldMidiNotes)))
   if (reached) {
     let group
     while ((group = expectedGroup()) && !group.notes.some((n) => reached.includes(n))) passOver(group.notes)
-    return true
   }
-  if (chords.some((chord) => chord.some((n) => n.midiNumber === midiNote))) return true
-  ahead.delete(midiNote)
-  return false
+  return true
 }
+
+const strikesOneOf = (chords, midiNote) => chords.some((chord) => chord.some((n) => n.midiNumber === midiNote))
 
 // The keys heard ahead, played now that the score may have come to them. Says
 // what the last of them did, as activateNote does.
@@ -1737,7 +1737,8 @@ function pressAhead() {
 
 // The chords after the one owed, as lists of notes: CHORDS_AHEAD of them and
 // the ornaments and grace notes on the way, in this measure and, where the
-// traversal runs on into it, the next.
+// traversal runs on into it, the next — whose notes may still be marked as
+// played from the last time through, until the cursor enters it.
 function chordsAhead() {
   const next = nextPlayable(cursor.measureIndex + 1)
   const measures = [cursor.measureIndex, ...(runsOn(next) ? [next] : [])].map((i) => score.allNotes[i])
@@ -1763,14 +1764,14 @@ function passOver(notes) {
 // by (micInput.js): 'now', 'soon' in a chord further on, or null.
 function due(midiNote) {
   if (isOwed(midiNote)) return 'now'
-  return measureUnderCursor() && chordsAhead().some((chord) => chord.some((n) => n.midiNumber === midiNote)) ? 'soon' : null
+  return measureUnderCursor() && strikesOneOf(chordsAhead(), midiNote) ? 'soon' : null
 }
 
 // Whether this key is one the measure under the cursor is waiting for: a note
 // of the chord owed, or with a trill owed, either of its pitches and the notes
 // that end it.
 function isOwed(midiNote) {
-  const [next] = pendingNotes().filter(awaitsKey)
+  const next = pendingNotes().find(awaitsKey)
   if (next?.isTrillEnd && isTrillPitch(next, midiNote)) return true
   return Boolean(owedGroup()?.notes.some((n) => awaitsKey(n) && n.midiNumber === midiNote))
 }

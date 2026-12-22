@@ -110,9 +110,9 @@ dans le `CHANGELOG`.
 
 - **Mode micro : sortir de la bêta** — les accords et les deux mains sont
   reconnus (réseau JIT-MPE réentraîné, `public/models/jit-mpe/README.md`).
-  Restent les touches manquées dans un jeu dense ou avec pédale, qui bloquent
-  le jeu libre jusqu'à ce qu'on rejoue l'accord, et la question de compter ou
-  non les fausses notes quand c'est un micro qui les entend. La suite passe par
+  Restent les touches manquées dans un jeu dense, où la partition décroche
+  encore, et la question de compter ou non les fausses notes quand c'est un
+  micro qui les entend : une vraie sur deux environ est signalée. La suite passe par
   un entraînement sur de vraies séances (`scripts/mic-captures.mjs harvest`).
 
 - **Validation des doigtés par caméra** — le MIDI dit quelle note est jouée,

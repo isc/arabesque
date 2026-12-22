@@ -389,9 +389,11 @@ training. Its files carry their version in their name, for the offline cache
 keeps them across deploys: new weights are new file names.
 
 The listener announces a key at two levels, and `createKeyboard`
-(`public/js/micInput.js`) judges them: a key the score is waiting for
-(`isOwed`, in `musicxml.js` and `strictPlaythrough.js`) is taken as soon as it
-is likely, and any other is a wrong note only once it is sure.
+(`public/js/micInput.js`) judges them by what the score is waiting for (`due`,
+in `musicxml.js` and `strictPlaythrough.js`): a key owed now is taken as soon as
+it is likely, and any other, a chord further on or a wrong note, only once it is
+sure. In free play and training a chord further on heard whole takes the score
+there, past the key the microphone missed (`heardAhead` in `musicxml.js`).
 
 Takes are short and made on purpose; what the network is to be trained on next
 is hours of ordinary playing. A device ticked for it on the capture page

@@ -6,8 +6,7 @@
 // when it is ready, then sends back the keys as the listener hears them
 // (jitMpe.js) — and what each block cost, for the takes that measure it.
 
-import { parseSafetensors, createListener } from './jitMpe.js'
-import { simdKernels } from './jitKernels.js'
+import { NETWORK, parseSafetensors, createListener } from './jitMpe.js'
 
 const MODEL = new URL('../models/jit-mpe/', import.meta.url)
 const fetched = async (name) => {
@@ -17,21 +16,18 @@ const fetched = async (name) => {
 }
 
 let listener = null
-let rows = 0
 
 async function load(sampleRate) {
   const [weights, calibration] = await Promise.all([
-    fetched('piano-1.safetensors').then((response) => response.arrayBuffer()),
-    fetched('piano-1.calibration.json').then((response) => response.json()),
+    fetched(`${NETWORK}.safetensors`).then((response) => response.arrayBuffer()),
+    fetched(`${NETWORK}.calibration.json`).then((response) => response.json()),
   ])
   listener = createListener({
     sampleRate,
     tensors: parseSafetensors(weights),
     calibration,
-    kernels: simdKernels,
     onNote: (strike) => postMessage({ strike }),
     onRelease: (release) => postMessage({ release }),
-    onRow: () => rows++,
   })
 }
 
@@ -43,8 +39,7 @@ onmessage = ({ data }) => {
     )
     return
   }
-  const before = rows
   const started = performance.now()
-  listener.push(data)
-  postMessage({ cost: performance.now() - started, rows: rows - before })
+  const rows = listener.push(data)
+  postMessage({ cost: performance.now() - started, rows })
 }

@@ -43,8 +43,7 @@ import { isNoteOn, noteName } from '../public/js/midi.js'
 import { SUPABASE_URL } from '../public/js/supabaseConfig.js'
 import { decodeCaptureWav, soundStart, BUCKET, SESSIONS } from '../public/js/captureWav.js'
 import { keysHeard, pianoHeard } from '../public/js/keysHeard.js'
-import { createListener, parseSafetensors, ROW_MS } from '../public/js/jitMpe.js'
-import { scalarKernels, simdKernels } from '../public/js/jitKernels.js'
+import { createListener, parseSafetensors, NETWORK, ROW_MS } from '../public/js/jitMpe.js'
 import { createKeyboard } from '../public/js/micInput.js'
 import { api, die, query, quote } from './lib/supabase.mjs'
 
@@ -164,9 +163,8 @@ function listenTo(samples, sampleRate, offset, played) {
   ]
   createListener({
     sampleRate,
-    tensors: parseSafetensors(readBuffer(join(NETWORK_DIR, 'piano-1.safetensors'))),
-    calibration: JSON.parse(readFileSync(join(NETWORK_DIR, 'piano-1.calibration.json'), 'utf8')),
-    kernels: simdKernels ?? scalarKernels,
+    tensors: parseSafetensors(readBuffer(join(NETWORK_DIR, `${NETWORK}.safetensors`))),
+    calibration: JSON.parse(readFileSync(join(NETWORK_DIR, `${NETWORK}.calibration.json`), 'utf8')),
     onNote(strike) {
       now = strike.knownAtMs + offset
       for (const keyboard of keyboards) keyboard.strike(strike)
