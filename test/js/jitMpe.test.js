@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { parseSafetensors, createListener, biasTable, NOTES, DELAYS, HEAD, ROW_MS } from '../../public/dev/jitMpe.js'
-import { scalarKernels, simdKernels } from '../../public/dev/jitKernels.js'
+import { parseSafetensors, createListener, biasTable, NOTES, DELAYS, NETWORK, ROW_MS } from '../../public/js/jitMpe.js'
 import expected from './jit-mpe-logits.json'
 
 // The port is held to the original network's own answers (support/jit-mpe-fixture.py
@@ -22,14 +21,14 @@ function signal({ sampleRate, seconds, notes }) {
   return samples
 }
 
-const file = readFileSync('public/dev/jit-mpe/S-s1.safetensors')
+const file = readFileSync(`public/models/jit-mpe/${NETWORK}.safetensors`)
 const tensors = parseSafetensors(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
-const calibration = JSON.parse(readFileSync('public/dev/jit-mpe/S-s1.calibration.json', 'utf8'))
+const calibration = JSON.parse(readFileSync(`public/models/jit-mpe/${NETWORK}.calibration.json`, 'utf8'))
 
-function listen(samples, kernels, blockSize = 1024) {
+function listen(samples, blockSize = 1024) {
   const rows = [], notes = []
   const listener = createListener({
-    sampleRate: expected.sampleRate, tensors, calibration, kernels,
+    sampleRate: expected.sampleRate, tensors, calibration,
     onNote: (note) => notes.push(note),
     onRow: ({ presence, onset, silent }) => rows.push({ presence: Float32Array.from(presence), onset: Float32Array.from(onset), silent }),
   })
@@ -39,18 +38,15 @@ function listen(samples, kernels, blockSize = 1024) {
 
 const samples = signal(expected)
 
-it('reads the released weights', () => {
+it('reads the weights', () => {
   expect(tensors['gru.weight_ih_l0'].data).toHaveLength(3 * 64 * 64)
   expect(tensors['encoder.layers.0.weight'].data).toHaveLength(24 * 2 * 3 * 7)
   expect(biasTable(calibration)).toHaveLength(NOTES * DELAYS.length)
 })
 
-describe.each([
-  ['JavaScript', scalarKernels],
-  ['WebAssembly SIMD', simdKernels],
-])('JIT-MPE on %s kernels', (name, kernels) => {
+describe('the network, ported', () => {
   it('answers what the original network answers, row for row', () => {
-    const heard = listen(samples, kernels), bias = biasTable(calibration)
+    const heard = listen(samples), bias = biasTable(calibration)
     expected.rows.forEach((row, i) => {
       const { presence, onset, silent } = heard.rows[row]
       expect(silent).toBe(expected.silent[i])
@@ -65,17 +61,28 @@ describe.each([
   })
 
   it('announces each key when it is struck, the one struck again included, whatever the size of the blocks it is fed', () => {
-    const heard = listen(samples, kernels)
-    // The original's answers, read by a listener written apart from the port's.
-    expect(heard.notes).toEqual(expected.starts.map(([midi, heardAt, knownAt]) => ({ midi, heardAtMs: heardAt * ROW_MS, knownAtMs: knownAt * ROW_MS })))
-    // Every key played is in there, and the one struck again while it rang is known a row later than the others.
-    expected.notes.forEach(([midi, start], i) => {
-      const found = heard.notes.filter((note) => note.midi === midi && Math.abs(note.heardAtMs - start * 1000) <= 3 * ROW_MS)
-      expect(found, `key ${midi} at ${start} s`).toHaveLength(1)
-      const again = expected.notes.findIndex(([other]) => other === midi) < i
-      expect(found[0].knownAtMs - found[0].heardAtMs).toBe((DELAYS[HEAD] + (again ? 1 : 0)) * ROW_MS)
-    })
-    expect(heard.notes).toHaveLength(expected.notes.length)
-    expect(listen(samples, kernels, 333).notes).toEqual(heard.notes)
+    const heard = listen(samples)
+    for (const rule of ['sure', 'likely']) {
+      const strikes = heard.notes.filter(({ sure }) => sure === (rule === 'sure'))
+      // The original's answers, read by a listener written apart from the port's.
+      expect(strikes, rule).toEqual(expected.starts[rule].map(([midi, heardAt, knownAt]) => (
+        { midi, sure: rule === 'sure', heardAtMs: heardAt * ROW_MS, knownAtMs: knownAt * ROW_MS })))
+      // Every key played is in there, and nothing else.
+      for (const [midi, start] of expected.notes) {
+        const found = strikes.filter((note) => note.midi === midi && Math.abs(note.heardAtMs - start * 1000) <= 3 * ROW_MS)
+        expect(found, `${rule}: key ${midi} at ${start} s`).toHaveLength(1)
+      }
+      expect(strikes, rule).toHaveLength(expected.notes.length)
+    }
+    expect(listen(samples, 333).notes).toEqual(heard.notes)
+  })
+
+  it('lets a key go once it no longer sounds', () => {
+    const released = []
+    const listener = createListener({ sampleRate: expected.sampleRate, tensors, calibration, onRelease: ({ midi }) => released.push(midi) })
+    listener.push(samples)
+    released.length = 0 // the keys of the silence it opens on
+    listener.push(new Float32Array(expected.sampleRate / 2))
+    expect(released.toSorted()).toEqual([60, 64, 67, 72])
   })
 })

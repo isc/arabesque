@@ -1,14 +1,16 @@
-// JIT-MPE in plain JavaScript: which of the 88 keys are sounding, 50 times a
-// second, from the microphone's samples as they arrive.
+// What mic mode hears with: which of the 88 keys are sounding, 50 times a
+// second, from the microphone's samples as they arrive, and from that the
+// keys struck. JIT-MPE in plain JavaScript.
 //
-// The network and its weights are Yoshiyuki Kobayashi's (github.com/Frieve-A/
-// jit-mpe at 08bbd5a, MIT; "JIT-MPE: Just-in-Time Multi-Pitch Estimation under Output
+// The network is Yoshiyuki Kobayashi's (github.com/Frieve-A/jit-mpe at
+// 08bbd5a, MIT; "JIT-MPE: Just-in-Time Multi-Pitch Estimation under Output
 // Deadlines", arXiv 2610.33113): system S, 86k parameters, causal. This file
 // is a port of its inference (frontend.py, models.py, weights.py) with no
-// dependency, so that a page can try it where the app has to run — the web
-// view of an iPad. test/js/jitMpe.test.js holds it to the original's numbers.
-// Of its onset heads, which served the training, one is kept: it says when a
-// key is struck again while it still sounds, which presence cannot.
+// dependency, to run in the web view of an iPad; test/js/jitMpe.test.js holds
+// it to the original's numbers. The weights started from the released ones and
+// were trained further, for a piano heard by a tablet across a room
+// (public/models/jit-mpe/README.md). Of its onset heads one is kept: it says
+// when a key is struck, which a key sounding does not.
 //
 // A row is 20 ms of sound. For each row the network gives every key five
 // answers, each about a row a little further back (0, 20, 40, 80, 160 ms): the
@@ -16,8 +18,14 @@
 // when its answer, plus the bias the authors calibrated for its register, is
 // not negative.
 
+import { kernels } from './jitKernels.js'
+
+// The files of public/models/jit-mpe/ it reads: `${NETWORK}.safetensors`, the
+// weights, and `${NETWORK}.calibration.json`.
+export const NETWORK = 'piano-1'
+
 export const NOTES = 88
-export const LOWEST_MIDI = 21
+const LOWEST_MIDI = 21
 export const ROW_MS = 20
 export const DELAYS = [0, 1, 2, 4, 8] // rows back each presence head looks
 const HEADS = DELAYS.length
@@ -218,7 +226,7 @@ function innermostFirst(weights, inner) {
 // onset heads. Everything the two costly loops
 // touch lives in one array the kernels hand out (jitKernels.js), named here
 // by its place in it.
-function createModel(tensors, kernels) {
+function createModel(tensors) {
   const t = (name) => tensors[name].data
   let size = 0
   const fills = []
@@ -364,55 +372,106 @@ function createModel(tensors, kernels) {
 
 // --- listening ---------------------------------------------------------
 
-// Feed it the microphone's samples as they come, in blocks of any size:
-// onRow gets every row's answers, onNote each key the moment it starts
-// sounding. `kernels` is how the arithmetic is done (jitKernels.js).
-//
-// A key starts where head HEAD first finds it sounding after GAP rows of
-// not. Head 3 says so 80 ms after the row: the price of answers as sure as
-// the ones the takes were scored with.
-//
-// It also starts where the onset head peaks while the key is sounding: a key
-// struck again under the pedal, or before the network let go of it, never
-// stopped sounding. A peak shows one row late, the next being lower, so such
-// a start is known 100 ms after it; and one key does not start twice within
-// APART rows, whichever way it was heard.
-export const HEAD = 3
-const GAP = 2
-const APART = 5
+// The head the listener goes by. Head 3 answers about a row 80 ms back: the
+// price of answers sure enough.
+const HEAD = 3
 
-export function createListener({ sampleRate, tensors, calibration, kernels, onNote, onRow }) {
-  const frontend = createFrontend(sampleRate), model = createModel(tensors, kernels), bias = biasTable(calibration)
+// A key is announced where it starts to sound after `gap` rows of not, if
+// the onset head reached `attack` in the ATTACK_ROWS rows up to there: a note
+// dying away sinks under the threshold and comes back above it time and
+// again, and nobody struck it. It is announced again where the onset head
+// peaks at `again` or more, `rise` above the least it was since the key last
+// started: struck again under the pedal, a key never stopped sounding. Such a
+// peak shows one row late, the next being lower. `ease` is how much less, or
+// more, than the network's own threshold counts as sounding.
+//
+// Twice over, for the two questions there are: `sure`, that a key was struck
+// with nothing else to go by, and `likely`, that the key asked for was. What
+// a score is waiting for needs little proof, and what it is not needs a lot
+// before it is held against the player.
+const RULES = {
+  sure: { ease: -2, gap: 4, attack: 1, again: 2, rise: 3 },
+  likely: { ease: 1, gap: 2, attack: -3.5, again: -1.5, rise: 1 },
+}
+const ATTACK_ROWS = 6
+// One key is not struck twice within this many rows, whichever way it was heard.
+const APART = 5
+// Rows of not sounding after which a key is let go: a chord is held until its
+// last note is heard, through the dips of the others.
+const LET_GO = 10
+
+// One key by one rule: given each row's answers, the row in which the key was
+// struck when this row tells so, null otherwise.
+function createKeyTracker({ ease, gap, attack, again, rise }) {
+  let quiet = gap, wasOn = false, started = -Infinity
+  let before = -Infinity, twoBefore = -Infinity // the onset head's answers of the two rows before
+  let lowest = Infinity // the least it answered since the key last started
+  return {
+    get quiet() { return quiet },
+    row(rows, presence, onset, recentOnset) {
+      const on = presence + ease >= 0
+      let struck = null
+      // An answer is about a row further back: that row's end is when the key was heard.
+      if (on && quiet >= gap && recentOnset >= attack) struck = rows - DELAYS[HEAD]
+      else if ((on || wasOn) && before >= again && before >= twoBefore && before > onset && before - lowest >= rise) struck = rows - 1 - ONSET_DELAY
+      if (struck !== null && struck - started > APART) {
+        started = struck
+        lowest = Infinity
+      } else struck = null
+      lowest = Math.min(lowest, onset)
+      twoBefore = before
+      before = onset
+      quiet = on ? 0 : quiet + 1
+      wasOn = on
+      return struck
+    },
+  }
+}
+
+// Feed it the microphone's samples as they come, in blocks of any size: push
+// answers how many rows of sound a block completed.
+//
+// onNote gets each key struck, { midi, sure, heardAtMs, knownAtMs }: once as
+// likely, and once as sure if it comes to that, on the same row or a later
+// one; the caller tells the two are one strike by their heardAtMs, no more
+// than SAME_STRIKE_MS apart. onRelease gets each key that no longer sounds,
+// and onRow every row's answers.
+export const SAME_STRIKE_MS = APART * ROW_MS
+// The longest between a key struck and its being known of: a key struck again.
+export const KNOWN_LATE_BY_MS = (1 + ONSET_DELAY) * ROW_MS
+// Rows of digital silence after which there is nothing left to hear, nor a key
+// to let go: the page's own playing, a microphone muted.
+const SETTLED = 50
+
+export function createListener({ sampleRate, tensors, calibration, onNote, onRelease, onRow }) {
+  const frontend = createFrontend(sampleRate), model = createModel(tensors), bias = biasTable(calibration)
   const history = new Float32Array(frontend.historyLength), features = new Float32Array(WINDOWS.length * BANDS)
-  const sounding = new Uint8Array(NOTES), quiet = new Uint8Array(NOTES).fill(GAP)
-  // The onset head's answers of the two rows before, and the row each key last started in.
-  const before = new Float64Array(NOTES), twoBefore = new Float64Array(NOTES), started = new Int32Array(NOTES).fill(-1e9)
-  let pending = 0, rows = 0
+  const keys = Array.from({ length: NOTES }, () => ({ likely: createKeyTracker(RULES.likely), sure: createKeyTracker(RULES.sure) }))
+  const recent = Array.from({ length: ATTACK_ROWS }, () => new Float32Array(NOTES).fill(-Infinity)) // the onset head's last rows
+  let pending = 0, rows = 0, silentRows = 0
 
   function row() {
     const silent = frontend.isSilent(history)
+    silentRows = silent ? silentRows + 1 : 0
+    if (silentRows > SETTLED) return rows++
     const { presence, onset } = model.step(frontend.features(history, features))
+    recent[rows % ATTACK_ROWS].set(onset)
     rows++
-    for (let p = 0; p < NOTES; p++) {
-      const on = !silent && presence[p * HEADS + HEAD] + bias[p * HEADS + HEAD] >= 0
-      const struckAgain = rows > 2 && before[p] >= 0 && before[p] >= twoBefore[p] && before[p] > onset[p] && (on || sounding[p])
-      // Each answer is about a row further back: that row's end is when the key was heard.
-      const heard = on && quiet[p] >= GAP ? rows - DELAYS[HEAD] : struckAgain ? rows - 1 - ONSET_DELAY : null
-      if (heard !== null && heard - started[p] > APART) {
-        started[p] = heard
-        onNote?.({ midi: LOWEST_MIDI + p, heardAtMs: heard * ROW_MS, knownAtMs: rows * ROW_MS })
-      }
-      twoBefore[p] = before[p]
-      before[p] = onset[p]
-      quiet[p] = on ? 0 : Math.min(GAP, quiet[p] + 1)
-      sounding[p] = on ? 1 : 0
-    }
-    onRow?.({ rows, silent, presence, onset, sounding })
+    keys.forEach(({ likely, sure }, p) => {
+      const midi = LOWEST_MIDI + p, at = p * HEADS + HEAD
+      const sounding = silent ? -Infinity : presence[at] + bias[at]
+      const attack = recent.reduce((most, each) => Math.max(most, each[p]), -Infinity)
+      const announce = (struck, isSure) => struck !== null && onNote?.({ midi, sure: isSure, heardAtMs: struck * ROW_MS, knownAtMs: rows * ROW_MS })
+      announce(sure.row(rows, sounding, onset[p], attack), true)
+      announce(likely.row(rows, sounding, onset[p], attack), false)
+      if (likely.quiet === LET_GO) onRelease?.({ midi })
+    })
+    onRow?.({ silent, presence, onset })
   }
 
   return {
-    hop: frontend.hop,
     push(samples) {
+      const before = rows
       let at = 0
       while (at < samples.length) {
         const take = Math.min(frontend.hop - pending, samples.length - at)
@@ -422,6 +481,20 @@ export function createListener({ sampleRate, tensors, calibration, kernels, onNo
         at += take
         if (pending === frontend.hop) { pending = 0; row() }
       }
+      return rows - before
     },
   }
+}
+
+// What a row of sound costs this device, in ms, on a listener of its own and
+// with the engine warmed up. Timed as a whole: Safari's clock only counts
+// whole milliseconds.
+export function rowCost(options) {
+  const listener = createListener(options)
+  const hiss = Float32Array.from({ length: Math.round((options.sampleRate * ROW_MS) / 1000) }, (_, n) => 0.01 * Math.sin(n * 12.9898))
+  const run = (count) => { for (let i = 0; i < count; i++) listener.push(hiss) }
+  run(20)
+  const started = performance.now()
+  run(20)
+  return (performance.now() - started) / 20
 }

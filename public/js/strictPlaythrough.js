@@ -111,6 +111,7 @@ export function initStrictPlaythrough() {
     repaintMarks,
     handleNoteOn,
     handleNoteOff,
+    due,
     setActiveHands,
     get isPlaying() { return isRunning },
   }
@@ -192,6 +193,9 @@ function start({
   // and starts `from` where it does in its first bar, in whole notes.
   owes = () => true,
   from = 0,
+  // How late a key may be known of (handleNoteOn's lateBy): that much longer
+  // before a note is given up on.
+  knownLateBy = 0,
 }) {
   if (isRunning || !osmdInstance || !allNotes?.length) {
     // Nothing to run: over before it began, and said so the way any aborted
@@ -376,14 +380,14 @@ function start({
     // is an ornament never begun.
     timeouts.push(setTimeout(() => {
       if (event.status === EVENT_STATUS.PENDING && event.cursor === 0) missEvent(event)
-    }, event.timeMs + offTempoWindow))
+    }, event.timeMs + offTempoWindow + knownLateBy))
 
     // An ornament begun and left unfinished by the end of the note it
     // decorates: the realization the score writes was not played.
     if (event.openUntilMs > event.timeMs + offTempoWindow) {
       timeouts.push(setTimeout(() => {
         if (event.status === EVENT_STATUS.PENDING) missEvent(event)
-      }, event.openUntilMs))
+      }, event.openUntilMs + knownLateBy))
     }
   }
 
@@ -393,7 +397,7 @@ function start({
     (latest, event) => Math.max(latest, event.openUntilMs),
     countInMs + offTempoWindow,
   )
-  timeouts.push(setTimeout(() => finish(false), lastCloseMs + TAIL_PADDING_MS))
+  timeouts.push(setTimeout(() => finish(false), lastCloseMs + knownLateBy + TAIL_PADDING_MS))
 }
 
 // The verdict a note ends on: painted on the score in place of the highlight
@@ -464,13 +468,23 @@ const verdictOn = (event, verdict, now = null) => ({
   offsetMs: now === null ? null : Math.round(now - event.timeMs),
 })
 
+// When the run is waiting for this key, for mic mode to tell what it hears by
+// (micInput.js): 'now', or null when it is not. `lateBy` as in handleNoteOn.
+function due(midiNumber, lateBy = 0) {
+  if (!isRunning) return null
+  const now = performance.now() - startedAtPerf - lateBy
+  return findMatchingEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs) ? 'now' : null
+}
+
 // Note ON: says what the run made of the key (verdictOn), or null when it let
 // it through or is not running — a grace note, a key past the run's end, more
-// of an ornament that has answered for itself already.
-function handleNoteOn(midiNumber) {
+// of an ornament that has answered for itself already. `lateBy` is how long
+// ago the key was struck: through the microphone it is known some 80 ms after,
+// more than half of what the run allows it.
+function handleNoteOn(midiNumber, lateBy = 0) {
   if (!isRunning) return null
   keysDown.add(midiNumber)
-  const now = performance.now() - startedAtPerf
+  const now = performance.now() - startedAtPerf - lateBy
   const match = findMatchingEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs)
   if (!match) {
     // A grace note leaning on the beat: not a hit, not a fault.
