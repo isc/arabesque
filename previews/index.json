@@ -1,5 +1,10 @@
 [
   {
+    "number": 612,
+    "title": "Fix latent bugs in listening, strict mode and practice tracking, and drop dead code",
+    "slug": "dead-code-and-bugs"
+  },
+  {
     "number": 611,
     "title": "Mic mode hears chords and both hands",
     "slug": "claude-mic-chords"
