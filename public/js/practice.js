@@ -199,8 +199,10 @@ export function practiceApp() {
     // for the one day anybody clicks.
     async openDay(day) {
       this.selected = day
-      if (!dayEntries.has(day.key)) dayEntries.set(day.key, await practiceTracker.getDailyLog(day.date))
-      this.selectedEntries = dayEntries.get(day.key)
+      const read = dayEntries
+      if (!read.has(day.key)) read.set(day.key, await practiceTracker.getDailyLog(day.date))
+      // Unless another day was opened while this one was read.
+      if (this.selected?.key === day.key) this.selectedEntries = read.get(day.key)
     },
 
     closeDay() {

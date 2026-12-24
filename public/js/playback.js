@@ -39,6 +39,9 @@ let scheduleMeasureOffsetsMs = []
 // The bar the piece is held at, and where ▶ picks it up. Only meaningful while
 // paused; stop() puts it back to the top.
 let heldAtMeasure = 0
+// Counts each play() and stop(), for a play() waiting on the samples to tell
+// whether another has come since.
+let asks = 0
 // The cursor's run: its timeouts, and its steps being followed to the screen
 // (cursorLag.js). One at a time, as there is one cursor.
 let cursorTimeouts = []
@@ -161,13 +164,20 @@ function ensurePianoLoaded() {
   // off this file, so a static import made every score wait on a bundle that is
   // only needed once someone presses ▶ Écouter — and only when no MIDI output is
   // connected to play through instead.
+  //
+  // Forgotten once it has failed, so that the next ▶ fetches the samples again.
+  // Tone is who says so: the sampler's own load() only ever answers when every
+  // sample is in, and offline left ▶ Écouter dead for as long as the page lived.
   pianoLoading ??= (async () => {
-    const { Piano } = await import('@tonejs/piano')
+    const [{ Piano }, { loaded: samplesFetched }] = await Promise.all([import('@tonejs/piano'), import('tone')])
     const loaded = new Piano({ velocities: 1 })
     loaded.toDestination()
-    await loaded.load()
+    await Promise.all([loaded.load(), samplesFetched()])
     piano = loaded
-  })()
+  })().catch((error) => {
+    pianoLoading = null
+    throw error
+  })
   return pianoLoading
 }
 
@@ -455,6 +465,8 @@ function setTransport(next, measure = heldAtMeasure) {
 }
 
 function stop() {
+  asks++
+  if (transport === STOPPED) return
   clearSchedule()
   setTransport(STOPPED, 0)
   hideCursor()
@@ -477,7 +489,11 @@ function pause() {
 // this is only ever the ▶ side, so a second ▶ while it plays changes nothing.
 async function play(allNotes, osmdInstance) {
   if (transport === PLAYING) return
+  const ask = ++asks
   await ensurePianoLoaded()
+  // The samples can take seconds to come: ▶ again meanwhile, another mode, or a
+  // strict run.
+  if (ask !== asks) return
   startPlayback(allNotes, osmdInstance, heldAtMeasure)
 }
 

@@ -52,7 +52,6 @@ let pendingEvents = []
 let graceNotes = []
 let stats = null
 let onCompleteCb = null
-let onProgressCb = null
 let onCountInCb = null
 let onMissedCb = null
 let activeHands = { right: true, left: true }
@@ -112,7 +111,6 @@ export function initStrictPlaythrough() {
     handleNoteOn,
     handleNoteOff,
     setActiveHands,
-    get isPlaying() { return isRunning },
   }
 }
 
@@ -180,7 +178,6 @@ function start({
   // (scheduleCursorAdvances).
   staysPut,
   onComplete,
-  onProgress,
   onCountIn,
   // A note the run asked for and was not given, as handleNoteOn says a key:
   // for the note log (noteLog.js).
@@ -210,7 +207,6 @@ function start({
   keysDown = new Set()
   activeOsmd = osmdInstance
   onCompleteCb = onComplete
-  onProgressCb = onProgress
   onCountInCb = onCountIn
   onMissedCb = onMissed
   onAttemptStartedCb = onAttemptStarted
@@ -448,7 +444,6 @@ function missEvent(event) {
   stats.missed++
   addFault('missed', event)
   markNote(event, CLS_MISSED)
-  onProgressCb?.({ ...stats })
   onMissedCb?.(verdictOn(event, 'missed', performance.now() - startedAtPerf))
 }
 
@@ -486,7 +481,6 @@ function handleNoteOn(midiNumber) {
     const owed = nearestOwedEvent(pendingEvents, midiNumber, now, currentOffTempoWindowMs)
     if (owed) fumble(owed)
     else faults.push({ kind: 'wrong', bar: run?.sourceMeasureIndex ?? null })
-    onProgressCb?.({ ...stats })
     return owed ? verdictOn(owed, 'wrong', now) : { noteData: null, measureIndex: run?.playbackIndex ?? -1, verdict: 'wrong' }
   }
   const { event, delta } = match
@@ -505,7 +499,6 @@ function handleNoteOn(midiNumber) {
     addFault(early ? 'early' : 'late', event)
   }
   markNote(event, event.fumbled ? CLS_MISSED : hit ? CLS_PLAYED : CLS_OFFTEMPO)
-  onProgressCb?.({ ...stats })
   return verdictOn(event, classification, now)
 }
 

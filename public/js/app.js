@@ -17,7 +17,7 @@ import { initStrictPlaythrough } from './strictPlaythrough.js'
 import { initKeyboardHint, C8 } from './keyboardHint.js'
 import { createTempoPlan, createTempoTrainer, createRunLoop, isCleanRun, TARGET, STREAK, RANDOM_RATIOS } from './tempoTrainer.js'
 import { attemptVerdict } from './attemptVerdict.js'
-import { BPM_DEFAULT } from './bpmStepper.js'
+import { BPM_DEFAULT, BPM_MAX, BPM_MIN } from './bpmStepper.js'
 import { bpmField } from './bpmField.js'
 import { resultModal } from './resultModal.js'
 import { headerMenu } from './headerMenu.js'
@@ -31,6 +31,7 @@ import { toggleBarExcerpt } from './scoreExcerpt.js'
 import { playthroughCharts, withRunLines, hotMeasures } from './playthroughHistory.js'
 import { goalLines, goalNews, goalsHint, memoryProgress, pieceFigures, pieceGoals, statusProgress } from './pieceGoals.js'
 import { firstPassIndexOf, runSize } from './noteExtraction.js'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js'
 
 // What the strict and training bands say once a passage's first bar is picked
 // and its last is awaited: to click that bar, while a click would reach the
@@ -117,27 +118,29 @@ export function midiApp() {
   // end the same session underneath it (see setMode): closing a session twice
   // credits its practice time twice.
   let strictRunRecorded = Promise.resolve()
+  // What closes a session waits for the last that did, whoever asks: two
+  // closing the same one at once — a tab tapped, or the page left, while a
+  // finished piece is being filed — counted its practice twice. Caught, since a
+  // chain left rejected skips every link after it.
+  let sessionRolled = Promise.resolve()
+  function afterLastRoll(step) {
+    sessionRolled = sessionRolled.then(step).catch((error) => recordError(error, 'Session could not be filed'))
+    return sessionRolled
+  }
   // Files the session under way and opens the next one under `mode`: at the
   // end of a playthrough, whose session carries only that one, and at a change
-  // of mode, whose practice is filed under the mode it was practised in. One
-  // after the other, whoever asks: two closing the same session at once — a
-  // tab tapped while a finished piece is being filed — counted its practice
-  // twice. Caught, since a chain left rejected skips every link after it.
+  // of mode, whose practice is filed under the mode it was practised in.
   //
   // What was filed is worth pushing at once: runSync only takes sessions that
   // have ended, so a playthrough finished here would otherwise sit on this
   // device until the data page is opened. `sync: false` leaves it to a caller
   // that syncs later (the tempo trainer, at the end of its loop). The notes
   // played in the session go with it, written before it is closed.
-  let sessionRolled = Promise.resolve()
   function rollSession(mode, { sync = true } = {}) {
-    sessionRolled = sessionRolled
-      .then(async () => {
-        await noteLog.flush()
-        if ((await practiceTracker.toggleMode(mode)) && sync) triggerSync('session ended')
-      })
-      .catch((error) => recordError(error, 'Session could not be filed'))
-    return sessionRolled
+    return afterLastRoll(async () => {
+      await noteLog.flush()
+      if ((await practiceTracker.toggleMode(mode)) && sync) triggerSync('session ended')
+    })
   }
 
   // Opens the first session on a score just loaded, with its title and
@@ -150,7 +153,8 @@ export function midiApp() {
   // Both tempi — the one strict runs are played at and the one the piece is
   // listened to at — are the player's choice for that score, and are kept per
   // score so it survives a reload. An empty or half-typed field is not a
-  // choice, so it is not remembered.
+  // choice, so it is not remembered — nor is what the field does not accept,
+  // the 11 and the 1 a 110 goes through as it is erased.
   //
   // Wrapped, like every other localStorage call here: a browser in private mode
   // throws on setItem, and a forgotten tempo is not worth losing the page over.
@@ -158,7 +162,7 @@ export function midiApp() {
   const bpmKey = (name, scoreUrl) => scopedKey(`arabesque:${name}:${scoreUrl}`)
 
   function rememberBpm(name, scoreUrl, bpm) {
-    if (!scoreUrl || !Number.isFinite(bpm) || bpm <= 0) return
+    if (!scoreUrl || !(bpm >= BPM_MIN && bpm <= BPM_MAX)) return
     try {
       localStorage.setItem(bpmKey(name, scoreUrl), String(bpm))
     } catch { /* storage unavailable */ }
@@ -445,13 +449,15 @@ export function midiApp() {
       this.followPageLifecycle()
     },
 
-    // A narrower window lays the score out again, once it has stopped moving.
+    // A narrower window lays the score out again, once it has stopped moving and
+    // nothing holds the layout any more (holdsLayout).
     relayoutOnResize() {
       let relayoutTimer = null
       window.addEventListener('resize', () => {
         clearTimeout(relayoutTimer)
         relayoutTimer = setTimeout(() => this.handleViewportResize(), RESIZE_RELAYOUT_DEBOUNCE_MS)
       })
+      this.$watch('holdsLayout', (held) => { if (!held) this.handleViewportResize() })
     },
 
     // The notes the keyboard sends, to whichever engine the mode gives them.
@@ -527,7 +533,7 @@ export function midiApp() {
           await this.refreshReinforcementSuggestions()
         },
         onTrainingComplete: async () => {
-          this.showTrainingDone(this.trainingPassage, musicxml.getTrainingState().targetRepeatCount)
+          this.showTrainingDone(this.trainingPassage, REINFORCEMENT_CLEAN_PASSES)
           await rollSession(this.currentMode)
         },
         onMeasureStarted: (sourceMeasureIndex, startsPlaythrough, options) => {
@@ -618,11 +624,14 @@ export function midiApp() {
     // Once the score is up: the session's close as the page goes, the wake
     // lock as it comes back, and the sync.
     followPageLifecycle() {
-      // endSession() is the clean close, but its IndexedDB writes need the page
-      // to stay alive long enough to commit — leaving mid-piece regularly
-      // stranded a session. pagehide additionally drops a synchronous snapshot
-      // that the next page load turns into a proper close.
-      window.addEventListener('beforeunload', () => practiceTracker.endSession())
+      // This is the clean close, but its IndexedDB writes need the page to stay
+      // alive long enough to commit — leaving mid-piece regularly stranded a
+      // session. pagehide additionally drops a synchronous snapshot that the
+      // next page load turns into a proper close. The next session is opened
+      // with it: a page left can stay after all, the navigation called off, or
+      // come back out of the back/forward cache, and what was played there with
+      // no session to file it in was lost.
+      window.addEventListener('beforeunload', () => afterLastRoll(() => practiceTracker.toggleMode(this.currentMode)))
       window.addEventListener('pagehide', () => practiceTracker.stashPendingSession())
       // The notes played since the last segment was written.
       onBackground(() => noteLog.leave())
@@ -943,12 +952,15 @@ export function midiApp() {
         musicxml.getAllNotes().flatMap((m) => m.notes.map((n) => n.midiNumber)),
       )
       this.lastRelayoutWidth = document.getElementById('score').clientWidth
-      // The tempo the piece is written at is where both fields start, until the
-      // player has said otherwise for this score.
-      const written = Math.round(getBPM(this.osmdInstance))
-      this.strictBpm = savedBpm('strictBpm', this.scoreUrl, written)
-      this.playbackBpm = savedBpm('playbackBpm', this.scoreUrl, written)
+      this.strictBpm = this.keptBpm('strictBpm')
+      this.playbackBpm = this.keptBpm('playbackBpm')
       await this.requestWakeLock()
+    },
+
+    // The tempo the piece is written at is where both fields start, until the
+    // player has said otherwise for this score.
+    keptBpm(field) {
+      return savedBpm(field, this.scoreUrl, Math.round(getBPM(this.osmdInstance)))
     },
 
     // A screen wake lock is released as soon as the document is hidden — tab
@@ -1001,14 +1013,18 @@ export function midiApp() {
 
     // Puts the piece on the stand, from the top or from where ⏸ left it. Both
     // ▶ Écouter and the band's own ▶ come through here.
-    startListening() {
-      return playback.play(musicxml.getAllNotes(), musicxml.getOsmdInstance())
+    async startListening() {
+      try {
+        await playback.play(musicxml.getAllNotes(), musicxml.getOsmdInstance())
+      } catch (error) {
+        recordError(error, 'The piano samples could not be loaded')
+      }
     },
 
     // Puts the piece away. The one way the listening ends by hand, so ⏹, a mode
-    // change and the start of a strict run all say it the same way.
+    // change and the start of a strict run all say it the same way — the last
+    // two to a piece asked for whose samples are still coming, too.
     stopListening() {
-      if (!this.isListening) return
       playback.stop()
     },
 
@@ -1063,6 +1079,8 @@ export function midiApp() {
       // A drill sets the hands of its steps itself (onHandsChanged).
       else if (this.mode === 'reinforcement') this.startClickRuns()
       else {
+        // A field emptied, or at 0, names no tempo to click at.
+        if (!(this.strictBpm > 0)) this.strictBpm = this.keptBpm('strictBpm')
         strictPlaythrough.setActiveHands(this.activeHands)
         if (this.strictPassage.loop) this.startTempoTrainer()
         else this.startStrictRun(this.strictBpm).then((result) => this.finishSingleRun(result))
@@ -1368,7 +1386,7 @@ export function midiApp() {
     // that takes is the engine's number, not a literal in forty locale strings.
     trainingBandText() {
       const from = this.trainingPassage.start + 1
-      const times = musicxml.getTrainingState().targetRepeatCount
+      const times = REINFORCEMENT_CLEAN_PASSES
       // Which bar to click is only said while the click is training's:
       // listening takes it over (see barClickOwner).
       const clickIsTraining = this.barClickOwner === 'training'
@@ -1798,15 +1816,18 @@ export function midiApp() {
       window.scrollTo(0, scrollY)
     },
 
+    // strictPlaythrough caches a notehead element per event, and playback caches
+    // the score SVG plus the cursor's iterator position; a redraw would strand
+    // both on detached nodes. Leave the layout as it is until the run is over
+    // rather than break it mid-performance.
+    get holdsLayout() {
+      return this.isStrictPlaying || this.isListening
+    },
+
     // OSMD's own autoResize is off (see renderMusicXML): it re-rendered behind our
     // back and every played note went black.
     handleViewportResize() {
-      if (!this.osmdInstance) return
-      // strictPlaythrough caches a notehead element per event, and playback caches
-      // the score SVG plus the cursor's iterator position; a redraw would strand
-      // both on detached nodes. Leave the layout as it is until the run is over
-      // rather than break it mid-performance.
-      if (this.isStrictPlaying || this.isListening) return
+      if (!this.osmdInstance || this.holdsLayout) return
       // OSMD lays out against the container width alone, so a height-only change
       // would redraw to a pixel-identical score. Worth skipping: on mobile the URL
       // bar collapsing fires resize, and free mode scrolls the score as you play.

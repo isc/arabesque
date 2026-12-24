@@ -58,7 +58,7 @@ import { collapse } from '../public/js/utils.js'
 import { replaceOnce } from './replace-once.mjs'
 
 const ROOT = join(import.meta.dirname, '..')
-export const FRAGMENT_DIR = join(ROOT, 'changelog.d')
+const FRAGMENT_DIR = join(ROOT, 'changelog.d')
 const CHANGELOG_JS = join(ROOT, 'public', 'js', 'changelog.js')
 const CHANGELOG_MD = join(ROOT, 'CHANGELOG')
 

@@ -86,6 +86,28 @@ class LibraryTest < CapybaraTestBase
     assert_current_path %r{/score\.html\?url=.*Beethoven_Symphony_No\._5}
   end
 
+  # Back from that score, the library can come out of the back/forward cache as
+  # it was left, the search it won included: the first key played there, any
+  # key, opened the same score again. An answer with nothing in it leaves the
+  # page where it is, as that cache does.
+  def test_a_search_that_found_its_score_is_over_when_the_library_comes_back
+    assert_selector 'tbody tr', minimum: 1
+    opened = Queue.new
+    page.driver.browser.page.network.intercept(pattern: '*score.html*')
+    page.driver.browser.page.on(:request) do |request|
+      opened << request.url
+      request.respond(responseCode: 204)
+    end
+
+    play_notes(%w[G4 G4 G4 Eb4 F4])
+    wait_until('the score to be opened') { opened.size == 1 }
+    page.execute_script("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))")
+    play_note('C2')
+    sleep 0.3
+
+    assert_equal 1, opened.size, 'a key played after the search opened the score again'
+  end
+
   def test_charger_une_partition_link
     open_menu
     click_on 'Charger une partition'

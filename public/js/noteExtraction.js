@@ -53,47 +53,37 @@ const octaveOfMidi = (midiNumber) => Math.floor(midiNumber / 12) - 1
 // The next or previous letter's index in DIATONIC_NOTES (+6 is -1 mod 7).
 const adjacentDiatonicIndex = (index, direction) => (index + (direction > 0 ? 1 : 6)) % 7
 
+// What an accidental does to its letter, in semitones: a natural, nothing.
+const ALTERATIONS = {
+  [AccidentalEnum.SHARP]: 1,
+  [AccidentalEnum.FLAT]: -1,
+  [AccidentalEnum.DOUBLESHARP]: 2,
+  [AccidentalEnum.DOUBLEFLAT]: -2,
+}
+
 // Diatonic indices affected by flats/sharps in the circle of fifths
 // Flat order:  B(6), E(2), A(5), D(1), G(4), C(0), F(3)
 // Sharp order: F(3), C(0), G(4), D(1), A(5), E(2), B(6)
 const FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3]
 const SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6]
 
-// Calculate diatonic interval to adjacent note based on pitch.fundamentalNote
-// This follows the scale rather than using fixed semitone offsets
-// fifths: key signature (-3 = Eb major, 0 = C major, 2 = D major, etc.)
-function getDiatonicOffset(pitch, direction, fifths = 0) {
-  const fundamentalNote = pitch?.fundamentalNote
-  if (!pitch || fundamentalNote === undefined) return direction > 0 ? 2 : -2
+// What a key signature does to a letter, in semitones.
+// fifths: -3 = Eb major, 0 = C major, 2 = D major, etc.
+function keyAlteration(index, fifths) {
+  const affected = fifths < 0 ? FLAT_ORDER.slice(0, -fifths) : SHARP_ORDER.slice(0, fifths)
+  return affected.includes(index) ? Math.sign(fifths) : 0
+}
 
-  const currentHalfTone = pitch.halfTone
-  const octave = Math.floor(currentHalfTone / 12)
-
-  // Find current note's position in diatonic scale
-  const currentIndex = getDiatonicIndex(fundamentalNote)
-  if (currentIndex === -1) return direction > 0 ? 2 : -2 // fallback if not found
-
-  const adjacentIndex = adjacentDiatonicIndex(currentIndex, direction)
-
-  // Calculate halfTone for the adjacent diatonic note
-  let adjacentHalfTone = octave * 12 + DIATONIC_NOTES[adjacentIndex]
-
-  // Apply key signature accidental to the adjacent note
-  const affectedNotes = fifths < 0
-    ? FLAT_ORDER.slice(0, -fifths)
-    : SHARP_ORDER.slice(0, fifths)
-  if (affectedNotes.includes(adjacentIndex)) {
-    adjacentHalfTone += fifths < 0 ? -1 : 1
-  }
-
-  // Handle octave wrap (B→C goes up, C→B goes down)
-  if (direction > 0 && adjacentHalfTone <= currentHalfTone) {
-    adjacentHalfTone += 12
-  } else if (direction < 0 && adjacentHalfTone >= currentHalfTone) {
-    adjacentHalfTone -= 12
-  }
-
-  return adjacentHalfTone - currentHalfTone
+// The letter above or below a note's own (`index`), as an index in
+// DIATONIC_NOTES, and how far from the note its natural is, in semitones: by
+// letters, since the step from one to the next is a tone or a semitone.
+function neighbourLetter(pitch, index, direction) {
+  const letter = adjacentDiatonicIndex(index, direction)
+  // The octave the note's letter is in, whatever its accidental: a C flat sounds
+  // in the one below. Its neighbour's is another from B up to C and C down to B.
+  const octave = Math.round((pitch.halfTone - pitch.fundamentalNote) / 12)
+  const crossed = (letter - index) * direction < 0 ? direction : 0
+  return { letter, offset: (octave + crossed) * 12 + DIATONIC_NOTES[letter] - pitch.halfTone }
 }
 
 // The sign that goes with a letter. NONE and NATURAL get none: a ♮ says "not the
@@ -146,47 +136,36 @@ function hasExplicitAccidental(accidental) {
 }
 
 // The neighbour an ornament reaches for, as the measure so far has altered it:
-// the key's neighbour, unless an earlier note on the same staff wrote that
-// letter on the same line or space (same letter within a whole tone) -- an
-// accidental holds to the end of the measure. A note tied in from the previous
-// measure sets nothing: its accidental was written there.
-function neighbourInForce(mainMidi, pitch, direction, fifths, priorNotes) {
-  const keyMidi = mainMidi + getDiatonicOffset(pitch, direction, fifths)
-  const index = getDiatonicIndex(pitch?.fundamentalNote)
-  if (index === -1) return keyMidi
-  const letter = DIATONIC_NOTES[adjacentDiatonicIndex(index, direction)]
+// the key's neighbour (`keyMidi`), unless an earlier note on the same staff
+// wrote that letter on the same line or space (same letter within a whole tone)
+// -- an accidental holds to the end of the measure. A note tied in from the
+// previous measure sets nothing: its accidental was written there.
+function neighbourInForce(keyMidi, letter, priorNotes) {
   const carrier = priorNotes.findLast((n) =>
     !n.isTieContinuation &&
-    n.note?.pitch?.fundamentalNote === letter &&
+    n.note?.pitch?.fundamentalNote === DIATONIC_NOTES[letter] &&
     Math.abs(n.midiNumber - keyMidi) <= 2
   )
   return carrier?.midiNumber ?? keyMidi
 }
 
-// Calculate upper/lower MIDI notes for ornaments
-// When accidentals are explicitly marked, they modify the note chromatically:
-// - FLAT lowers the note (upper: +1, lower: -2)
-// - SHARP/NATURAL raises the note (upper: +2, lower: -1)
-// Without explicit accidentals, use diatonic intervals (follow the scale),
-// altered by any accidental earlier in the measure (neighbourInForce).
+// The notes above and below an ornament's own. An accidental on the sign is the
+// neighbour's: it says which F, whatever the key makes of it. With none, the
+// neighbour is the one the measure has in force.
 function getOrnamentAuxiliaryNotes(mainMidi, ornamentContainer, pitch, fifths, priorNotes) {
-  const { AccidentalAbove, AccidentalBelow } = ornamentContainer
-
-  let upperMidi, lowerMidi
-
-  if (hasExplicitAccidental(AccidentalAbove)) {
-    upperMidi = AccidentalAbove === AccidentalEnum.FLAT ? mainMidi + 1 : mainMidi + 2
-  } else {
-    upperMidi = neighbourInForce(mainMidi, pitch, 1, fifths, priorNotes)
+  const index = getDiatonicIndex(pitch?.fundamentalNote)
+  const neighbour = (accidental, direction) => {
+    if (index === -1) return mainMidi + 2 * direction // no letter to go by
+    const { letter, offset } = neighbourLetter(pitch, index, direction)
+    const natural = mainMidi + offset
+    return hasExplicitAccidental(accidental)
+      ? natural + (ALTERATIONS[accidental] ?? 0)
+      : neighbourInForce(natural + keyAlteration(letter, fifths), letter, priorNotes)
   }
-
-  if (hasExplicitAccidental(AccidentalBelow)) {
-    lowerMidi = AccidentalBelow === AccidentalEnum.FLAT ? mainMidi - 2 : mainMidi - 1
-  } else {
-    lowerMidi = neighbourInForce(mainMidi, pitch, -1, fifths, priorNotes)
+  return {
+    upperMidi: neighbour(ornamentContainer.AccidentalAbove, 1),
+    lowerMidi: neighbour(ornamentContainer.AccidentalBelow, -1),
   }
-
-  return { upperMidi, lowerMidi }
 }
 
 // Build the MIDI note sequence for an ornament

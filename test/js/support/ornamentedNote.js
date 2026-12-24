@@ -3,14 +3,13 @@
 // -- as note.Length.RealValue was, when delayed turns learned to hold their
 // principal -- is added in one place instead of drifting between test files.
 //
-// By default explicit accidentals keep getOrnamentAuxiliaryNotes off the
-// diatonic path (NATURAL: +2 above, -1 below), so no real pitch or key data is
-// needed. Pass `accidental: ACCIDENTAL.NONE` and a `pitch` to take that path.
+// By default a C5 with a natural on either side of the sign: D above, B below,
+// whatever the key. Pass `accidental: ACCIDENTAL.NONE` for the key's neighbours.
 
 import { soundFrom } from '../../../public/js/noteExtraction.js'
 
 // OSMD's AccidentalEnum, the values the extractor compares against.
-export const ACCIDENTAL = { NONE: 2, NATURAL: 3 }
+export const ACCIDENTAL = { SHARP: 0, FLAT: 1, NONE: 2, NATURAL: 3 }
 
 // OSMD's OrnamentEnum.
 export const ORNAMENT = {
@@ -23,11 +22,15 @@ export const ORNAMENT = {
   INVERTED_MORDENT: 6,
 }
 
+// A natural note's pitch as OSMD gives it: the letter's semitone offset from C,
+// and the half tones from the C an octave below MIDI's.
+const naturalPitch = (midiNumber) => ({ fundamentalNote: midiNumber % 12, halfTone: midiNumber - 12 })
+
 // `length` is the note's written value and `tiedInto` the values of the notes
 // a tie it starts runs on into, in whole notes as OSMD gives them.
 export function noteWithOrnament(
   ornamentType,
-  { tied = false, midiNumber = 72, noteheadIndex = 0, accidental = ACCIDENTAL.NATURAL, pitch, staffIndex = 0, length = 0.5, tiedInto = [] } = {},
+  { tied = false, midiNumber = 72, noteheadIndex = 0, accidental = ACCIDENTAL.NATURAL, pitch = naturalPitch(midiNumber), staffIndex = 0, length = 0.5, tiedInto = [] } = {},
 ) {
   const note = { pitch, Length: { RealValue: length } }
   if (tiedInto.length) note.NoteTie = { Notes: [note, ...tiedInto.map((value) => ({ Length: { RealValue: value } }))] }
