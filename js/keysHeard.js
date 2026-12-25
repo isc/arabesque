@@ -18,8 +18,8 @@
 // sounding other notes, which is harder than no piano — 2 to 38 %, and in
 // noise none. No take was made through headphones when this was written.
 
-import { isNoteOn, keyHz } from './midi.js?v=98a312f35605'
-import { soundStart } from './captureWav.js?v=98a312f35605'
+import { isNoteOn, keyHz } from './midi.js?v=02a0dd8e8db9'
+import { soundStart } from './captureWav.js?v=02a0dd8e8db9'
 
 // The keyboard's message is ahead of the sound, and the hammer's own noise
 // comes first: listening starts this long after the message.

@@ -15,13 +15,13 @@
 // the microphone does not hear the keys played: a hybrid in its player's
 // headphones (keysHeard.js).
 
-import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=98a312f35605'
-import { openMicrophone } from './microphone.js?v=98a312f35605'
-import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=98a312f35605'
-import { keysHeard, pianoHeard } from './keysHeard.js?v=98a312f35605'
-import { signedInOnThisDevice } from './supabaseConfig.js?v=98a312f35605'
-import { localDayKey } from './days.js?v=98a312f35605'
-import { onBackground } from './utils.js?v=98a312f35605'
+import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=02a0dd8e8db9'
+import { openMicrophone } from './microphone.js?v=02a0dd8e8db9'
+import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=02a0dd8e8db9'
+import { keysHeard, pianoHeard } from './keysHeard.js?v=02a0dd8e8db9'
+import { signedInOnThisDevice } from './supabaseConfig.js?v=02a0dd8e8db9'
+import { localDayKey } from './days.js?v=02a0dd8e8db9'
+import { onBackground } from './utils.js?v=02a0dd8e8db9'
 
 const CHUNK_SECONDS = 60
 export const DAILY_SECONDS = 15 * 60
@@ -118,7 +118,7 @@ export function chunkWav({ blocks, arrivals, midi, held, pedal }, about) {
 // supabase-js being loaded to ask.
 export async function playerFolder(folder = '') {
   if (!signedInOnThisDevice()) return null
-  const { supabase } = await import('./supabaseClient.js?v=98a312f35605')
+  const { supabase } = await import('./supabaseClient.js?v=02a0dd8e8db9')
   const session = supabase && (await supabase.auth.getSession()).data.session
   if (!session) return null
   return async (name, blob) => {

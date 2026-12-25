@@ -5,8 +5,8 @@
 // the page's: nothing the sheet carries — notes played, the cursor, click
 // areas, the hands left out — belongs on an extract, and everything that walks
 // the page's sheet looks in #score only.
-import { loadSheet } from './musicxml.js?v=98a312f35605'
-import { placeChordFingerings } from './chordFingerings.js?v=98a312f35605'
+import { loadSheet } from './musicxml.js?v=02a0dd8e8db9'
+import { placeChordFingerings } from './chordFingerings.js?v=02a0dd8e8db9'
 
 // Fit for a window at most 700px wide, two or three bars to a line.
 const EXCERPT_ZOOM = 0.6

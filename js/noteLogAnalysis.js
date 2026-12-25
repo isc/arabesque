@@ -31,10 +31,10 @@
 //
 // Positions are compared exactly: whoever builds the model rounds them with
 // roundPosition, so that both hands on a beat share one.
-import { createSteadiness, isHole, outOfPace, writtenBetween } from './steadiness.js?v=98a312f35605'
-import { TWO_HANDS, handsKey } from './hands.js?v=98a312f35605'
-import { median } from './practiceTime.js?v=98a312f35605'
-import { CLASSIFICATION } from './strictMatching.js?v=98a312f35605'
+import { createSteadiness, isHole, outOfPace, writtenBetween } from './steadiness.js?v=02a0dd8e8db9'
+import { TWO_HANDS, handsKey } from './hands.js?v=02a0dd8e8db9'
+import { median } from './practiceTime.js?v=02a0dd8e8db9'
+import { CLASSIFICATION } from './strictMatching.js?v=02a0dd8e8db9'
 
 // How finely positions are told apart, in whole notes: far below any note,
 // far above the error of summing durations.
@@ -105,7 +105,7 @@ export function strictVerdicts(events) {
 const RESTART = 0.25
 
 // The hands ticked, as an `h` event writes them (noteLog.js).
-export const handsOfBits = (bits) => handsKey({ right: Boolean(bits & 1), left: Boolean(bits & 2) })
+const handsOfBits = (bits) => handsKey({ right: Boolean(bits & 1), left: Boolean(bits & 2) })
 
 // The log cut into traversals, each judged: per traversal, its attacks in
 // score order — { bar (playback), sourceBar, position, at, ms, ratio, pace,

@@ -65,10 +65,10 @@
 // has them, for the analysis of their score (noteLogAnalysis.js): a score
 // keeps its last sessions' at hand (keepScoreNoteLogs), and nothing is kept
 // past RETENTION_DAYS, sent or not — all a player who never signs in has.
-import { recordError } from './errorLog.js?v=98a312f35605'
-import { scopedKey } from './profiles.js?v=98a312f35605'
-import { recentSessions } from './reinforcement.js?v=98a312f35605'
-import { STRICT_CODES } from './noteLogAnalysis.js?v=98a312f35605'
+import { recordError } from './errorLog.js?v=02a0dd8e8db9'
+import { scopedKey } from './profiles.js?v=02a0dd8e8db9'
+import { recentSessions } from './reinforcement.js?v=02a0dd8e8db9'
+import { STRICT_CODES } from './noteLogAnalysis.js?v=02a0dd8e8db9'
 
 export const SEGMENT_EVENTS = 500
 export const RETENTION_DAYS = 60
@@ -243,7 +243,7 @@ export function initNoteLog({ storage, sessionId }) {
       try {
         if (leftBehind) await storage.addNoteLog(leftBehind)
       } catch (error) {
-        if (error?.name !== 'ConstraintError') recordError(error, 'Stashed note log could not be saved')
+        recordError(error, 'Stashed note log could not be saved')
       }
       try {
         await storage.deleteNoteLogsBefore(Date.now() - RETENTION_DAYS * DAY_MS)
