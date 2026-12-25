@@ -10,8 +10,7 @@ function aPage(held = new Map()) {
   const storage = {
     saveNoteLog: async (segment) => held.set(segment.id, structuredClone(segment)),
     addNoteLog: async (segment) => {
-      if (held.has(segment.id)) throw Object.assign(new Error('held'), { name: 'ConstraintError' })
-      held.set(segment.id, segment)
+      if (!held.has(segment.id)) held.set(segment.id, segment)
     },
     deleteNoteLogsBefore: async () => {},
   }

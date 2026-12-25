@@ -398,12 +398,6 @@ export function initMusicXML() {
       composer: score.osmdInstance?.Sheet?.Composer?.text || null,
       totalMeasures: new Set(score.allNotes.map((m) => m.sourceMeasureIndex)).size,
     }),
-    getTrainingState: () => ({
-      trainingMode: training.on,
-      currentMeasureIndex: cursor.measureIndex,
-      repeatCount: training.banked,
-      targetRepeatCount,
-    }),
     scrollToMeasure,
     passageStaysPut,
     // The training cursor and repeat dots live in the SVG, so a redraw takes
@@ -731,7 +725,7 @@ function trainingPassage() {
 // measure is the passage of length one, so the behaviour training has always
 // had falls out of it rather than sitting beside it as a second case.
 // A traversal of a passage runs on while the measure next is still in it.
-export const staysInPassage = (next, last) => next <= last
+const staysInPassage = (next, last) => next <= last
 
 export function trainingStep({ next, first, last, bounded, banked, target, clean, measureCount }) {
   // Still inside the passage: the traversal carries on into the next measure

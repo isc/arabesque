@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-export const PROJECT_REF = 'mtihhulokbhhvkomlmmk'
+const PROJECT_REF = 'mtihhulokbhhvkomlmmk'
 const TOKEN_PATH = join(homedir(), '.supabase', 'access-token')
 
 export function die(message) {

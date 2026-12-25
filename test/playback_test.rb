@@ -79,4 +79,27 @@ class PlaybackTest < CapybaraTestBase
     assert_no_text 'En pause à la mesure 1'
     assert_text 'Écouter'
   end
+
+  # Nothing is laid out again while the piece is up, since the cursor and the
+  # schedule hold on to the drawing. A phone turned meanwhile kept the width it
+  # had for good: nothing asked again once the listening was over.
+  def test_a_window_narrowed_while_listening_is_laid_out_for_once_it_is_over
+    open_two_measures
+    listen_then_pause
+
+    page.current_window.resize_to(500, 900)
+    wait_until('the window to narrow') { page.evaluate_script('window.innerWidth') <= 500 }
+    # Past the resize handler's own wait, which leaves the score as it is.
+    sleep((Integer(js_constant('app.js', 'RESIZE_RELAYOUT_DEBOUNCE_MS')) + 150) / 1000.0)
+    assert_operator score_width, :>, 500
+
+    click_on 'Arrêter'
+    wait_until('the score to be laid out for the narrow window') { score_width <= 500 }
+  end
+
+  private
+
+  def score_width
+    page.evaluate_script("document.querySelector('#score svg').getBoundingClientRect().width")
+  end
 end

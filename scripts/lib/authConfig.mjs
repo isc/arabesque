@@ -29,7 +29,7 @@ export const REQUIRED = Object.values(GROUPS).flat()
 // written from the one subject and the one body in auth.md's "## Template".
 // Derived rather than listed twice: a type with a subject and no body is how
 // this broke, and this way it cannot be expressed.
-export const SIGN_IN_TYPES = ['magic_link', 'confirmation']
+const SIGN_IN_TYPES = ['magic_link', 'confirmation']
 export const SUBJECT_KEYS = SIGN_IN_TYPES.map((type) => `mailer_subjects_${type}`)
 export const TEMPLATE_KEYS = SIGN_IN_TYPES.map((type) => `mailer_templates_${type}_content`)
 export const NUMERIC = ['mailer_otp_length', 'mailer_otp_exp', 'rate_limit_email_sent']

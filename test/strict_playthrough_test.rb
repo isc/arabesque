@@ -856,6 +856,25 @@ class StrictPlaythroughTest < CapybaraTestBase
     wait_for_stored_tempo('/test-fixtures/two-measures.xml', '20', name: 'strictBpm')
   end
 
+  # ▶ on a field emptied to type another tempo, or holding a 0: a click at no
+  # tempo at all never came, the run threw as it ended and the band stayed on ⏸.
+  # Erased a digit at a time, as on a keyboard: the 11 and the 1 on the way are
+  # no tempo the player chose.
+  def test_a_run_with_no_tempo_in_the_field_goes_at_the_last_one_kept
+    open_two_measures
+    start_strict_mode(bpm: 110)
+    wait_for_stored_tempo('/test-fixtures/two-measures.xml', '110', name: 'strictBpm')
+
+    [[], ['0']].each do |typed|
+      find_field('strict-bpm').send_keys(:end, :backspace, :backspace, :backspace, *typed)
+      assert_field 'strict-bpm', with: typed.join
+      click_on 'Démarrer'
+      assert_text 'Pause'
+      click_on 'Pause'
+      assert_field 'strict-bpm', with: '110'
+    end
+  end
+
   private
 
   # Every click from here on, in `window.__clicks`: when, and the oscillator it

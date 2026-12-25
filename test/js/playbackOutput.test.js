@@ -9,7 +9,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 // built at most once however many times it is asked for while its samples are
 // still coming.
 
-const sampler = vi.hoisted(() => ({ keysDown: [], built: 0 }))
+// Tone's own promise for the samples on their way: it rejects when one cannot
+// be fetched, where the sampler's load() then never settles.
+vi.mock('tone', () => ({ loaded: () => sampler.downloads() }))
+
+const sampler = vi.hoisted(() => ({ keysDown: [], built: 0, downloads: async () => {} }))
 
 vi.mock('@tonejs/piano', () => ({
   Piano: class {
@@ -57,6 +61,7 @@ describe('playback output', () => {
   beforeEach(() => {
     sampler.keysDown = []
     sampler.built = 0
+    sampler.downloads = async () => {}
     vi.useFakeTimers()
     // isTestEnv() reads document.cookie; without the test-env marker playback
     // loads the (mocked) sampler, which is what the sampler case needs to see.
@@ -93,6 +98,41 @@ describe('playback output', () => {
     await Promise.all([pb.play(...score()), pb.play(...score())])
 
     expect(sampler.built).toBe(1)
+  })
+
+  // Both used to start the piece once the samples were in: every note struck
+  // twice, and a cursor going twice as fast that ⏹ could no longer stop.
+  it('plays the piece once when ▶ is pressed again while the samples come', async () => {
+    const pb = await load(null)
+
+    await Promise.all([pb.play(...score()), pb.play(...score())])
+    vi.advanceTimersByTime(1)
+
+    expect(sampler.keysDown).toHaveLength(1)
+  })
+
+  it('starts nothing once stopped while the samples come', async () => {
+    const pb = await load(null)
+
+    const played = pb.play(...score())
+    pb.stop()
+    await played
+    vi.advanceTimersByTime(1)
+
+    expect(pb.transport).toBe('stopped')
+    expect(sampler.keysDown).toEqual([])
+  })
+
+  it('fetches the samples again on the next ▶ when they could not be had', async () => {
+    const pb = await load(null)
+    sampler.downloads = async () => { throw new Error('offline') }
+    await expect(pb.play(...score())).rejects.toThrow('offline')
+
+    sampler.downloads = async () => {}
+    await pb.play(...score())
+    vi.advanceTimersByTime(1)
+
+    expect(sampler.keysDown).toHaveLength(1)
   })
 
   // Feedback b067270f: an arpeggio sign was played as a block chord. A quarter
