@@ -166,8 +166,9 @@ function showSessions() {
   const asked = Boolean(localStorage.getItem(SESSION_CAPTURE_KEY))
   $('sessions').checked = asked
   if (!asked) return show('sessionsState', '')
-  const { seconds, sentAt, error } = readLog()
-  const sent = `Aujourd’hui : ${Math.round(seconds / 60)} min envoyées sur ${DAILY_SECONDS / 60}`
+  const { seconds, unheardSeconds, sentAt, error } = readLog()
+  const unheard = unheardSeconds ? ` (dont ${Math.round(unheardSeconds / 60)} où le micro n’entendait pas le piano)` : ''
+  const sent = `Aujourd’hui : ${Math.round(seconds / 60)} min envoyées sur ${DAILY_SECONDS / 60}${unheard}`
   const last = sentAt ? `, la dernière à ${new Date(sentAt).toLocaleTimeString('fr', { hour: '2-digit', minute: '2-digit' })}` : ''
   const why = STOPPED[error] ? `arrêté : ${STOPPED[error]}` : `dernier envoi refusé : ${error}`
   show('sessionsState', sent + last + (error ? ` — ${why}` : ''))
@@ -177,7 +178,7 @@ function showSessions() {
 // log is the bucket's answer to a minute it refused.
 const STOPPED = {
   [STOPS.signedOut]: 'il faut être connecté (page Données)',
-  [STOPS.unheard]: 'le micro n’entendait pas le piano (casque ?), rien n’a été envoyé',
+  [STOPS.unheard]: 'le micro n’entendait pas le piano (casque ?)',
   [STOPS.silent]: 'le micro n’a rien donné',
 }
 

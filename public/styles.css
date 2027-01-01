@@ -224,6 +224,9 @@
    ========================================================================== */
 
 *, ::before, ::after { box-sizing: border-box; background-repeat: no-repeat; }
+/* `hidden` means it, whatever `display` a component gives the element: a chip
+   is an inline-flex, and the button that was to stay hidden showed. */
+[hidden] { display: none !important; }
 
 :root {
   -webkit-tap-highlight-color: transparent;

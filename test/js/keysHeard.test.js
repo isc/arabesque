@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { keysHeard, pianoHeard } from '../../public/js/keysHeard.js'
+import { keysHeard, keysHeardLate, pianoHeard } from '../../public/js/keysHeard.js'
 import { keyHz } from '../../public/js/midi.js'
 
 const RATE = 16000
@@ -59,6 +59,22 @@ describe('the keys a microphone hears', () => {
     const others = KEYS.map((key) => key + 6)
     const heard = keysHeard(take(KEYS, (seconds) => string(keyAt(others, seconds), seconds)))
     expect(heard.heard).toBeLessThanOrEqual(1)
+  })
+
+  it('hears a piano whose sound reaches the page late, which a take’s never did', async () => {
+    const late = take(KEYS, (seconds) => string(keyAt(KEYS, seconds - 0.3), seconds - 0.3))
+    expect(pianoHeard(keysHeard(late))).toBe(false)
+    const heard = await keysHeardLate(late)
+    expect(heard).toMatchObject({ keys: 12, heard: 12 })
+    expect(heard.behindMs).toBeGreaterThanOrEqual(200)
+    expect(heard.behindMs).toBeLessThanOrEqual(300)
+  })
+
+  it('hears nothing more of keys played into headphones for looking later', async () => {
+    const room = noise()
+    const heard = await keysHeardLate(take(KEYS, room))
+    expect(heard.heard).toBeLessThanOrEqual(1)
+    expect(pianoHeard(heard)).toBe(false)
   })
 
   it('says nothing of a piano from too few keys, nor from keys too low to tell', () => {

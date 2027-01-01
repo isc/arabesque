@@ -17,6 +17,16 @@
 // over the six takes there were; against another take's keys — a piano
 // sounding other notes, which is harder than no piano — 2 to 38 %, and in
 // noise none. No take was made through headphones when this was written.
+//
+// How long after a key its sound reaches the page is not a constant. The
+// takes, made on the capture page, had it within a few hundredths of a
+// second of one another; the first session recorded from the score page was
+// judged unheard with the piano sounding. A tenth of a second more is all
+// that takes: with its sound moved that far, every take reads as unheard.
+// So the sound is looked for up to half a second late (keysHeardLate). A
+// take's sound moved anywhere in that half second is heard as well as where
+// it was (79 to 100 %); another take's keys reach 40 % at most, voices alone
+// 6 %.
 
 import { isNoteOn, keyHz } from './midi.js'
 import { soundStart } from './captureWav.js'
@@ -24,6 +34,8 @@ import { soundStart } from './captureWav.js'
 // The keyboard's message is ahead of the sound, and the hammer's own noise
 // comes first: listening starts this long after the message.
 const DELAY_MS = 40
+// How much later than that the sound may be, in ms, looked for in turn.
+const BEHIND_MS = Array.from({ length: 11 }, (_, i) => 50 * i)
 const WINDOW_MS = 200
 // A tone is this many times stronger at its pitch than beside it.
 const TONE = 10
@@ -71,9 +83,9 @@ function toneOf(samples, sampleRate, window, key, from) {
 // Of the keys played in a stretch of sound — what a take or a session's
 // minute holds: the samples, the MIDI and the blocks' arrivals on the clock
 // the MIDI is stamped on — how many were looked at, and how many of those
-// the microphone heard.
-export function keysHeard({ samples, sampleRate, arrivals, midi }) {
-  const start = soundStart(arrivals, sampleRate)
+// the microphone heard, their sound `behindMs` later than a take's.
+export function keysHeard({ samples, sampleRate, arrivals, midi }, behindMs = 0) {
+  const start = soundStart(arrivals, sampleRate) - behindMs
   const length = Math.round((WINDOW_MS / 1000) * sampleRate)
   const window = Float32Array.from({ length }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (length - 1)))
   const played = midi
@@ -84,6 +96,19 @@ export function keysHeard({ samples, sampleRate, arrivals, midi }) {
   const looked = Array.from({ length: Math.min(KEYS, played.length) }, (_, i) => played[Math.floor(i * step)])
   const heard = looked.filter(({ key, from }) => toneOf(samples, sampleRate, window, key, from) >= TONE).length
   return { keys: looked.length, heard }
+}
+
+// keysHeard however late the sound is: where most keys are heard, and how
+// late that is. One delay at a time with `pause` awaited after each, for a
+// page somebody is playing on: each takes a few milliseconds of it.
+export async function keysHeardLate(stretch, pause = () => {}) {
+  let best = null
+  for (const behindMs of BEHIND_MS) {
+    const { keys, heard } = keysHeard(stretch, behindMs)
+    if (!best || heard > best.heard) best = { keys, heard, behindMs }
+    await pause()
+  }
+  return best
 }
 
 // What keysHeard says of a piano: false only when enough keys were looked at
