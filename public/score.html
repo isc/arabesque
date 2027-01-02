@@ -835,7 +835,7 @@
           <a href="https://caniuse.com/?search=web%20midi" data-i18n="score.otherBrowser">un autre navigateur</a>
           <span data-i18n="score.noMidiBrowsers">(Chrome, Edge ou Opera).</span>
         </p>
-        <p x-text="$t('score.micHelpAlt')">Piano acoustique ou pas de MIDI ? Essayez le mode micro (bêta) : l'application écoute votre piano via le microphone et valide les notes jouées, une note à la fois (les accords ne sont pas encore reconnus).</p>
+        <p x-text="$t('score.micHelpAlt')">Piano acoustique ou pas de MIDI ? Essayez le mode micro (bêta) : l'application écoute votre piano par le microphone et reconnaît ce que vous jouez, accords et deux mains compris.</p>
         <footer>
           <button class="pt-chip pt-action-button" @click="closeNoMidiModal(); toggleMic()" data-icon="mic" x-text="$t('score.midiHelpTryMic')">Essayer le mode micro (bêta)</button>
         </footer>
@@ -926,7 +926,7 @@
           </div>
         </template>
 
-        <p x-text="$t('score.micHelpAlt')">Piano acoustique ou pas de MIDI ? Essayez le mode micro (bêta) : l'application écoute votre piano via le microphone et valide les notes jouées, une note à la fois (les accords ne sont pas encore reconnus).</p>
+        <p x-text="$t('score.micHelpAlt')">Piano acoustique ou pas de MIDI ? Essayez le mode micro (bêta) : l'application écoute votre piano par le microphone et reconnaît ce que vous jouez, accords et deux mains compris.</p>
 
         <footer>
           <button class="pt-chip pt-action-button" @click="showMidiHelpModal = false; toggleMic()" data-icon="mic" x-text="$t('score.midiHelpTryMic')">Essayer le mode micro (bêta)</button>
