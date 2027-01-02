@@ -1,20 +1,20 @@
-import { initMidi } from './midi.js?v=242794118d92'
-import { initPracticeTracker } from './practiceTracker.js?v=242794118d92'
-import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js?v=242794118d92'
-import { statusCriteria } from './statusCriteria.js?v=242794118d92'
-import { initStorage } from './storage.js?v=242794118d92'
-import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js?v=242794118d92'
-import { journalEntryHelpers } from './journalEntries.js?v=242794118d92'
-import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js?v=242794118d92'
-import { headerMenu } from './headerMenu.js?v=242794118d92'
-import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js?v=242794118d92'
-import { initAutoSync } from './autoSync.js?v=242794118d92'
-import { onDayChange } from './dayRollover.js?v=242794118d92'
-import { daysBetween } from './days.js?v=242794118d92'
-import { t, locale } from './i18n.js?v=242794118d92'
-import { recordError } from './errorLog.js?v=242794118d92'
-import { MIN_MATCH } from './fingerprints.js?v=242794118d92'
-import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js?v=242794118d92'
+import { initMidi } from './midi.js?v=df9e83414478'
+import { initPracticeTracker } from './practiceTracker.js?v=df9e83414478'
+import { STATUSES as STATUS_ORDER, STATUS_THRESHOLDS, cleanMeasureRatio, hasMinimumPractice, nextStatus, MIN_PRACTICE_MS_FOR_STATUS } from './aggregates.js?v=df9e83414478'
+import { statusCriteria } from './statusCriteria.js?v=df9e83414478'
+import { initStorage } from './storage.js?v=df9e83414478'
+import { formatDate, formatRelativeDate, statusLabel, scorePageUrl, searchWords, partsAnswering } from './utils.js?v=df9e83414478'
+import { journalEntryHelpers } from './journalEntries.js?v=df9e83414478'
+import { PERIODS, periodLabel, getPeriodForComposer } from './musicalPeriods.js?v=df9e83414478'
+import { headerMenu } from './headerMenu.js?v=df9e83414478'
+import { listProfiles, currentProfile, profileName, switchProfile } from './profiles.js?v=df9e83414478'
+import { initAutoSync } from './autoSync.js?v=df9e83414478'
+import { onDayChange } from './dayRollover.js?v=df9e83414478'
+import { daysBetween } from './days.js?v=df9e83414478'
+import { t, locale } from './i18n.js?v=df9e83414478'
+import { recordError } from './errorLog.js?v=df9e83414478'
+import { MIN_MATCH } from './fingerprints.js?v=df9e83414478'
+import { loadCatalog, partsOf, fileUrl, isCollection } from './catalog.js?v=df9e83414478'
 
 const STATUS_RANK = Object.fromEntries(STATUS_ORDER.map((s, i) => [s, i]))
 // Two weeks of journal: eight days dropped a Tuesday/Wednesday pair out of
@@ -165,9 +165,14 @@ export function libraryApp() {
       // shortcut) can restore it from the browser's back/forward cache: a
       // frozen snapshot from before the user practiced, with init() never
       // re-running. Refresh just the practice-derived data so the journal
-      // and status pills reflect what was just played.
+      // and status pills reflect what was just played — and forget the search
+      // that opened the score, or the next key played would open it again. Not
+      // as it opens it: the player goes on playing until the page has gone, and
+      // the notes after the opening would start another search.
       window.addEventListener('pageshow', (event) => {
-        if (event.persisted) this.refreshPracticeViews()
+        if (!event.persisted) return
+        this.resetNoteSearch()
+        this.refreshPracticeViews()
       })
 
       // The journal's rows are laid out from today's date, and the "Pratiqué"

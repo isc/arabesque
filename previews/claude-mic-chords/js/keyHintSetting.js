@@ -9,8 +9,8 @@
 // One key for both, holding the day of the ✕ or NEVER: letting it back clears
 // either. Kept out of keyboardHint.js because the menu, on every page, needs
 // only this.
-import { localDayKey } from './days.js?v=242794118d92'
-import { scopedKey } from './profiles.js?v=242794118d92'
+import { localDayKey } from './days.js?v=df9e83414478'
+import { scopedKey } from './profiles.js?v=df9e83414478'
 
 const KEY = scopedKey('arabesque:keyhint-dismissed')
 const NEVER = 'never'

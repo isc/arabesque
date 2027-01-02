@@ -20,7 +20,7 @@ export async function openMicrophone({ block, without = [] } = {}) {
     return context.close()
   }
   try {
-    await context.audioWorklet.addModule(new URL('./captureWorklet.js?v=242794118d92', import.meta.url))
+    await context.audioWorklet.addModule(new URL('./captureWorklet.js?v=df9e83414478', import.meta.url))
   } catch (error) {
     // Nobody would be left holding the microphone to close it.
     close()

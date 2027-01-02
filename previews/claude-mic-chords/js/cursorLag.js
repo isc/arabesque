@@ -19,8 +19,8 @@
 // was due earliest, so it is the batch's worst, and the only one whose details
 // are kept.
 
-import { recordError, recentErrors } from './errorLog.js?v=242794118d92'
-import { onBackground, onForeground } from './utils.js?v=242794118d92'
+import { recordError, recentErrors } from './errorLog.js?v=df9e83414478'
+import { onBackground, onForeground } from './utils.js?v=df9e83414478'
 
 export const LATE_MS = 150
 

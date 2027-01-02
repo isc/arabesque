@@ -18,7 +18,7 @@
 // when its answer, plus the bias the authors calibrated for its register, is
 // not negative.
 
-import { kernels } from './jitKernels.js?v=242794118d92'
+import { kernels } from './jitKernels.js?v=df9e83414478'
 
 // The files of public/models/jit-mpe/ it reads: `${NETWORK}.safetensors`, the
 // weights, and `${NETWORK}.calibration.json`.

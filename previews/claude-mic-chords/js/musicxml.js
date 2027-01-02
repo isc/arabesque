@@ -12,18 +12,18 @@ import {
   handOfNote,
   handOfStaff,
   isInnerStaff,
-} from './noteExtraction.js?v=242794118d92'
-import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=242794118d92'
-import { placeChordFingerings } from './chordFingerings.js?v=242794118d92'
-import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=242794118d92'
-import { stripPlaybackTempoMarks } from './tempoMarks.js?v=242794118d92'
-import { recordError } from './errorLog.js?v=242794118d92'
-import { tempoRatioAt } from './playbackTiming.js?v=242794118d92'
-import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=242794118d92'
-import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=242794118d92'
-import { createSteadiness } from './steadiness.js?v=242794118d92'
-import { handsKey, handsOfKey } from './hands.js?v=242794118d92'
-import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=242794118d92'
+} from './noteExtraction.js?v=df9e83414478'
+import { scrollSystemIntoView, isInFullView, isUnderStickyBars, nextPaint } from './utils.js?v=df9e83414478'
+import { placeChordFingerings } from './chordFingerings.js?v=df9e83414478'
+import { arrayBufferToXml, isMusicXml } from './mxlLoader.js?v=df9e83414478'
+import { stripPlaybackTempoMarks } from './tempoMarks.js?v=df9e83414478'
+import { recordError } from './errorLog.js?v=df9e83414478'
+import { tempoRatioAt } from './playbackTiming.js?v=df9e83414478'
+import { REINFORCEMENT_CLEAN_PASSES } from './reinforcement.js?v=df9e83414478'
+import { POSITION_EPSILON, beatIndex, beatStartOf, crotchetsPerMinute, excess } from './noteLogAnalysis.js?v=df9e83414478'
+import { createSteadiness } from './steadiness.js?v=df9e83414478'
+import { handsKey, handsOfKey } from './hands.js?v=df9e83414478'
+import { climbOn, isGuided, ladderOf, rungs, startOfTurn, stepOf } from './ladder.js?v=df9e83414478'
 
 // The score on the stand: the sheet OSMD holds, and the note model built from
 // it. Replaced as a sheet comes in (renderMusicXML) and as it is drawn
@@ -400,12 +400,6 @@ export function initMusicXML() {
       composer: score.osmdInstance?.Sheet?.Composer?.text || null,
       totalMeasures: new Set(score.allNotes.map((m) => m.sourceMeasureIndex)).size,
     }),
-    getTrainingState: () => ({
-      trainingMode: training.on,
-      currentMeasureIndex: cursor.measureIndex,
-      repeatCount: training.banked,
-      targetRepeatCount,
-    }),
     scrollToMeasure,
     passageStaysPut,
     // The training cursor and repeat dots live in the SVG, so a redraw takes
@@ -733,7 +727,7 @@ function trainingPassage() {
 // measure is the passage of length one, so the behaviour training has always
 // had falls out of it rather than sitting beside it as a second case.
 // A traversal of a passage runs on while the measure next is still in it.
-export const staysInPassage = (next, last) => next <= last
+const staysInPassage = (next, last) => next <= last
 
 export function trainingStep({ next, first, last, bounded, banked, target, clean, measureCount }) {
   // Still inside the passage: the traversal carries on into the next measure

@@ -15,7 +15,7 @@
 //
 // Pure: no DOM, no engine. createTempoTrainer() drives the loop with whatever
 // plays one run, so the score page only has to say how a run is played.
-import { stepBpm } from './bpmStepper.js?v=242794118d92'
+import { stepBpm } from './bpmStepper.js?v=df9e83414478'
 
 export const TARGET = 'target'
 export const RANDOM = 'random'

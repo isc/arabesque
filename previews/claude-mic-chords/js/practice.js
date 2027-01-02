@@ -6,16 +6,16 @@
 // per year in memory: the year arrows then redraw without touching IndexedDB,
 // and the streaks stay honest across a year boundary, which a per-year read
 // could not do.
-import { initStorage } from './storage.js?v=242794118d92'
-import { initPracticeTracker } from './practiceTracker.js?v=242794118d92'
-import { LEVELS, levelFor, practiceMonths, practiceStreaks, practiceYearStats } from './practiceJournal.js?v=242794118d92'
-import { localDayKey, startOfLocalDay } from './days.js?v=242794118d92'
-import { initAutoSync } from './autoSync.js?v=242794118d92'
-import { onDayChange } from './dayRollover.js?v=242794118d92'
-import { capitalized, formatDuration, formatVerboseDate } from './utils.js?v=242794118d92'
-import { journalEntryHelpers } from './journalEntries.js?v=242794118d92'
-import { headerMenu } from './headerMenu.js?v=242794118d92'
-import { t, tn, locale } from './i18n.js?v=242794118d92'
+import { initStorage } from './storage.js?v=df9e83414478'
+import { initPracticeTracker } from './practiceTracker.js?v=df9e83414478'
+import { LEVELS, levelFor, practiceMonths, practiceStreaks, practiceYearStats } from './practiceJournal.js?v=df9e83414478'
+import { localDayKey, startOfLocalDay } from './days.js?v=df9e83414478'
+import { initAutoSync } from './autoSync.js?v=df9e83414478'
+import { onDayChange } from './dayRollover.js?v=df9e83414478'
+import { capitalized, formatDuration, formatVerboseDate } from './utils.js?v=df9e83414478'
+import { journalEntryHelpers } from './journalEntries.js?v=df9e83414478'
+import { headerMenu } from './headerMenu.js?v=df9e83414478'
+import { t, tn, locale } from './i18n.js?v=df9e83414478'
 
 const MONTH_FORMATTER = new Intl.DateTimeFormat(locale(), { month: 'short' })
 const MONTH_YEAR_FORMATTER = new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' })
@@ -199,8 +199,10 @@ export function practiceApp() {
     // for the one day anybody clicks.
     async openDay(day) {
       this.selected = day
-      if (!dayEntries.has(day.key)) dayEntries.set(day.key, await practiceTracker.getDailyLog(day.date))
-      this.selectedEntries = dayEntries.get(day.key)
+      const read = dayEntries
+      if (!read.has(day.key)) read.set(day.key, await practiceTracker.getDailyLog(day.date))
+      // Unless another day was opened while this one was read.
+      if (this.selected?.key === day.key) this.selectedEntries = read.get(day.key)
     },
 
     closeDay() {
