@@ -42,7 +42,7 @@ import { basename, dirname, join } from 'node:path'
 import { isNoteOn, noteName } from '../public/js/midi.js'
 import { SUPABASE_URL } from '../public/js/supabaseConfig.js'
 import { decodeCaptureWav, soundStart, BUCKET, SESSIONS } from '../public/js/captureWav.js'
-import { keysHeard, pianoHeard } from '../public/js/keysHeard.js'
+import { keysHeardLate, pianoHeard } from '../public/js/keysHeard.js'
 import { createListener, parseSafetensors, NETWORK, ROW_MS } from '../public/js/jitMpe.js'
 import { createKeyboard } from '../public/js/micInput.js'
 import { api, die, query, quote } from './lib/supabase.mjs'
@@ -81,7 +81,7 @@ async function get(name) {
   if (!row) die(name ? `No ${name} in the bucket.` : 'No takes yet.')
   const path = await fetched(await storage(), row)
   console.log(`Saved ${path}\n`)
-  replay(path)
+  await replay(path)
 }
 
 // The bucket, as the service key reaches it: any path under the Storage API.
@@ -174,7 +174,7 @@ function listenTo(samples, sampleRate, offset, played) {
   return { alone, asked }
 }
 
-function replay(path) {
+async function replay(path) {
   const { sampleRate, samples, capture } = decodeCaptureWav(readBuffer(path))
   if (!capture) die(`${path} carries no capture chunk: not a take from the capture page.`)
   const played = capture.midi.filter((e) => isNoteOn(e.data)).map((e) => ({ t: e.t, note: e.data[1] }))
@@ -185,8 +185,12 @@ function replay(path) {
   console.log(`Microphone: ${capture.settings.label} ${JSON.stringify(capture.settings)}`)
   console.log(capture.userAgent)
   // What decides whether a session's minute is sent at all (keysHeard.js).
-  const keys = keysHeard({ samples, sampleRate, arrivals: capture.arrivals, midi: capture.midi })
-  console.log(`The microphone ${pianoHeard(keys) ? 'hears' : 'DOES NOT HEAR'} the piano: ${keys.heard} of the ${keys.keys} keys looked at\n`)
+  const keys = await keysHeardLate({ samples, sampleRate, arrivals: capture.arrivals, midi: capture.midi })
+  const then = capture.keysHeard ? ` (the recorder counted ${capture.keysHeard.heard} of ${capture.keysHeard.keys})` : ''
+  console.log(
+    `The microphone ${pianoHeard(keys) ? 'hears' : 'DOES NOT HEAR'} the piano: ${keys.heard} of the ${keys.keys} keys looked at, ` +
+      `the sound ${keys.behindMs} ms behind where a take has it${then}\n`,
+  )
   const { alone, asked } = listenTo(samples, sampleRate, soundStart(capture.arrivals, sampleRate), played)
   report('Replay, the score waiting for what was played', played, asked, { detail: true })
   report('Replay, nothing asked for', played, alone)
@@ -260,5 +264,5 @@ const [command, argument] = process.argv.slice(2)
 if (command === 'list') await list()
 else if (command === 'harvest') await harvest(argument)
 else if (command === 'get') await get(argument)
-else if (command === 'replay' && argument) replay(argument)
+else if (command === 'replay' && argument) await replay(argument)
 else die('Usage: node scripts/mic-captures.mjs list | get [name] | replay <file.wav> | harvest [dir]')

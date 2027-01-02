@@ -410,10 +410,13 @@ at the bucket's limit. The recordings are of somebody's home: they stay
 there, never in a checkout.
 
 A minute in which the microphone does not hear the keys played — a hybrid in
-its player's headphones — is not sent, and the recorder leaves the microphone
-alone for the rest of the page (`public/js/keysHeard.js`). No minute says how
-the piano sounded: the player alternates without saying so and is not asked.
-`replay` prints what the rule makes of any take.
+its player's headphones — is worth nothing (`public/js/keysHeard.js`). Five of
+those a day are sent all the same, each carrying what the rule made of it
+(`keysHeard` in the file), and only then is the microphone left alone for the
+rest of the page: the rule has been wrong on a piano that was sounding, and a
+minute never sent leaves nothing to find out why from. No minute says how the
+piano sounded: the player alternates without saying so and is not asked.
+`replay` prints what the rule makes of any take, and how late the sound was.
 
 ## Supabase auth config
 

@@ -21,7 +21,7 @@ vi.mock('../../public/js/microphone.js', () => ({
   },
 }))
 
-const { createChunker, createSessionCapture, chunkWav, readLog, DAILY_SECONDS, KEEP, LOG_KEY } = await import(
+const { createChunker, createSessionCapture, chunkWav, readLog, DAILY_SECONDS, UNHEARD_DAILY_SECONDS, KEEP, LOG_KEY } = await import(
   '../../public/js/sessionCapture.js'
 )
 
@@ -111,6 +111,7 @@ describe('the session recorded', () => {
     createSessionCapture({
       score: () => 'scores/BWV_847.mxl',
       random,
+      pause: () => {},
       destination: async () => (signedIn ? send : null),
     })
   // A minute of the microphone's sound: silence, or with `sounding` a piano
@@ -166,10 +167,27 @@ describe('the session recorded', () => {
     minute({ sounding: true })
     await settled()
     expect(sent).toHaveLength(1)
-    expect(readLog()).toMatchObject({ seconds: 60, error: null })
+    expect(readLog()).toMatchObject({ seconds: 60, unheardSeconds: 0, error: null })
+    const { capture: written } = decodeCaptureWav(await sent[0].blob.arrayBuffer())
+    expect(written.keysHeard).toMatchObject({ keys: 12, heard: 12 })
   })
 
-  it('sends no minute in which the microphone hears none of the keys played, and leaves it alone for the page', async () => {
+  it('still sends a minute in which the microphone hears none of the keys played, saying so, and goes on listening', async () => {
+    const capture = recorder()
+    capture.midi(noteOn(A4))
+    await settled()
+    play(capture)
+    minute()
+    await settled()
+    expect(sent).toHaveLength(1)
+    const { capture: written } = decodeCaptureWav(await sent[0].blob.arrayBuffer())
+    expect(written.keysHeard).toMatchObject({ keys: 12, heard: 0 })
+    expect(readLog()).toMatchObject({ seconds: 60, unheardSeconds: 60, error: null })
+    expect(microphone.closed).toBe(0)
+  })
+
+  it('sends no more of those once the day has its share of them, and leaves the microphone alone for the page', async () => {
+    localStorage.setItem(LOG_KEY, JSON.stringify({ ...readLog(), seconds: UNHEARD_DAILY_SECONDS, unheardSeconds: UNHEARD_DAILY_SECONDS }))
     const capture = recorder()
     capture.midi(noteOn(A4))
     await settled()
@@ -178,7 +196,7 @@ describe('the session recorded', () => {
     await settled()
     expect(sent).toHaveLength(0)
     expect(microphone.closed).toBe(1)
-    expect(readLog()).toMatchObject({ seconds: 0, error: 'the microphone does not hear the piano' })
+    expect(readLog()).toMatchObject({ seconds: UNHEARD_DAILY_SECONDS, error: 'the microphone does not hear the piano' })
 
     capture.midi(noteOn(A4))
     await settled()
