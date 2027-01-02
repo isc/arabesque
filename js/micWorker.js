@@ -6,7 +6,7 @@
 // when it is ready, and what a row costs this device, then sends back the keys
 // as the listener hears them (jitMpe.js) — and, each block done, what it cost.
 
-import { NETWORK, parseSafetensors, createListener, rowCost } from './jitMpe.js?v=f7162d101e3a'
+import { NETWORK, parseSafetensors, createListener, rowCost } from './jitMpe.js?v=445669ad4cfa'
 
 const MODEL = new URL('../models/jit-mpe/', import.meta.url)
 const fetched = async (name) => {

@@ -5,14 +5,14 @@
 // through the provided callback — the path a keyboard's own messages take —
 // so validation, training and strict mode all work unchanged.
 
-import { KNOWN_LATE_BY_MS, ROW_MS, SAME_STRIKE_MS } from './jitMpe.js?v=f7162d101e3a'
-import { kernels } from './jitKernels.js?v=f7162d101e3a'
-import { NOTE_ON, NOTE_OFF } from './midi.js?v=f7162d101e3a'
-import { CLICK_FREQUENCIES } from './metronomeClick.js?v=f7162d101e3a'
-import { recordError } from './errorLog.js?v=f7162d101e3a'
-import { openMicrophone } from './microphone.js?v=f7162d101e3a'
-import { C8 } from './keyboardHint.js?v=f7162d101e3a'
-import { t } from './i18n.js?v=f7162d101e3a'
+import { KNOWN_LATE_BY_MS, ROW_MS, SAME_STRIKE_MS } from './jitMpe.js?v=445669ad4cfa'
+import { kernels } from './jitKernels.js?v=445669ad4cfa'
+import { NOTE_ON, NOTE_OFF } from './midi.js?v=445669ad4cfa'
+import { CLICK_FREQUENCIES } from './metronomeClick.js?v=445669ad4cfa'
+import { recordError } from './errorLog.js?v=445669ad4cfa'
+import { openMicrophone } from './microphone.js?v=445669ad4cfa'
+import { C8 } from './keyboardHint.js?v=445669ad4cfa'
+import { t } from './i18n.js?v=445669ad4cfa'
 
 // The microphone hears loudness, not how fast a key went down: every note
 // gets the middle velocity, which is what the note log records for it.
@@ -128,7 +128,7 @@ async function open({ onMessage, due, onEnded, isPageSounding, shared = null, on
   // to be heard all at once.
   const { port } = microphone.recorder
   port.start()
-  const worker = new Worker(new URL('./micWorker.js?v=f7162d101e3a', import.meta.url), { type: 'module' })
+  const worker = new Worker(new URL('./micWorker.js?v=445669ad4cfa', import.meta.url), { type: 'module' })
   try {
     const rowMs = await new Promise((ready, failed) => {
       worker.onmessage = ({ data }) => (data.failed ? failed(new Error(data.failed)) : ready(data.rowMs))

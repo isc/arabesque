@@ -11,20 +11,28 @@
 // a few GB of traffic a month for everything it does. So a minute in three
 // is sent, drawn at random for every part of a session to have its chance,
 // never one in which no key was played, and no more than DAILY_SECONDS a
-// day; past that the microphone is left alone. Nor is a minute sent in which
-// the microphone does not hear the keys played: a hybrid in its player's
-// headphones (keysHeard.js).
+// day; past that the microphone is left alone.
+//
+// A minute in which the microphone does not hear the keys played — a hybrid
+// in its player's headphones (keysHeard.js) — is worth nothing. A few of
+// those a day are sent all the same, each saying what was made of it
+// (`keysHeard` in the file): the first session recorded on an iPad was judged
+// so with the piano sounding, its strings muted, and nothing was sent, which
+// left nothing to find out why from. Past those, the microphone is left alone
+// for the rest of the page.
 
-import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=f7162d101e3a'
-import { openMicrophone } from './microphone.js?v=f7162d101e3a'
-import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=f7162d101e3a'
-import { keysHeard, pianoHeard } from './keysHeard.js?v=f7162d101e3a'
-import { signedInOnThisDevice } from './supabaseConfig.js?v=f7162d101e3a'
-import { localDayKey } from './days.js?v=f7162d101e3a'
-import { onBackground } from './utils.js?v=f7162d101e3a'
+import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=445669ad4cfa'
+import { openMicrophone } from './microphone.js?v=445669ad4cfa'
+import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=445669ad4cfa'
+import { keysHeardLate, pianoHeard } from './keysHeard.js?v=445669ad4cfa'
+import { signedInOnThisDevice } from './supabaseConfig.js?v=445669ad4cfa'
+import { localDayKey } from './days.js?v=445669ad4cfa'
+import { onBackground, onIdle } from './utils.js?v=445669ad4cfa'
 
 const CHUNK_SECONDS = 60
 export const DAILY_SECONDS = 15 * 60
+// Of which, at most, minutes in which the microphone did not hear the piano.
+export const UNHEARD_DAILY_SECONDS = 5 * 60
 export const KEEP = 1 / 3
 export const LOG_KEY = 'arabesque:sessionCaptureLog'
 // How long an open microphone may give nothing before it is given up on.
@@ -45,11 +53,11 @@ export function readLog() {
   const day = localDayKey(new Date())
   try {
     const log = JSON.parse(localStorage.getItem(LOG_KEY))
-    if (log?.day === day) return log
+    if (log?.day === day) return { unheardSeconds: 0, ...log }
   } catch {
     /* unreadable, or storage refused: a day that has sent nothing */
   }
-  return { day, seconds: 0 }
+  return { day, seconds: 0, unheardSeconds: 0 }
 }
 
 function writeLog(changes) {
@@ -118,7 +126,7 @@ export function chunkWav({ blocks, arrivals, midi, held, pedal }, about) {
 // supabase-js being loaded to ask.
 export async function playerFolder(folder = '') {
   if (!signedInOnThisDevice()) return null
-  const { supabase } = await import('./supabaseClient.js?v=f7162d101e3a')
+  const { supabase } = await import('./supabaseClient.js?v=445669ad4cfa')
   const session = supabase && (await supabase.auth.getSession()).data.session
   if (!session) return null
   return async (name, blob) => {
@@ -130,7 +138,13 @@ export async function playerFolder(folder = '') {
 
 // score: the piece being worked on, written into each minute. The rest is
 // for a test to put its own in place of.
-export function createSessionCapture({ score, destination = () => playerFolder(`${SESSIONS}/`), random = Math.random }) {
+export function createSessionCapture({
+  score,
+  destination = () => playerFolder(`${SESSIONS}/`),
+  random = Math.random,
+  // Between two stretches of work on a minute: the page is being played on.
+  pause = () => new Promise(onIdle),
+}) {
   let microphone = null
   let chunker = null
   let opening = false
@@ -162,18 +176,21 @@ export function createSessionCapture({ score, destination = () => playerFolder(`
         sampleRate: about.sampleRate,
         now: () => performance.now(),
         keep: () => random() < KEEP,
-        onChunk(chunk) {
+        async onChunk(chunk) {
           // A whole chunk without a key: the player is elsewhere, and the
           // microphone has no reason to stay open.
           if (!chunk.midi.some((event) => isNoteOn(event.data))) return stop()
           if (!chunk.kept) return
           // Keys played and nothing of them in the sound: the piano is in
-          // its player's headphones, and will be for the rest of the page.
-          const heard = keysHeard({ ...chunk, samples: soundOf(chunk), sampleRate: about.sampleRate })
-          if (!pianoHeard(heard)) return end(STOPS.unheard)
+          // its player's headphones, and will be for the rest of the page —
+          // or the rule is wrong, which the few such minutes sent are there
+          // to show.
+          const heard = await keysHeardLate({ ...chunk, samples: soundOf(chunk), sampleRate: about.sampleRate }, pause)
+          const unheard = !pianoHeard(heard)
+          if (unheard && readLog().unheardSeconds >= UNHEARD_DAILY_SECONDS) return end(STOPS.unheard)
           const recordedAt = new Date(performance.timeOrigin + chunk.t0)
-          const wav = chunkWav(chunk, { ...about, recordedAt: recordedAt.toISOString(), score: score() })
-          deliver(send, captureFileName(recordedAt), wav, chunk.frames / about.sampleRate)
+          const wav = chunkWav(chunk, { ...about, recordedAt: recordedAt.toISOString(), score: score(), keysHeard: heard })
+          deliver(send, captureFileName(recordedAt), wav, chunk.frames / about.sampleRate, unheard)
         },
       })
       recorder.port.onmessage = ({ data }) => {
@@ -207,12 +224,13 @@ export function createSessionCapture({ score, destination = () => playerFolder(`
     if (why) writeLog({ error: why })
   }
 
-  async function deliver(send, name, wav, seconds) {
+  async function deliver(send, name, wav, seconds, unheard) {
     try {
       await send(name, wav)
       refusals = 0
-      const sent = readLog().seconds + seconds
-      writeLog({ seconds: sent, sentAt: new Date().toISOString(), error: null })
+      const log = readLog()
+      const sent = log.seconds + seconds
+      writeLog({ seconds: sent, unheardSeconds: log.unheardSeconds + (unheard ? seconds : 0), sentAt: new Date().toISOString(), error: null })
       if (sent >= DAILY_SECONDS) end()
     } catch (error) {
       writeLog({ error: error.message })
