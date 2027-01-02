@@ -5,7 +5,7 @@
 //
 // Two caches, because they age differently. The shell is versioned by deploy
 // and dropped whole when a new one lands. Everything whose filename already
-// carries its version — the vendor bundles — and the scores go in a cache that
+// carries its version — the vendor bundles, mic mode's network — and the scores go in a cache that
 // outlives deploys: 1.8MB of OpenSheetMusicDisplay and Tone plus the pieces you
 // actually play, re-downloaded on every merge to main otherwise, on the metered
 // device this feature exists for.
@@ -55,8 +55,8 @@
 // VERSION and SHELL are rewritten at deploy time by scripts/stamp-version.mjs;
 // a checkout keeps 'dev' and an empty list, and swRegister.js declines to
 // register at 'dev'.
-const VERSION = 'e224cfb9de94'
-const SHELL = ["./","404.html","data.html","data/fingerprints.json","data/scores.json","favicon.svg","index.html","js/about.js","js/account.js","js/aggregates.js","js/alpineBoot.js","js/app.js","js/appStore.js","js/attemptVerdict.js","js/autoSync.js","js/bpmField.js","js/bpmStepper.js","js/captureWav.js","js/captureWorklet.js","js/catalog.js","js/changelog.js","js/chordFingerings.js","js/cursorLag.js","js/data.js","js/dayRollover.js","js/days.js","js/errorLog.js","js/feedback.js","js/fingeringEditor.js","js/fingeringInjector.js","js/fingeringKeys.js","js/fingeringPad.js","js/fingerprints.js","js/fragmentSuggestions.js","js/fragments.js","js/hands.js","js/headerMenu.js","js/i18n.js","js/installPrompt.js","js/journalEntries.js","js/keyHintSetting.js","js/keyboardHint.js","js/keysHeard.js","js/ladder.js","js/legacyKeys.js","js/library.js","js/locales/en.js","js/locales/fr.js","js/memory.js","js/metronomeClick.js","js/micInput.js","js/microphone.js","js/midi.js","js/midi_mock.js","js/musicalPeriods.js","js/musicxml.js","js/mxlLoader.js","js/noteCircles.js","js/noteExtraction.js","js/noteLog.js","js/noteLogAnalysis.js","js/pieceGoals.js","js/pitchDetection.js","js/playback.js","js/playbackTiming.js","js/playthroughHistory.js","js/practice.js","js/practiceJournal.js","js/practiceTime.js","js/practiceTracker.js","js/previews.js","js/profiles.js","js/reinforcement.js","js/resultModal.js","js/scoreExcerpt.js","js/screenshot.js","js/sessionCapture.js","js/statusCriteria.js","js/steadiness.js","js/storage.js","js/strictMatching.js","js/strictPlaythrough.js","js/supabaseClient.js","js/supabaseConfig.js","js/swRegister.js","js/sync.js","js/tempoMarks.js","js/tempoTrainer.js","js/utils.js","js/version.js","library.html","manifest.webmanifest","practice.html","privacy.html","score.html","styles.css","support.html","vendor/alpinejs.3.14.9.min.js","vendor/jszip.3.10.1.min.js","vendor/node-async-hooks.min.js","vendor/node-events.min.js","vendor/opensheetmusicdisplay.3.0.0.min.js","vendor/pitchy.4.1.0.bundle.min.js","vendor/tone.14.8.49.min.js","vendor/tonejs-piano.0.2.1.min.js","vendor/webmidi.2.5.3.min.js"]
+const VERSION = 'e270c480a172'
+const SHELL = ["./","404.html","data.html","data/fingerprints.json","data/scores.json","favicon.svg","index.html","js/about.js","js/account.js","js/aggregates.js","js/alpineBoot.js","js/app.js","js/appStore.js","js/attemptVerdict.js","js/autoSync.js","js/bpmField.js","js/bpmStepper.js","js/captureWav.js","js/captureWorklet.js","js/catalog.js","js/changelog.js","js/chordFingerings.js","js/cursorLag.js","js/data.js","js/dayRollover.js","js/days.js","js/errorLog.js","js/feedback.js","js/fingeringEditor.js","js/fingeringInjector.js","js/fingeringKeys.js","js/fingeringPad.js","js/fingerprints.js","js/fragmentSuggestions.js","js/fragments.js","js/hands.js","js/headerMenu.js","js/i18n.js","js/installPrompt.js","js/jitKernels.js","js/jitMpe.js","js/journalEntries.js","js/keyHintSetting.js","js/keyboardHint.js","js/keysHeard.js","js/ladder.js","js/legacyKeys.js","js/library.js","js/locales/en.js","js/locales/fr.js","js/memory.js","js/metronomeClick.js","js/micInput.js","js/micWorker.js","js/microphone.js","js/midi.js","js/midi_mock.js","js/musicalPeriods.js","js/musicxml.js","js/mxlLoader.js","js/noteCircles.js","js/noteExtraction.js","js/noteLog.js","js/noteLogAnalysis.js","js/pieceGoals.js","js/playback.js","js/playbackTiming.js","js/playthroughHistory.js","js/practice.js","js/practiceJournal.js","js/practiceTime.js","js/practiceTracker.js","js/previews.js","js/profiles.js","js/reinforcement.js","js/resultModal.js","js/scoreExcerpt.js","js/screenshot.js","js/sessionCapture.js","js/statusCriteria.js","js/steadiness.js","js/storage.js","js/strictMatching.js","js/strictPlaythrough.js","js/supabaseClient.js","js/supabaseConfig.js","js/swRegister.js","js/sync.js","js/tempoMarks.js","js/tempoTrainer.js","js/utils.js","js/version.js","library.html","manifest.webmanifest","practice.html","privacy.html","score.html","styles.css","support.html","vendor/alpinejs.3.14.9.min.js","vendor/jszip.3.10.1.min.js","vendor/node-async-hooks.min.js","vendor/node-events.min.js","vendor/opensheetmusicdisplay.3.0.0.min.js","vendor/tone.14.8.49.min.js","vendor/tonejs-piano.0.2.1.min.js","vendor/webmidi.2.5.3.min.js"]
 
 const SHELL_CACHE = `arabesque-shell-${VERSION}`
 const LASTING_CACHE = 'arabesque-lasting'
@@ -70,7 +70,7 @@ const IS_PREVIEW = inPreview(self.location.pathname)
 // decision; what is precached at install is a separate one, in
 // scripts/stamp-version.mjs.
 const isScore = (pathname) => pathname.includes('/scores/')
-const lasting = (pathname) => isScore(pathname) || pathname.includes('/vendor/')
+const lasting = (pathname) => isScore(pathname) || pathname.includes('/vendor/') || pathname.includes('/models/')
 const cacheFor = (pathname) => (lasting(pathname) ? LASTING_CACHE : SHELL_CACHE)
 
 self.addEventListener('install', (event) => {

@@ -21,13 +21,13 @@
 // left nothing to find out why from. Past those, the microphone is left alone
 // for the rest of the page.
 
-import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=e224cfb9de94'
-import { openMicrophone } from './microphone.js?v=e224cfb9de94'
-import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=e224cfb9de94'
-import { keysHeardLate, pianoHeard } from './keysHeard.js?v=e224cfb9de94'
-import { signedInOnThisDevice } from './supabaseConfig.js?v=e224cfb9de94'
-import { localDayKey } from './days.js?v=e224cfb9de94'
-import { onBackground, onIdle } from './utils.js?v=e224cfb9de94'
+import { isNoteOn, isNoteOff, pedalValue } from './midi.js?v=e270c480a172'
+import { openMicrophone } from './microphone.js?v=e270c480a172'
+import { captureWav, captureFileName, pcm16, BUCKET, SESSIONS } from './captureWav.js?v=e270c480a172'
+import { keysHeardLate, pianoHeard } from './keysHeard.js?v=e270c480a172'
+import { signedInOnThisDevice } from './supabaseConfig.js?v=e270c480a172'
+import { localDayKey } from './days.js?v=e270c480a172'
+import { onBackground, onIdle } from './utils.js?v=e270c480a172'
 
 const CHUNK_SECONDS = 60
 export const DAILY_SECONDS = 15 * 60
@@ -126,7 +126,7 @@ export function chunkWav({ blocks, arrivals, midi, held, pedal }, about) {
 // supabase-js being loaded to ask.
 export async function playerFolder(folder = '') {
   if (!signedInOnThisDevice()) return null
-  const { supabase } = await import('./supabaseClient.js?v=e224cfb9de94')
+  const { supabase } = await import('./supabaseClient.js?v=e270c480a172')
   const session = supabase && (await supabase.auth.getSession()).data.session
   if (!session) return null
   return async (name, blob) => {

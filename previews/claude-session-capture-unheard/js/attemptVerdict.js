@@ -19,8 +19,8 @@
 // read from the bench (feedback b758ae14).
 //
 // Pure: faults in, words out.
-import { locale, t, tn } from './i18n.js?v=e224cfb9de94'
-import { capitalized } from './utils.js?v=e224cfb9de94'
+import { locale, t, tn } from './i18n.js?v=e270c480a172'
+import { capitalized } from './utils.js?v=e270c480a172'
 
 // The order faults are told in, the one to fix first ahead: a wrong note is
 // learnt if it is not stopped, a hole is the hand looking for the next one,

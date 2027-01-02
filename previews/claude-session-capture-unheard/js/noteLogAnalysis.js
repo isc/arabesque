@@ -31,10 +31,10 @@
 //
 // Positions are compared exactly: whoever builds the model rounds them with
 // roundPosition, so that both hands on a beat share one.
-import { createSteadiness, isHole, outOfPace, writtenBetween } from './steadiness.js?v=e224cfb9de94'
-import { TWO_HANDS, handsKey } from './hands.js?v=e224cfb9de94'
-import { median } from './practiceTime.js?v=e224cfb9de94'
-import { CLASSIFICATION } from './strictMatching.js?v=e224cfb9de94'
+import { createSteadiness, isHole, outOfPace, writtenBetween } from './steadiness.js?v=e270c480a172'
+import { TWO_HANDS, handsKey } from './hands.js?v=e270c480a172'
+import { median } from './practiceTime.js?v=e270c480a172'
+import { CLASSIFICATION } from './strictMatching.js?v=e270c480a172'
 
 // How finely positions are told apart, in whole notes: far below any note,
 // far above the error of summing durations.

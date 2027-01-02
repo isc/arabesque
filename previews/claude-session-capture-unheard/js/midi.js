@@ -1,7 +1,7 @@
-import { isTestEnv, onForeground } from './utils.js?v=e224cfb9de94'
-import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=e224cfb9de94'
-import { t } from './i18n.js?v=e224cfb9de94'
-import { recordError } from './errorLog.js?v=e224cfb9de94'
+import { isTestEnv, onForeground } from './utils.js?v=e270c480a172'
+import mockMIDI, { MOCK_DEVICE_NAME } from './midi_mock.js?v=e270c480a172'
+import { t } from './i18n.js?v=e270c480a172'
+import { recordError } from './errorLog.js?v=e270c480a172'
 
 export const NOTE_ON = 144
 export const NOTE_OFF = 128
@@ -31,7 +31,8 @@ let state = {
 }
 
 let callbacks = {
-  // (note, velocity)
+  // (note, velocity, lateBy) — lateBy: how many ms ago the key was struck, 0
+  // from a keyboard.
   onNotePlayed: null,
   onNoteReleased: null,
   // The sustain pedal's value, 0 to 127: what the note log keeps of it.
@@ -297,12 +298,13 @@ export function pedalValue([status, controller, value]) {
   return (status & 0xf0) === CONTROL_CHANGE && controller === SUSTAIN_PEDAL ? value : null
 }
 
-// Parse standard MIDI messages (from Web MIDI API)
-function parseMidiMessage(data) {
+// Parse standard MIDI messages (from Web MIDI API). Mic mode only knows of a
+// key some time after it was struck, and says how long: `lateBy`, in ms.
+function parseMidiMessage(data, lateBy = 0) {
   const note = data[1]
 
   if (isNoteOn(data)) {
-    callbacks.onNotePlayed?.(note, data[2])
+    callbacks.onNotePlayed?.(note, data[2], lateBy)
     if (LOG_NOTES) console.log('Note ON detected:', noteName(note))
   }
   if (isNoteOff(data)) {

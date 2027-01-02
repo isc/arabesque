@@ -27,7 +27,7 @@
 // with the tempo of another one.
 //
 // Pure: attacks in, verdicts out, so the rule can be tested without a score.
-import { median } from './practiceTime.js?v=e224cfb9de94'
+import { median } from './practiceTime.js?v=e270c480a172'
 
 const HOLE_FACTOR = 1.8
 export const HOLE_MIN_EXCESS_MS = 250
