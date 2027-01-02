@@ -108,15 +108,12 @@ dans le `CHANGELOG`.
   perfectionnement. La carte de mémoire, masquée une fois par cœur atteint,
   revient alors avec les mesures à reprendre.
 
-- **Mode micro : polyphonie** — le prototype monophonique est livré (bouton 🎤
-  sur la page partition : détection de pitch dans le navigateur via
-  [pitchy](https://github.com/ianprime0509/pitchy) (McLeod Pitch Method), une
-  note à la fois — mélodies et travail mains séparées). La grande inconnue
-  reste entière pour la polyphonie (accords, deux mains), qui demande une
-  autre approche que le DSP classique — l'état de l'art navigateur est un
-  modèle de transcription type Onsets and Frames (Magenta.js) ou Basic Pitch
-  (Spotify), pensés pour l'offline plus que le temps réel — et à évaluer en
-  conditions réelles (micro de laptop, acoustique de la pièce).
+- **Mode micro : sortir de la bêta** — les accords et les deux mains sont
+  reconnus (réseau JIT-MPE réentraîné, `public/models/jit-mpe/README.md`).
+  Restent les touches manquées dans un jeu dense, où la partition décroche
+  encore, et la question de compter ou non les fausses notes quand c'est un
+  micro qui les entend : une vraie sur deux environ est signalée. La suite passe par
+  un entraînement sur de vraies séances (`scripts/mic-captures.mjs harvest`).
 
 - **Validation des doigtés par caméra** — le MIDI dit quelle note est jouée,
   jamais avec quel doigt. Les doigtés sont pourtant déjà annotés par morceau

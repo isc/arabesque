@@ -373,11 +373,30 @@ node scripts/mic-captures.mjs replay <wav>  # score a take on disk
 node scripts/mic-captures.mjs harvest       # bring the recorded sessions home, out of the bucket
 ```
 
-The replay runs the page's own `readFrame` and `createNoteTracker`, so a
-change to detection can be measured on every take before anyone plays again.
+The replay runs the page's own listener and the page's own judgement of it, so a
+change to either can be measured on every take before anyone plays again. It
+always prints two figures together, for each is easy to improve at the other's
+cost: the keys played that were found, and those announced that nobody played.
+Nobody reads figures off a screen: a take carries what mic mode heard live and
+what each block cost the device that made it, and `replay` prints both.
 
-Takes are short and made on purpose; what the chords network is to be trained
-on is hours of ordinary playing. A device ticked for it on the capture page
+What listens is JIT-MPE, a small network that hears several keys at once:
+`public/js/jitMpe.js` is a port of its inference with no dependency, held to the
+original's answers by `test/js/jitMpe.test.js`, and runs in a worker
+(`micWorker.js`). `public/models/jit-mpe/` holds its weights, and a README that
+says what they were trained on, what they score and what must never enter their
+training. Its files carry their version in their name, for the offline cache
+keeps them across deploys: new weights are new file names.
+
+The listener announces a key at two levels, and `createKeyboard`
+(`public/js/micInput.js`) judges them by what the score is waiting for (`due`,
+in `musicxml.js` and `strictPlaythrough.js`): a key owed now is taken as soon as
+it is likely, and any other, a chord further on or a wrong note, only once it is
+sure. In free play and training a chord further on heard whole takes the score
+there, past the key the microphone missed (`hearNote` in `musicxml.js`).
+
+Takes are short and made on purpose; what the network is to be trained on next
+is hours of ordinary playing. A device ticked for it on the capture page
 records the sessions played on its keyboard from the score page
 (`public/js/sessionCapture.js`): microphone and MIDI, a minute at a time, each
 a take in every way, into a `sessions/` folder of the player's. The project is
@@ -395,18 +414,6 @@ its player's headphones — is not sent, and the recorder leaves the microphone
 alone for the rest of the page (`public/js/keysHeard.js`). No minute says how
 the piano sounded: the player alternates without saying so and is not asked.
 `replay` prints what the rule makes of any take.
-
-Chords are a trial beside it, not in the app yet: `public/dev/mic-keys.html`
-(next link in the same menu) runs JIT-MPE, a small network that hears several
-keys at once, on the live microphone — `public/dev/jitMpe.js` is a port of its
-inference with no dependency, held to the original's answers by
-`test/js/jitMpe.test.js`, and `public/dev/jit-mpe/` holds its released weights
-(MIT). The page says what a row of sound costs the device it runs on and
-counts what it heard against the piano's MIDI, to watch; nothing there is
-recorded. The figures come from takes: the capture page runs the network while
-it records, so a take carries what it heard live and what each block cost the
-device that made it, and `replay` prints both after scoring the take through
-that network itself — nobody reads figures off a screen.
 
 ## Supabase auth config
 

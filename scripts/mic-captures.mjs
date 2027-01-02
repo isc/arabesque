@@ -25,38 +25,36 @@
 // bucket. Takes are fetched too and left where they are. A minute of a
 // session is a take in every other way: `replay` scores it the same.
 //
-// The replay runs the very frame reading and note tracker the page runs
-// (readFrame, createNoteTracker), so a change to either can be judged here,
-// against real takes, before anyone plays a note. The notch micInput.js puts
-// ahead of them, for the metronome's click, is not replayed: the capture page
-// plays no click.
+// The replay runs the very listener the page runs (jitMpe.js) and the page's
+// own judgement of what it hears (createKeyboard in micInput.js), so a change
+// to either, or to the network's weights, can be judged here, against real
+// takes, before anyone plays a note. It asks two questions, for a score knows
+// what it is waiting for: what mic mode is sure of with nothing to go by, and
+// what it finds when asked for the keys that were played. A take also says
+// what mic mode heard live, on the device that made it, and what hearing it
+// cost that device.
 //
-// It then replays the take through the network the chords trial runs
-// (public/dev/mic-keys.html, jitMpe.js), scored the same way: several keys at
-// once is what that one is for. The capture page runs that network while it
-// records, so a take also says what it heard live, on the device that made
-// the take, and what hearing it cost that device.
+// The notch micInput.js puts ahead of the listener, for the metronome's
+// click, is not replayed: the capture page plays no click.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
-import { readFrame, readPitch, createNoteTracker, FFT_SIZE, FRAME_MS } from '../public/js/pitchDetection.js'
 import { isNoteOn, noteName } from '../public/js/midi.js'
 import { SUPABASE_URL } from '../public/js/supabaseConfig.js'
 import { decodeCaptureWav, soundStart, BUCKET, SESSIONS } from '../public/js/captureWav.js'
 import { keysHeard, pianoHeard } from '../public/js/keysHeard.js'
-import { createListener, parseSafetensors, ROW_MS } from '../public/dev/jitMpe.js'
-import { scalarKernels, simdKernels } from '../public/dev/jitKernels.js'
+import { createListener, parseSafetensors, NETWORK, ROW_MS } from '../public/js/jitMpe.js'
+import { createKeyboard } from '../public/js/micInput.js'
 import { api, die, query, quote } from './lib/supabase.mjs'
 
 const HOME_DIR = join(homedir(), '.local', 'share', 'arabesque', 'mic-captures')
-const NETWORK_DIR = join(import.meta.dirname, '..', 'public', 'dev', 'jit-mpe')
+const NETWORK_DIR = join(import.meta.dirname, '..', 'public', 'models', 'jit-mpe')
 // A detection counts for a MIDI note if it starts within this window of it.
 const MATCH_FROM_MS = -50
 const MATCH_TO_MS = 500
 
 const quantile = (values, q) => [...values].sort((a, b) => a - b)[Math.min(values.length - 1, Math.floor(values.length * q))]
 const median = (values) => quantile(values, 0.5)
-const db = (rms) => `${(20 * Math.log10(rms || 1e-9)).toFixed(0)} dB`
 const mb = (bytes, digits = 0) => `${(bytes / 1e6).toFixed(digits)} MB`
 
 // Everything the bucket holds, oldest first: the takes, and the minutes of
@@ -143,42 +141,42 @@ function readBuffer(path) {
   return file.buffer.slice(file.byteOffset, file.byteOffset + file.length)
 }
 
-// What the chords network hears in the take, each key at the moment the page
-// would know of it.
-function hearChords(samples, sampleRate, offset) {
-  const heard = []
+// What mic mode hears in the take, each key at the moment the page would know
+// of it: `alone`, sure of it with no score to ask for anything, and `asked`,
+// the score waiting for each key played from the moment it was.
+function listenTo(samples, sampleRate, offset, played) {
+  const alone = []
+  const asked = []
+  let now = 0
+  const waiting = new Set(played)
+  const owed = (note) => [...waiting].find((key) => key.note === note && inTime(now, key))
+  const keep = (into) => (data) => isNoteOn(data) && into.push({ t: now, note: data[1] })
+  const keyboards = [
+    createKeyboard({ due: () => null, onMessage: keep(alone) }),
+    createKeyboard({
+      due: (note) => (owed(note) ? 'now' : null),
+      onMessage(data) {
+        if (isNoteOn(data)) waiting.delete(owed(data[1]))
+        keep(asked)(data)
+      },
+    }),
+  ]
   createListener({
     sampleRate,
-    tensors: parseSafetensors(readBuffer(join(NETWORK_DIR, 'S-s1.safetensors'))),
-    calibration: JSON.parse(readFileSync(join(NETWORK_DIR, 'S-s1.calibration.json'), 'utf8')),
-    kernels: simdKernels ?? scalarKernels,
-    onNote: ({ midi, knownAtMs }) => heard.push({ t: knownAtMs + offset, note: midi }),
+    tensors: parseSafetensors(readBuffer(join(NETWORK_DIR, `${NETWORK}.safetensors`))),
+    calibration: JSON.parse(readFileSync(join(NETWORK_DIR, `${NETWORK}.calibration.json`), 'utf8')),
+    onNote(strike) {
+      now = strike.knownAtMs + offset
+      for (const keyboard of keyboards) keyboard.strike(strike)
+    },
+    onRelease: (release) => keyboards.forEach((keyboard) => keyboard.release(release)),
   }).push(samples)
-  return heard
+  return { alone, asked }
 }
 
 function replay(path) {
   const { sampleRate, samples, capture } = decodeCaptureWav(readBuffer(path))
   if (!capture) die(`${path} carries no capture chunk: not a take from the capture page.`)
-  const hop = Math.round((sampleRate * FRAME_MS) / 1000)
-  const msOfFrame = (end) => (end / sampleRate) * 1000
-
-  // Audio time to page time.
-  const offset = soundStart(capture.arrivals, sampleRate)
-
-  // The replay, frame by frame, as the page reads it.
-  const frames = []
-  const heard = []
-  const tracker = createNoteTracker({ onNoteOn: (note) => heard.push({ t: frames.at(-1).t, note }), onNoteOff: () => {} })
-  for (let end = FFT_SIZE; end <= samples.length; end += hop) {
-    const window = samples.subarray(end - FFT_SIZE, end)
-    const { rms, midi } = readFrame(window, sampleRate)
-    frames.push({ t: msOfFrame(end) + offset, rms, window })
-    tracker.push({ midi, rms })
-  }
-  // MPM's raw reading, unthresholded, for the few frames a miss is explained by.
-  const rawPitch = ({ window }) => readPitch(window, sampleRate)
-
   const played = capture.midi.filter((e) => isNoteOn(e.data)).map((e) => ({ t: e.t, note: e.data[1] }))
 
   console.log(`${capture.recordedAt}  ${(samples.length / sampleRate).toFixed(0)} s at ${sampleRate} Hz`)
@@ -189,36 +187,37 @@ function replay(path) {
   // What decides whether a session's minute is sent at all (keysHeard.js).
   const keys = keysHeard({ samples, sampleRate, arrivals: capture.arrivals, midi: capture.midi })
   console.log(`The microphone ${pianoHeard(keys) ? 'hears' : 'DOES NOT HEAR'} the piano: ${keys.heard} of the ${keys.keys} keys looked at\n`)
-  report('Replay', played, heard, frames, rawPitch)
+  const { alone, asked } = listenTo(samples, sampleRate, soundStart(capture.arrivals, sampleRate), played)
+  report('Replay, the score waiting for what was played', played, asked, { detail: true })
+  report('Replay, nothing asked for', played, alone)
   // A session's minute has none: mic mode does not listen while a keyboard plays.
   if (capture.heard) {
     const live = capture.heard.filter((e) => isNoteOn(e.data)).map((e) => ({ t: e.t, note: e.data[1] }))
-    report('Live (what the page heard while recording)', played, live, null)
+    report('Live, nothing asked for (what the page heard while recording)', played, live)
   }
-  report('Replay through the chords network (JIT-MPE)', played, hearChords(samples, sampleRate, offset), null)
-  if (!capture.chords) return
-  report('Live through the chords network (what it heard while recording)', played, capture.chords.heard, null)
-  deviceCost(capture, msOfFrame)
+  deviceCost(capture.arrivals, sampleRate)
 }
 
-// What the chords network cost the device that made the take: the time each
-// row of sound took it, and how far behind the sound the page ran — the clock
-// once a block was dealt with against the sound that block ends on, less the
-// least that gap ever was (the two clocks' offset). A device that keeps up
-// stays put; one that does not falls further behind as the take goes on.
-function deviceCost({ chords, arrivals }, msOfFrame) {
+// What listening cost the device that made the take: the time each row of
+// sound took it, and how far behind the sound it ran — the clock once a block
+// was dealt with against the sound that block ends on, less the least that
+// gap ever was (the two clocks' offset). A device that keeps up stays put; one
+// that does not falls further behind as the take goes on. Takes from before
+// 2026-12-22 listened on the page's own thread and did not say when they were
+// done, which was the moment the block landed and its cost.
+function deviceCost(arrivals, sampleRate) {
   const blocks = arrivals.filter(([, , cost]) => cost !== undefined)
+  if (!blocks.length) return
   const rows = blocks.reduce((sum, [, , , n]) => sum + n, 0)
   const spent = blocks.reduce((sum, [, , cost]) => sum + cost, 0)
   const perRow = blocks.flatMap(([, , cost, n]) => Array(n).fill(cost / n))
-  const gaps = blocks.map(([ms, frames, cost]) => ms + cost - msOfFrame(frames))
+  const gaps = blocks.map(([ms, frames, cost, , done = ms + cost]) => done - (frames / sampleRate) * 1000)
   const least = Math.min(...gaps)
   const behind = gaps.map((gap) => gap - least)
   const tail = behind.filter((_, i) => blocks[i][0] > blocks.at(-1)[0] - 10_000)
-  console.log(`== What the chords network cost the device (${chords.engine})`)
-  console.log(`A ${ROW_MS} ms row of sound: ${chords.fullSpeedMs.toFixed(1)} ms at full speed`)
+  console.log('== What listening cost the device')
   console.log(
-    `While recording: ${(spent / rows).toFixed(1)} ms on average (${Math.round((100 * spent) / (rows * ROW_MS))} % of real time), ` +
+    `A ${ROW_MS} ms row of sound: ${(spent / rows).toFixed(1)} ms on average (${Math.round((100 * spent) / (rows * ROW_MS))} % of real time), ` +
       `95 % under ${quantile(perRow, 0.95).toFixed(1)} ms, worst ${Math.max(...perRow).toFixed(1)} ms`,
   )
   console.log(
@@ -227,53 +226,34 @@ function deviceCost({ chords, arrivals }, msOfFrame) {
   )
 }
 
-// Each MIDI note against the detections: found (and how late), found as
-// another note, or missed; and detections that match nothing played.
-function report(title, played, detected, frames, rawPitch) {
+// Whether a detection at `t` can be the key's.
+const inTime = (t, key) => t - key.t >= MATCH_FROM_MS && t - key.t <= MATCH_TO_MS
+
+// The keys played against those heard, two figures that go together: the
+// keys found, and how late, and the detections nobody played. In `detail`,
+// every key that was missed and every one that was not there.
+function report(title, played, detected, { detail = false } = {}) {
   const used = new Set()
-  const near = (t) => detected.filter((d) => d.t - t >= MATCH_FROM_MS && d.t - t <= MATCH_TO_MS && !used.has(d))
-  // Every key its own note first: in a chord, the detection of one key is
-  // not another key's wrong note.
-  const hitOf = new Map()
-  for (const key of played) {
-    const hit = near(key.t).find((d) => d.note === key.note)
-    if (hit) hitOf.set(key, hit) && used.add(hit)
-  }
-  const rows = played.map((key) => {
-    const { t, note } = key
-    if (hitOf.has(key)) return { t, note, verdict: 'hit', latency: hitOf.get(key).t - t }
-    const other = near(t)[0]
-    if (other) used.add(other)
-    return { t, note, verdict: other ? `heard ${noteName(other.note)}` : 'missed' }
+  const found = played.map((key) => {
+    const hit = detected.find((d) => d.note === key.note && inTime(d.t, key) && !used.has(d))
+    if (hit) used.add(hit)
+    return hit && hit.t - key.t
   })
+  const latencies = found.filter((latency) => latency !== undefined)
   const extra = detected.filter((d) => !used.has(d))
-  const hits = rows.filter((r) => r.verdict === 'hit')
 
   console.log(`== ${title}`)
   console.log(
-    `${hits.length}/${played.length} found, ${rows.length - hits.length} not` +
-      (hits.length ? `, median latency ${median(hits.map((h) => h.latency)).toFixed(0)} ms` : '') +
+    `${latencies.length}/${played.length} found (${((100 * latencies.length) / (played.length || 1)).toFixed(1)} %)` +
+      (latencies.length ? `, median latency ${median(latencies).toFixed(0)} ms` : '') +
       `, ${extra.length} heard that nobody played`,
   )
-  if (!frames) return console.log()
-  for (const row of rows) {
-    const line = `${(row.t / 1000).toFixed(2).padStart(7)} s  ${noteName(row.note).padEnd(4)} ${row.verdict === 'hit' ? `hit +${row.latency.toFixed(0)} ms` : row.verdict}`
-    console.log(row.verdict === 'hit' ? line : `${line.padEnd(36)} ${why(row, frames, rawPitch)}`)
+  const line = ({ t, note }, what) => console.log(`${(t / 1000).toFixed(2).padStart(7)} s  ${noteName(note).padEnd(4)} ${what}`)
+  if (detail) {
+    played.forEach((key, i) => found[i] === undefined && line(key, 'played, not heard'))
+    extra.forEach((d) => line(d, 'heard, not played'))
   }
-  for (const d of extra) console.log(`${(d.t / 1000).toFixed(2).padStart(7)} s  ${noteName(d.note).padEnd(4)} heard, not played`)
   console.log()
-}
-
-// What the frames said where a note was missed: how loud it came in against
-// the room just before, and the strongest pitch reading in its first 300 ms.
-function why({ t }, frames, rawPitch) {
-  const room = frames.filter((f) => f.t > t - 1000 && f.t < t - 50)
-  const during = frames.filter((f) => f.t >= t && f.t <= t + 300)
-  if (!during.length) return '(outside the recording)'
-  const loudest = during.reduce((a, b) => (b.rms > a.rms ? b : a))
-  const [frequency, clarity] = during.map(rawPitch).reduce((a, b) => (b[1] > a[1] ? b : a))
-  const roomRms = room.length ? Math.min(...room.map((f) => f.rms)) : NaN
-  return `peak ${db(loudest.rms)} over room ${db(roomRms)}; clearest ${frequency.toFixed(1)} Hz at ${clarity.toFixed(2)}`
 }
 
 const [command, argument] = process.argv.slice(2)
