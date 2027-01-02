@@ -165,9 +165,14 @@ export function libraryApp() {
       // shortcut) can restore it from the browser's back/forward cache: a
       // frozen snapshot from before the user practiced, with init() never
       // re-running. Refresh just the practice-derived data so the journal
-      // and status pills reflect what was just played.
+      // and status pills reflect what was just played — and forget the search
+      // that opened the score, or the next key played would open it again. Not
+      // as it opens it: the player goes on playing until the page has gone, and
+      // the notes after the opening would start another search.
       window.addEventListener('pageshow', (event) => {
-        if (event.persisted) this.refreshPracticeViews()
+        if (!event.persisted) return
+        this.resetNoteSearch()
+        this.refreshPracticeViews()
       })
 
       // The journal's rows are laid out from today's date, and the "Pratiqué"

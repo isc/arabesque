@@ -275,11 +275,18 @@ describe('note logs', () => {
     expect((await storage.getHeldNoteLogIds()).sort()).toEqual(['s10:0', 's1:1', 's2:0'])
   })
 
-  it('adds a segment only where none is held under its id', async () => {
+  // The one a page stashed as it left (noteLog.js): written, and even sent,
+  // since. Added again after it was sent, it was in both stores, and its notes
+  // were read twice until the next sync.
+  it('adds a segment only where none is held under its id, sent or not', async () => {
     const { storage } = await aDevice()
     await storage.saveNoteLog({ ...noteLog('s1:0'), e: 'du' })
-    await expect(storage.addNoteLog(noteLog('s1:0'))).rejects.toMatchObject({ name: 'ConstraintError' })
-    expect((await storage.getNoteLogsById(['s1:0']))[0].e).toBe('du')
+    await storage.saveKeptNoteLogs([{ ...noteLog('s1:1'), e: 'du' }])
+
+    for (const id of ['s1:0', 's1:1', 's1:2']) await storage.addNoteLog(noteLog(id))
+
+    const [segments] = await storage.getNoteLogsOfSessions(['s1'])
+    expect(segments.map((s) => [s.id, s.e])).toEqual([['s1:0', 'du'], ['s1:1', 'du'], ['s1:2', 'd']])
   })
 })
 

@@ -105,7 +105,7 @@ export function strictVerdicts(events) {
 const RESTART = 0.25
 
 // The hands ticked, as an `h` event writes them (noteLog.js).
-export const handsOfBits = (bits) => handsKey({ right: Boolean(bits & 1), left: Boolean(bits & 2) })
+const handsOfBits = (bits) => handsKey({ right: Boolean(bits & 1), left: Boolean(bits & 2) })
 
 // The log cut into traversals, each judged: per traversal, its attacks in
 // score order — { bar (playback), sourceBar, position, at, ms, ratio, pace,

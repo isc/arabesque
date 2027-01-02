@@ -102,6 +102,12 @@ async function getMany(store, keys) {
   return (await Promise.all(keys.map((key) => promisifyRequest(store.get(key))))).filter(Boolean)
 }
 
+// The ids of the note log segments held, sent or not: all of them, or `id`
+// alone if it is one.
+async function heldIds(pending, kept, id) {
+  return (await Promise.all([pending, kept].map((store) => promisifyRequest(store.getAllKeys(id))))).flat()
+}
+
 function promisifyRequest(request) {
   return new Promise((resolve, reject) => {
     request.onerror = () => reject(request.error)
@@ -574,10 +580,11 @@ export function initStorage() {
       return dbPut(NOTE_LOGS_STORE, segment)
     },
 
-    // Unless one is held under the same id already: fails with a
-    // ConstraintError then.
+    // Unless one is held under the same id already, sent or not.
     addNoteLog(segment) {
-      return withStore(NOTE_LOGS_STORE, 'readwrite', (store) => promisifyRequest(store.add(segment)))
+      return withNoteLogStores('readwrite', async (pending, kept) => {
+        if ((await heldIds(pending, kept, segment.id)).length === 0) pending.put(segment)
+      })
     },
 
     // The segments' ids, and nothing else of them: their sessions are in them.
@@ -620,9 +627,7 @@ export function initStorage() {
 
     // The ids of every segment held, sent or not.
     getHeldNoteLogIds() {
-      return withNoteLogStores('readonly', async (pending, kept) =>
-        (await Promise.all([pending, kept].map((store) => promisifyRequest(store.getAllKeys())))).flat(),
-      )
+      return withNoteLogStores('readonly', (pending, kept) => heldIds(pending, kept))
     },
 
     // The kept segments of these sessions: the server still has them.

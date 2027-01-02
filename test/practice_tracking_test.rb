@@ -347,6 +347,25 @@ class PracticeTrackingTest < CapybaraTestBase
     assert_text '1× en entier : 1m 0s (sans faute)'
   end
 
+  # Left for another page, the score closes its session on the way out. A page
+  # that stays after all, or comes back out of the back/forward cache, had none
+  # to file anything in: what was played from there on was lost.
+  def test_a_score_left_and_come_back_to_files_what_is_played_there
+    open_two_measures
+    play_note('C4')
+    wait_for_records('sessions', where: '!record.endedAt')
+
+    page.execute_script(<<~JS)
+      window.dispatchEvent(new Event('beforeunload'))
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    JS
+    wait_for_records('sessions', where: 'record.endedAt')
+
+    play_note('D4')
+    wait_for_records('sessions', count: 2)
+  end
+
   def test_daily_log_shows_practiced_score
     # Play a score to generate practice data
     visit "/score.html?url=/test-fixtures/simple-score.xml"

@@ -29,13 +29,13 @@
 // Pure: attacks in, verdicts out, so the rule can be tested without a score.
 import { median } from './practiceTime.js'
 
-export const HOLE_FACTOR = 1.8
+const HOLE_FACTOR = 1.8
 export const HOLE_MIN_EXCESS_MS = 250
 export const LIVE_MIN = 8
-export const VERDICT_MIN = 3
+const VERDICT_MIN = 3
 // The intervals the median is taken over, the last ones of the traversal: a
 // run through a whole piece slows and speeds up on its way.
-export const WINDOW = 32
+const WINDOW = 32
 // Whether an interval that lasted `ms` where the pace expected `expected` is a
 // hole.
 export const isHole = (ms, expected) => ms > HOLE_FACTOR * expected && ms - expected > HOLE_MIN_EXCESS_MS

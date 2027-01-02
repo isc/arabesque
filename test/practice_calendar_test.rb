@@ -74,6 +74,21 @@ class PracticeCalendarTest < CapybaraTestBase
     assert_no_selector '.pt-practice-day'
   end
 
+  # A day read before opens at once, one that was not after its read: opened
+  # one after the other, the slow one landed under the other's date.
+  def test_the_day_opened_last_is_the_one_listed
+    show_practice_year
+    listed = page.evaluate_async_script(<<~JS)
+      const done = arguments[arguments.length - 1]
+      const app = Alpine.$data(document.documentElement)
+      const [first, , last] = app.weeks.flat().filter((day) => day.level > 0)
+      app.openDay(last)
+        .then(() => Promise.all([app.openDay(first), app.openDay(last)]))
+        .then(() => done(app.selectedEntries.map((entry) => entry.totalPracticeTimeMs)))
+    JS
+    assert_equal [45 * 60_000], listed
+  end
+
   # Below the calendar, the displayed year month by month, the latest first:
   # the pieces worked in each, two exercises of a collection as the one piece
   # the library lists, opened on the exercise played last.

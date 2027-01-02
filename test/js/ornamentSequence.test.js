@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { expandOrnamentNotes, requiredSequence } from '../../public/js/noteExtraction.js'
-import { ORNAMENT, noteWithOrnament } from './support/ornamentedNote.js'
+import { ACCIDENTAL, ORNAMENT, noteWithOrnament } from './support/ornamentedNote.js'
 
 // A score writes an ornament as one note and sounds it as several, and the
 // notation determines that realization: a mordent is principal, lower
@@ -108,5 +108,25 @@ describe('requiredSequence', () => {
     // Half note, turn proper in the final sixteenth: 1/2 - 1/16.
     expect(requiredSequence(principal))
       .toEqual({ sequence: [74, 72, 71, 72], delayTs: 0.4375, holdTs: 0.5, alternating: false })
+  })
+})
+
+// The accidental on a sign is the neighbour's own: it says which F, not how far
+// from the principal. How far depends on the letters, a semitone from E to F and
+// a tone from F to G.
+describe('an accidental on the sign', () => {
+  const [C5, E5, G5, A5, B5] = [72, 76, 79, 81, 83]
+  const D_MAJOR = 2
+
+  it.each([
+    ['a natural over E: F, where the key has F sharp', E5, ORNAMENT.INVERTED_MORDENT, ACCIDENTAL.NATURAL, 77],
+    ['a sharp over C: D sharp', C5, ORNAMENT.INVERTED_MORDENT, ACCIDENTAL.SHARP, 75],
+    ['a sharp over B: C sharp, in the octave above', B5, ORNAMENT.INVERTED_MORDENT, ACCIDENTAL.SHARP, 85],
+    ['a flat over A: B flat', A5, ORNAMENT.INVERTED_MORDENT, ACCIDENTAL.FLAT, 82],
+    ['a natural under G: F', G5, ORNAMENT.MORDENT, ACCIDENTAL.NATURAL, 77],
+    ['a flat under C: B flat, in the octave below', C5, ORNAMENT.MORDENT, ACCIDENTAL.FLAT, 70],
+  ])('%s', (_, midiNumber, ornament, accidental, neighbour) => {
+    const [, sounded] = expandOrnamentNotes([noteWithOrnament(ornament, { midiNumber, accidental })], D_MAJOR)
+    expect(sounded.midiNumber).toBe(neighbour)
   })
 })

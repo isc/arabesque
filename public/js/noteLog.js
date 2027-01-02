@@ -243,7 +243,7 @@ export function initNoteLog({ storage, sessionId }) {
       try {
         if (leftBehind) await storage.addNoteLog(leftBehind)
       } catch (error) {
-        if (error?.name !== 'ConstraintError') recordError(error, 'Stashed note log could not be saved')
+        recordError(error, 'Stashed note log could not be saved')
       }
       try {
         await storage.deleteNoteLogsBefore(Date.now() - RETENTION_DAYS * DAY_MS)

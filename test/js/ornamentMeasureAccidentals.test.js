@@ -12,7 +12,7 @@ const F4 = 65
 const E_FLAT_4 = 63
 const E_NATURAL_4 = 64
 // OSMD's fundamentalNote: the letter's semitone offset from C.
-const LETTER = { E: 4, F: 5 }
+const LETTER = { E: 4 }
 
 const written = (midiNumber, letter, { timestamp = 1.25, staffIndex = 0, tied = false } = {}) => ({
   midiNumber,
@@ -24,7 +24,6 @@ const written = (midiNumber, letter, { timestamp = 1.25, staffIndex = 0, tied = 
 
 const mordentOnF = noteWithOrnament(ORNAMENT.MORDENT, {
   midiNumber: F4,
-  pitch: written(F4, 'F').note.pitch,
   accidental: ACCIDENTAL.NONE,
 })
 
