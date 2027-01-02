@@ -8,7 +8,7 @@
 // that sees the player's IP address. The client persists the session in
 // localStorage and auto-refreshes the token.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, AUTH_STORAGE_KEY, supabaseConfigured } from './supabaseConfig.js?v=02a0dd8e8db9'
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, AUTH_STORAGE_KEY, supabaseConfigured } from './supabaseConfig.js?v=f7162d101e3a'
 
 export const supabase = supabaseConfigured
   ? createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {

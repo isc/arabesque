@@ -1,7 +1,6 @@
 // Mic-mode capture: records, on one clock, the microphone's raw signal, the
-// notes a MIDI keyboard says were played, and what mic mode heard live — and
-// what the chords network on trial (jitMpe.js) heard beside it, with what
-// hearing it cost this device: nobody has to read figures off a screen.
+// notes a MIDI keyboard says were played, and what mic mode heard live, with
+// what hearing it cost this device: nobody has to read figures off a screen.
 //
 // The keyboard is the ground truth. A piano that sends MIDI while it sounds
 // — a hybrid through its strings or its speakers, a digital one through its
@@ -11,14 +10,20 @@
 // reached from the previews section of the ⚙️ menu (headerMenu.js), which is
 // also how it is reached inside the iOS app, where there is no address bar.
 
-import { start as startListening, stop as stopListening } from '../js/micInput.js'
-import { computeRms } from '../js/pitchDetection.js'
+import { start as startListening, stop as stopListening, BLOCK } from '../js/micInput.js'
 import { isNoteOn, noteName } from '../js/midi.js'
 import { captureWav, captureFileName, pcm16 } from '../js/captureWav.js'
 import { readLog, playerFolder, DAILY_SECONDS, STOPS } from '../js/sessionCapture.js'
 import { SESSION_CAPTURE_KEY } from '../js/utils.js'
-import { ENGINES, loadNetwork, fullSpeedCost, timedListener } from './chordsNetwork.js'
-import { $, show, inApp, listenToKeyboards, checkMicrophone, openMicrophone } from './devPage.js'
+import { openMicrophone } from '../js/microphone.js'
+
+const $ = (id) => document.getElementById(id)
+const show = (id, text) => ($(id).textContent = text)
+
+// The iOS app's web view: it cannot download (ViewController.swift says why),
+// and it only has a microphone from the build that declares one.
+const app = window.__arabesqueApp
+const inApp = Boolean(app)
 
 let take = null // the capture in progress
 let unsent = null // the last take, while its upload has not gone through
@@ -28,86 +33,99 @@ function onMidi(event) {
   take?.midi.push({ t: event.timeStamp - take.t0, data: [...event.data] })
 }
 
-async function startTake() {
-  // The chords network listens to the take as it is made. Its weights are
-  // fetched before the microphone opens, and a take is worth making without
-  // them. Blocks as short as the chords page asks for: the network answers
-  // what it hears, and a block is that much sound it has not heard yet.
-  const network = await loadNetwork().catch(() => null)
-  const microphone = await openMicrophone({ block: 1024 })
-  const { stream, context, recorder } = microphone
-  const [engine] = ENGINES
-  const options = network && { sampleRate: context.sampleRate, ...network, kernels: engine.kernels }
-  take = {
-    t0: performance.now(),
-    microphone,
-    context,
-    blocks: [],
-    frames: 0,
-    // [ms since t0, frames recorded once this block landed], then, the chords
-    // network listening, [ms it took over the block, rows of sound it completed]
-    arrivals: [],
-    midi: [],
-    heard: [],
-    // The keys the network announced, on the take's clock.
-    chords: options && { engine: engine.name, heard: [] },
-    options,
-    source: $('source').value,
-    note: $('note').value.trim(),
-  }
-  const hear = options && timedListener({
-    ...options,
-    onNote: ({ midi }) => take.chords.heard.push({ t: performance.now() - take.t0, note: midi }),
-  })
-  recorder.port.onmessage = ({ data }) => {
-    if (!take) return
-    take.blocks.push(data)
-    take.frames += data.length
-    const arrival = [performance.now() - take.t0, take.frames]
-    if (hear) {
-      const { cost, rows } = hear(data)
-      arrival.push(cost, rows)
+// The keyboard is listened to from the start, so the page can say which one
+// it found before anything else happens.
+async function listenToKeyboards() {
+  if (!navigator.requestMIDIAccess) return show('midi', 'Web MIDI indisponible dans ce navigateur')
+  try {
+    const access = await navigator.requestMIDIAccess()
+    const attach = () => {
+      const inputs = [...access.inputs.values()]
+      for (const input of inputs) input.onmidimessage = onMidi
+      show('midi', inputs.length ? inputs.map((i) => i.name).join(', ') : 'aucun clavier MIDI connecté')
     }
-    take.arrivals.push(arrival)
-    show('level', `${(20 * Math.log10(computeRms(data) || 1e-9)).toFixed(0)} dBFS`)
+    access.onstatechange = attach
+    attach()
+  } catch (error) {
+    show('midi', error.message)
   }
+}
 
-  // Mic mode itself, listening to the same stream: what it concluded live.
+// WebKit leaves navigator.mediaDevices out altogether in an app whose build
+// does not declare the microphone, so the page names the version it runs in.
+function checkMicrophone() {
+  if (navigator.mediaDevices?.getUserMedia) return
+  show('device', inApp
+    ? `indisponible dans Arabesque ${app.version} (${app.build}) : il faut la version 1.5 (19), par TestFlight`
+    : 'indisponible dans ce navigateur')
+  $('toggle').disabled = true
+}
+
+const rms = (samples) => Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
+
+async function startTake() {
+  const microphone = await openMicrophone({ block: BLOCK })
+  const { context, recorder, track } = microphone
+  show('device', `${track.label} — ${context.sampleRate} Hz`)
+  // Mic mode itself, listening to the same microphone: what it concluded
+  // live. Its network is loaded before the take starts, which then has it
+  // hear every block; a take is worth making without it.
   await startListening({
-    stream,
+    shared: microphone,
+    // Nothing is asked for here, so it says what it is sure of.
+    due: () => null,
     onMessage: (data) => {
-      take.heard.push({ t: performance.now() - take.t0, data: [...data] })
+      take?.heard.push({ t: performance.now() - take.t0, data })
       if (isNoteOn(data)) show('lastHeard', noteName(data[1]))
     },
     onEnded: stopTake,
     isPageSounding: () => false,
+    onCost: ({ cost, rows }) => take?.arrivals[take.listened++]?.push(cost, rows, performance.now() - take.t0),
   })
+  take = {
+    t0: performance.now(),
+    microphone,
+    blocks: [],
+    frames: 0,
+    // [ms since t0, frames recorded once this block landed], then, once mic
+    // mode has listened to it, [ms that took, rows of sound it completed, ms
+    // since t0 when it said so]
+    arrivals: [],
+    listened: 0, // the blocks mic mode is done with
+    midi: [],
+    heard: [],
+    source: $('source').value,
+    note: $('note').value.trim(),
+  }
+  recorder.port.onmessage = ({ data }) => {
+    if (!take) return
+    take.blocks.push(data)
+    take.frames += data.length
+    take.arrivals.push([performance.now() - take.t0, take.frames])
+    show('level', `${(20 * Math.log10(rms(data) || 1e-9)).toFixed(0)} dBFS`)
+  }
 
   $('toggle').textContent = '■ Arrêter'
   take.clock = setInterval(() => {
     const notes = (events) => events.filter((e) => isNoteOn(e.data)).length
     show('elapsed', `${Math.round((performance.now() - take.t0) / 1000)} s`)
-    const byChords = take.chords ? `${take.chords.heard.length} par le réseau d’accords` : 'réseau d’accords indisponible'
-    show('counts', `${notes(take.midi)} notes MIDI, ${notes(take.heard)} entendues par le micro, ${byChords}`)
+    show('counts', `${notes(take.midi)} notes MIDI, ${notes(take.heard)} entendues par le micro`)
   }, 250)
 }
 
 async function stopTake() {
   if (!take) return
-  const { context, blocks } = take
+  const { microphone, blocks } = take
   clearInterval(take.clock)
   stopListening()
-  await take.microphone.close()
-  // Measured once the microphone is closed, where it disturbs nothing.
-  if (take.chords) take.chords.fullSpeedMs = fullSpeedCost(take.options)
+  await microphone.close()
 
-  const wav = captureWav(blocks.map(pcm16), context.sampleRate, {
+  const wav = captureWav(blocks.map(pcm16), microphone.about.sampleRate, {
     recordedAt: new Date().toISOString(),
-    ...take.microphone.about,
+    ...microphone.about,
     arrivals: take.arrivals,
     midi: take.midi,
     heard: take.heard,
-    chords: take.chords,
     source: take.source,
     note: take.note,
   })
@@ -188,7 +206,7 @@ $('sessions').addEventListener('change', () => {
 })
 $('toggle').addEventListener('click', () => (take ? stopTake() : startTake()).catch((e) => show('result', e.message)))
 $('retry').addEventListener('click', () => unsent && deliver(unsent))
-listenToKeyboards(onMidi)
+listenToKeyboards()
 checkMicrophone()
 showDestination()
 showSessions()

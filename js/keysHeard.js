@@ -8,8 +8,8 @@
 // a quarter tone to either side of it and three to either side, where no key
 // of a piano sounds. A tone stands far above those; the thump of a key, a voice,
 // the room, stand no higher at one than at the others. Chords and a held
-// pedal change nothing to it, which is why this is not asked of mic mode's
-// own listener, that hears one note at a time.
+// pedal change nothing to it, and it costs a few milliseconds a minute, where
+// mic mode's own listener would cost a third of one.
 //
 // The figures are from the takes (scripts/mic-captures.mjs replay prints the
 // share for any take): with the piano sounding, by its strings, muted or
@@ -18,8 +18,8 @@
 // sounding other notes, which is harder than no piano — 2 to 38 %, and in
 // noise none. No take was made through headphones when this was written.
 
-import { isNoteOn, keyHz } from './midi.js?v=02a0dd8e8db9'
-import { soundStart } from './captureWav.js?v=02a0dd8e8db9'
+import { isNoteOn, keyHz } from './midi.js?v=f7162d101e3a'
+import { soundStart } from './captureWav.js?v=f7162d101e3a'
 
 // The keyboard's message is ahead of the sound, and the hammer's own noise
 // comes first: listening starts this long after the message.

@@ -309,7 +309,7 @@ export default {
     micButton: 'Mode micro',
     micActive: 'Micro actif',
     micTitle:
-      'Mode micro (bêta) : détection des notes via le microphone, une note à la fois — les accords ne sont pas reconnus',
+      'Mode micro (bêta) : votre piano écouté par le microphone, accords et deux mains compris',
     history: 'Historique',
     // The About window (about.js).
     about: 'À propos',
@@ -501,7 +501,7 @@ export default {
     windowsReturn: 'Une fois le pont configuré, revenez sur cette page et cliquez sur « Connecter clavier MIDI ».',
     linuxBody: 'Connectez votre clavier MIDI via USB ou configurez la connexion Bluetooth MIDI via BlueZ. Revenez ensuite sur cette page et cliquez sur « Connecter clavier MIDI ».',
     micHelpAlt:
-      "Piano acoustique ou pas de MIDI ? Essayez le mode micro (bêta) : l'application écoute votre piano via le microphone et valide les notes jouées, une note à la fois (les accords ne sont pas encore reconnus).",
+      "Piano acoustique ou pas de MIDI ? Essayez le mode micro (bêta) : l'application écoute votre piano par le microphone et reconnaît ce que vous jouez, accords et deux mains compris.",
     midiHelpTryMic: 'Essayer le mode micro (bêta)',
     midiHelpRetry: 'Réessayer la connexion',
     resultTitleStrict: 'Joué en mode strict',
@@ -541,6 +541,8 @@ export default {
     musicXmlLoad: 'Erreur lors du chargement du fichier MusicXML',
     micUnsupported: "L'accès au microphone n'est pas supporté par ce navigateur",
     micDenied: "Impossible d'accéder au microphone. Vérifiez les permissions du navigateur.",
+    micNetwork: "Le mode micro n'a pas pu se charger. Vérifiez votre connexion, puis réessayez.",
+    micTooSlow: "Cet appareil n'est pas assez rapide pour le mode micro.",
   },
   landing: {
     pageTitle: 'Arabesque · Apprenez le piano avec un retour en temps réel',
@@ -613,7 +615,7 @@ export default {
       "Le formulaire d'avis transmet votre message et un contexte technique destiné à reproduire les problèmes : version de l'app, navigateur et système, taille d'écran, langue, les erreurs techniques rencontrées par l'app dans l'heure, et selon la page, le titre du morceau ouvert ou vos totaux de pratique. Il joint aussi une image de l'écran tel que vous le voyiez, la fenêtre d'avis en moins : elle est montrée dans le formulaire avant l'envoi, et une case permet de la retirer. L'adresse e-mail est facultative et ne sert qu'à vous répondre. Un avis n'est jamais rattaché à un compte.",
     neverTitle: "Ce qu'Arabesque ne fait pas",
     neverBody:
-      "Pas de publicité, pas de mesure d'audience, pas de traceur tiers, pas de cookie publicitaire, pas de profilage. Vos données ne sont ni vendues, ni louées, ni partagées à des fins commerciales. Le microphone et la caméra ne sont jamais utilisés ; le clavier MIDI ne sert qu'à savoir quelles notes vous jouez, et ce flux ne quitte pas votre appareil.",
+      "Pas de publicité, pas de mesure d'audience, pas de traceur tiers, pas de cookie publicitaire, pas de profilage. Vos données ne sont ni vendues, ni louées, ni partagées à des fins commerciales. La caméra n'est jamais utilisée. Le microphone ne l'est que si vous activez le mode micro : le son est analysé sur votre appareil, sans être enregistré ni envoyé. Le clavier MIDI ne sert qu'à savoir quelles notes vous jouez, et ce flux ne quitte pas votre appareil.",
     hostingTitle: 'Hébergement et prestataires',
     hostingBody:
       "Le site est hébergé par GitHub Pages, qui journalise les requêtes comme tout serveur web. Les comptes et les données synchronisées sont chez Supabase, sur des serveurs situés en Irlande (Union européenne). Les avis y sont également stockés, et notifiés par e-mail via Resend. La bibliothèque de connexion est chargée depuis le CDN esm.sh, qui voit donc votre adresse IP lors de cette requête : sur la page Données, et sur les autres pages de l'app une fois connecté.",
@@ -643,7 +645,6 @@ export default {
     // A developer's page (dev/mic-capture.html), reached from here because
     // the iOS app has no address bar.
     micCapture: 'Prise pour le mode micro',
-    micKeys: 'Accords au micro (essai)',
   },
   notFound: {
     heading: 'Page introuvable',
